@@ -64,26 +64,28 @@ await socket.disconnect();
 Subscribe with `socket.onMessage(ChatsSocketMessage.X, callback)`. Payload
 fields are camelCased; each payload type is exported from the package root.
 
-| `ChatsSocketMessage`            | Payload                                                          | What to do                                                                                            |
-| ------------------------------- | ---------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
-| `Connected`                     | `{ ok, connectionId, serverVersion, updatesCursor? }`            | The server accepted the socket. `updatesCursor` equal to your saved one means nothing was missed.     |
-| `Disconnected`                  | `{ code, reason, status }`                                       | Sent right before the server closes the socket.                                                       |
-| `Resync`                        | `SocketResyncEventPayload`                                       | Live events were dropped: catch up via `GET /v1/updates` from `cursor` (your saved one when missing). |
-| `ThreadMessage`                 | `IMessage`                                                       | A new message.                                                                                        |
-| `MessageEdited`                 | `SocketMessageEditedEventPayload`                                | Replace the message's content, matched by `id`; ignore an older `version`.                            |
-| `MessageDeleted`                | `SocketMessageDeletedEventPayload`                               | Remove the message, matched by `id`.                                                                  |
-| `MessageStatus`                 | `SocketMessageStatusEventPayload`                                | `delivered` / `read` up to `upToSeq`, or `failed` for `messageId`.                                    |
-| `MessageReaction`               | `SocketMessageReactionEventPayload`                              | Replace the message's whole reaction bar; `[]` means none left.                                       |
-| `Typing`                        | `SocketTypingEventPayload`                                       | Show "…is typing", hide it after `timeoutMs`.                                                         |
-| `ThreadCreated`                 | `IThread`                                                        | A thread the user is in was created.                                                                  |
-| `MemberAdded` / `MemberLeft`    | `SocketMemberAddedEventPayload` / `SocketMemberLeftEventPayload` | Someone joined or left a thread.                                                                      |
-| `ThreadTagsChanged`             | `SocketThreadTagsChangedEventPayload`                            | The user's own tags on a thread (e.g. snooze); replaces what you hold.                                |
-| `InteractiveCallback`           | `SocketInteractiveCallbackEventPayload`                          | A participant pressed an interactive button.                                                          |
-| `VariableSet` / `VariableFlush` | `SocketVariablesEventPayload`                                    | Thread variables changed. Names are kept as sent; the server does not say which thread.               |
-| `Error`                         | `{ code, message, details }`                                     | A server error, or a frame the SDK failed to parse (`code: -1`).                                      |
+| `ChatsSocketMessage`            | Payload                                                          | What to do                                                                                                                       |
+| ------------------------------- | ---------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| `Connected`                     | `{ ok, connectionId, serverVersion, updatesCursor? }`            | The server accepted the socket. `updatesCursor` equal to your saved one means nothing was missed.                                |
+| `Disconnected`                  | `{ code, reason, status }`                                       | Sent right before the server closes the socket.                                                                                  |
+| `Resync`                        | `SocketResyncEventPayload`                                       | Live events were dropped: catch up via `GET /v1/updates` from `cursor` (your saved one when missing).                            |
+| `ThreadMessage`                 | `IMessage`                                                       | A new message.                                                                                                                   |
+| `MessageEdited`                 | `SocketMessageEditedEventPayload`                                | Replace the message's content, matched by `id`; ignore an older `version`.                                                       |
+| `MessageDeleted`                | `SocketMessageDeletedEventPayload`                               | Remove the message, matched by `id`. With `replacedBy`, a failed message was replaced by its retry: drop it without a tombstone. |
+| `MessageStatus`                 | `SocketMessageStatusEventPayload`                                | `delivered` / `read` up to `upToSeq`, or `failed` for `messageId`.                                                               |
+| `MessageReaction`               | `SocketMessageReactionEventPayload`                              | Replace the message's whole reaction bar; `[]` means none left.                                                                  |
+| `Typing`                        | `SocketTypingEventPayload`                                       | Show "…is typing", hide it after `timeoutMs`.                                                                                    |
+| `ThreadCreated`                 | `IThread`                                                        | A thread the user is in was created.                                                                                             |
+| `MemberAdded` / `MemberLeft`    | `SocketMemberAddedEventPayload` / `SocketMemberLeftEventPayload` | Someone joined or left a thread.                                                                                                 |
+| `ThreadTagsChanged`             | `SocketThreadTagsChangedEventPayload`                            | The user's own tags on a thread (e.g. snooze); replaces what you hold.                                                           |
+| `InteractiveCallback`           | `SocketInteractiveCallbackEventPayload`                          | A participant pressed an interactive button.                                                                                     |
+| `VariableSet` / `VariableFlush` | `SocketVariablesEventPayload`                                    | Thread variables changed. Names are kept as sent; the server does not say which thread.                                          |
+| `Error`                         | `{ code, message, details }`                                     | A server error, or a frame the SDK failed to parse or does not know (`code: -1`).                                                |
 
 `Ack` and `Ping` are reserved: the current server does not send them. An event
-this SDK does not know yet is dropped silently.
+this SDK does not know yet reaches `Error` subscribers as a parse failure
+(`code: -1`, `details.cause` starting with `Unknown event:`); update the SDK to
+receive it.
 
 ```ts
 socket.onMessage(ChatsSocketMessage.MessageEdited, (data) => {
@@ -220,8 +222,8 @@ Native) the option has no effect.
 
 With reconnect on, a rejected call is not the end: the client keeps retrying.
 Server-side errors arrive as `ChatsSocketMessage.Error` messages, as do frames
-the SDK fails to parse; events it does not know are dropped, and subscriber
-exceptions are logged, not reported there.
+the SDK fails to parse or does not know; subscriber exceptions are logged, not
+reported there.
 
 ## Upgrading from 0.0.19
 
