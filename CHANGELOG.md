@@ -4,9 +4,11 @@
 
 ### Breaking changes
 
+- CHANGED `ChatsSocketMessage.ThreadMessage` hands out an `ISocketMessage` instead of an `IMessage`: it always carried the socket's shape (`createdAt` / `editedAt` as Unix ms numbers, `type` as `text` / `image` / …, `sender` as a peer), which the REST `IMessage` type hid. History still returns `IMessage`
 
 ### New features
 
+- ADDED `ISocketMessage` type — re-exported from the package root
 - ADDED `SocketPeerModel`, `SocketPeerRole`, `SocketContactModel`, `SocketMessageType` types — re-exported from the package root
 
 ### Fixes

@@ -37,6 +37,7 @@ export {
 	ChatsSocketMessage, // enum for socket message types
 	type ChatsSocketReconnectedPayload, // payload of onReconnected
 	createChatsSocketClient,
+	type ISocketMessage, // ThreadMessage payload: the message as the socket sends it
 	type SocketContactModel, // contact inside a SocketPeerModel
 	type SocketMemberAddedEventPayload,
 	type SocketMemberLeftEventPayload,

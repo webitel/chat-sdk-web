@@ -2,6 +2,7 @@ import { createChatsSocketClient } from './classes/ChatsSocketClient';
 import { ChatsSocketConnectionStatus } from './enums/ChatsSocketConnectionStatus.enum';
 import { ChatsSocketMessage } from './enums/ChatsSocketMessage.enum';
 import type {
+	ISocketMessage,
 	SocketMemberAddedEventPayload,
 	SocketMemberLeftEventPayload,
 	SocketThreadTagsChangedEventPayload,
@@ -25,6 +26,7 @@ export {
 	ChatsSocketMessage,
 	type ChatsSocketReconnectedPayload,
 	createChatsSocketClient,
+	type ISocketMessage,
 	type SocketContactModel,
 	type SocketMemberAddedEventPayload,
 	type SocketMemberLeftEventPayload,

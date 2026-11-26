@@ -1,6 +1,18 @@
+import type { ServiceConfigurable } from '../../configs';
 import type { IMessage } from '../../messages/types/Message.types';
 import type { IThread } from '../../threads/types/Thread.types';
 import type { ChatsSocketMessage } from '../enums/ChatsSocketMessage.enum';
+import type { SocketMessageModel } from './models/SocketMessageModel.types';
+
+/**
+ * A `ThreadMessage` from the socket: the message as the server pushes it
+ * (Unix ms numbers, a string `type`, peers) with the `Message` methods.
+ * History keeps the REST shape (`IMessage`).
+ */
+export interface ISocketMessage
+	extends SocketMessageModel,
+		ServiceConfigurable,
+		Pick<IMessage, 'markRead'> {}
 
 export type SocketMemberAddedEventPayload = {
 	threadId: string;
@@ -37,7 +49,7 @@ export type SocketThreadTagsChangedEventPayload = {
 
 /** Emitted payloads: message/thread socket events are upgraded to SDK entities. */
 export type ChatsSocketClientEventPayloadMap = {
-	[ChatsSocketMessage.ThreadMessage]: IMessage;
+	[ChatsSocketMessage.ThreadMessage]: ISocketMessage;
 	[ChatsSocketMessage.ThreadCreated]: IThread;
 	[ChatsSocketMessage.Connected]: {
 		ok: boolean;
