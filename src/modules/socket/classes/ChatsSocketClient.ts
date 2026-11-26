@@ -1,7 +1,3 @@
-import {
-	applyTransform,
-	snakeToCamel,
-} from '@webitel/api-services/api/transformers';
 import mitt from 'mitt';
 
 import type { ServiceConfig, SocketConfig } from '../../configs';
@@ -18,7 +14,7 @@ import type {
 	IChatsSocketClientReconnectedSubscriber,
 	IChatsSocketClientStateSubscriber,
 } from '../types/ChatsSocketConnectionState.types';
-import type { EventPayload } from '../types/WsEventPayload.types';
+import { camelizeSocketPayload } from '../utils/camelizeSocketPayload';
 import { notifySafely } from '../utils/notifySafely';
 import { processSocketEventPayload } from '../utils/processSocketEventPayload';
 import {
@@ -270,18 +266,16 @@ class ChatsSocketClient implements IChatsSocketClient {
 		event: MessageEvent,
 	): ReturnType<typeof processSocketEventPayload> | null {
 		try {
-			// variable names are the user's own: keep them as sent
-			const eventData = applyTransform(JSON.parse(event.data), [
-				snakeToCamel([
-					'variables',
-				]),
-			]) as {
-				payload: EventPayload;
+			const frame = JSON.parse(event.data) as {
+				payload?: Record<string, unknown>;
 			};
 
-			return processSocketEventPayload(eventData.payload, {
-				serviceConfig: this.serviceConfig,
-			});
+			return processSocketEventPayload(
+				camelizeSocketPayload(frame.payload ?? {}),
+				{
+					serviceConfig: this.serviceConfig,
+				},
+			);
 		} catch (err) {
 			notifySafely(() => {
 				this.emitter.emit(ChatsSocketMessage.Error, {

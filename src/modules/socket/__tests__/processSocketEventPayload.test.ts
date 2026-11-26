@@ -135,18 +135,16 @@ describe('processSocketEventPayload', () => {
 			},
 		} as EventPayload;
 
-		expect(processSocketEventPayload(payload, testCtx())?.eventPayload).toEqual(
-			{
-				action: 'set',
-				variables: {
-					customer_name: {
-						value: 'Ann',
-						setBy: 'u-1',
-						setAt: '1',
-					},
+		expect(processSocketEventPayload(payload, testCtx()).eventPayload).toEqual({
+			action: 'set',
+			variables: {
+				customer_name: {
+					value: 'Ann',
+					setBy: 'u-1',
+					setAt: '1',
 				},
 			},
-		);
+		});
 	});
 
 	it('reads omitted variables as none', () => {
@@ -156,11 +154,9 @@ describe('processSocketEventPayload', () => {
 			},
 		};
 
-		expect(processSocketEventPayload(payload, testCtx())?.eventPayload).toEqual(
-			{
-				action: 'flush',
-				variables: {},
-			},
-		);
+		expect(processSocketEventPayload(payload, testCtx()).eventPayload).toEqual({
+			action: 'flush',
+			variables: {},
+		});
 	});
 });

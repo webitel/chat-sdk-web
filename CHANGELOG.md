@@ -26,6 +26,7 @@
 ### Fixes
 
 - FIX `message_edited_event`, `message_deleted_event`, `message_status_event`, `message_reaction_event`, `typing_event`, `resync_event`, `interactive_callback_event`, `variable_set_event` and `variable_flush_event` from the server no longer reach subscribers as an `Error` message
+- FIX strings in socket arrays are no longer camelCased: a thread tag `vip_customer` arrived in `ThreadTagsChanged` as `vipCustomer`
 - FIX `SocketMessageModel` / `SocketThreadModel` describe what the server sends: `sender` and `members` are peers (`{ id, contact, role }`, `role` as `ROLE_MEMBER`, `ROLE_ADMIN`…), `to` is a list, and the message carries its attachments, reply, forward origin, `seq` and `updatesCursor`
 
 ### Internals
@@ -36,8 +37,8 @@
 - FIX `MessageSendDocumentParams` leaves out the request's `documents` (it omitted `document`, which the request never had), so a caller cannot pass raw documents next to `files`
 - REMOVED the internal `Messages.api.sendImageMessage` and the `MessageSendImageRequest` type
 - TEST an image send uploads the files and posts them to the document endpoint with their image mime type
-- CHANGED the socket frame's camelCase transform skips `variables`; `processSocketEventPayload` camelCases each entry's `set_by` / `set_at` itself
-- TEST every new event maps to its name and payload, variable names survive the wire transform, and omitted `variables` read as `{}`
+- CHANGED socket frames are camelCased by `camelizeSocketPayload` instead of the `@webitel/api-services` `snakeToCamel` transformer: keys only (string values stay as sent, also in arrays), with the `variables` of variable events kept as sent; `processSocketEventPayload` camelCases each entry's `set_by` / `set_at` itself
+- TEST every new event maps to its name and payload, variable names survive the wire transform (and a `variables` key anywhere else is still camelCased), tags keep their underscores, and omitted `variables` read as `{}`
 
 ## [0.0.23] - 2026-10-30
 
