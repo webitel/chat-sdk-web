@@ -2,6 +2,7 @@ import {
 	createThreadsService,
 	type IContact,
 	type IMessage,
+	type ISocketMessage,
 	type IThread,
 	type SocketMessageDeletedEventPayload,
 	type SocketMessageEditedEventPayload,
@@ -26,7 +27,10 @@ export type ChatTarget =
 	  };
 
 const activeChat = shallowRef<ChatTarget | null>(null);
-const messages = ref<IMessage[]>([]);
+/** history (REST shape) and live messages (socket shape) in one list */
+export type ChatMessage = IMessage | ISocketMessage;
+
+const messages = ref<ChatMessage[]>([]);
 const messagesLoading = ref(false);
 const messagesError = ref<string | null>(null);
 const sendError = ref<string | null>(null);
@@ -35,11 +39,14 @@ const isSending = ref(false);
 const reactions = ref<Record<string, SocketMessageReactionAggregate[]>>({});
 /** who is typing in the active thread, by member id */
 const typing = ref<Record<string, string>>({});
+let historyRequest = 0;
 const typingTimers = new Map<string, ReturnType<typeof setTimeout>>();
 /** edit `version` applied per message id */
 const editVersions = new Map<string, number>();
 
 function resetLiveState() {
+	historyRequest++;
+	messagesLoading.value = false;
 	reactions.value = {};
 	typing.value = {};
 	typingTimers.forEach(clearTimeout);
@@ -51,6 +58,14 @@ function resetLiveState() {
 function isActiveThread(threadId: string) {
 	const chat = activeChat.value;
 	return chat?.kind === 'thread' && chat.item.id === threadId;
+}
+
+function stopTyping(memberId: string | undefined) {
+	if (!memberId || !(memberId in typing.value)) return;
+	clearTimeout(typingTimers.get(memberId));
+	typingTimers.delete(memberId);
+	const { [memberId]: _, ...rest } = typing.value;
+	typing.value = rest;
 }
 
 export function useActiveChat() {
@@ -92,13 +107,17 @@ export function useActiveChat() {
 
 	async function loadHistory(thread: IThread) {
 		messagesLoading.value = true;
+		// a newer load or another chat makes this one stale
+		const request = ++historyRequest;
 		try {
 			const result = await thread.fetchMessageHistory({});
+			if (request !== historyRequest) return;
 			messages.value = result.items ?? [];
 		} catch (err) {
+			if (request !== historyRequest) return;
 			messagesError.value = err instanceof Error ? err.message : String(err);
 		} finally {
-			messagesLoading.value = false;
+			if (request === historyRequest) messagesLoading.value = false;
 		}
 	}
 
@@ -112,11 +131,13 @@ export function useActiveChat() {
 		resetLiveState();
 	}
 
-	function appendSocketMessage(msg: IMessage) {
+	function appendSocketMessage(msg: ISocketMessage) {
 		const chat = activeChat.value;
 		if (!chat) return;
 		if (chat.kind === 'thread' && msg.threadId && msg.threadId !== chat.item.id)
 			return;
+		// the message ends that member's typing
+		stopTyping(msg.sender?.id);
 		messages.value = [
 			...messages.value,
 			msg,
@@ -130,8 +151,10 @@ export function useActiveChat() {
 		editVersions.set(edit.id, edit.version ?? 0);
 		const msg = messages.value.find(({ id }) => id === edit.id);
 		if (!msg) return;
-		msg.body = edit.body;
-		msg.editedAt = String(edit.editedAt);
+		Object.assign(msg, {
+			body: edit.body,
+			editedAt: edit.editedAt,
+		});
 	}
 
 	function applyMessageDeleted(deleted: SocketMessageDeletedEventPayload) {
@@ -161,11 +184,7 @@ export function useActiveChat() {
 		clearTimeout(typingTimers.get(from.id));
 		typingTimers.set(
 			from.id,
-			setTimeout(() => {
-				const { [from.id]: _, ...rest } = typing.value;
-				typing.value = rest;
-				typingTimers.delete(from.id);
-			}, timeoutMs),
+			setTimeout(() => stopTyping(from.id), timeoutMs),
 		);
 	}
 

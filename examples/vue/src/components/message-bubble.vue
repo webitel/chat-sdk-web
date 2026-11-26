@@ -4,7 +4,7 @@
       <span class="sender">{{ senderName }}</span>
       <span class="time">{{ formattedTime }}</span>
       <span
-        v-if="message.editedAt && message.editedAt !== '0'"
+        v-if="Number(message.editedAt) > 0"
         class="time"
       >edited</span>
     </div>
@@ -91,14 +91,13 @@
   setup
   lang="ts"
 >
-import type {
-	IMessage,
-	SocketMessageReactionAggregate,
-} from '@webitel/chat-web-sdk';
+import type { SocketMessageReactionAggregate } from '@webitel/chat-web-sdk';
 import { computed } from 'vue';
 
+import type { ChatMessage } from '../composables/use-active-chat';
+
 const props = defineProps<{
-	message: IMessage;
+	message: ChatMessage;
 	reactions?: SocketMessageReactionAggregate[];
 }>();
 

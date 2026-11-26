@@ -201,6 +201,9 @@ function parseValue(raw: string): Record<string, unknown> {
 	};
 }
 
+/** a variable event arrived mid-fetch: that fetch may predate it */
+let refetchAfter = false;
+
 async function fetchVars() {
 	fetching.value = true;
 	fetchError.value = null;
@@ -211,6 +214,10 @@ async function fetchVars() {
 		fetchError.value = err instanceof Error ? err.message : String(err);
 	} finally {
 		fetching.value = false;
+	}
+	if (refetchAfter) {
+		refetchAfter = false;
+		await fetchVars();
 	}
 }
 
@@ -277,7 +284,12 @@ watch(
 // the event does not say which thread: re-read the open one
 const { onSocketEvent } = useSocket();
 const refetchIfOpen = () => {
-	if (expanded.value && !fetching.value) fetchVars();
+	if (!expanded.value) return;
+	if (fetching.value) {
+		refetchAfter = true;
+		return;
+	}
+	fetchVars();
 };
 const stopVariableListeners = [
 	onSocketEvent(ChatsSocketMessage.VariableSet, refetchIfOpen),

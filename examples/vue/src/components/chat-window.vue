@@ -96,14 +96,13 @@
   setup
   lang="ts"
 >
-import { computed, nextTick, ref, watch } from 'vue';
-
 import type {
-	IMessage,
 	IThread,
 	SocketMessageReactionAggregate,
 } from '@webitel/chat-web-sdk';
+import { computed, nextTick, ref, watch } from 'vue';
 import type {
+	ChatMessage,
 	ChatSendParams,
 	ChatTarget,
 } from '../composables/use-active-chat';
@@ -114,7 +113,7 @@ import ThreadVariables from './thread-variables.vue';
 
 const props = defineProps<{
 	activeChat: ChatTarget | null;
-	messages: IMessage[];
+	messages: ChatMessage[];
 	messagesLoading: boolean;
 	messagesError: string | null;
 	sendError: string | null;

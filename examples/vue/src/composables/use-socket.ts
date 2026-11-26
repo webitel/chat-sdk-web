@@ -1,11 +1,5 @@
-import { ref, shallowRef } from 'vue';
-import {
-	ChatsSocketConnectionStatus,
-	ChatsSocketMessage,
-	createChatsSocketClient,
-} from '@webitel/chat-web-sdk';
 import type {
-	IMessage,
+	ISocketMessage,
 	IThread,
 	SocketMemberAddedEventPayload,
 	SocketMemberLeftEventPayload,
@@ -16,6 +10,12 @@ import type {
 	SocketTypingEventPayload,
 	SocketVariablesEventPayload,
 } from '@webitel/chat-web-sdk';
+import {
+	ChatsSocketConnectionStatus,
+	ChatsSocketMessage,
+	createChatsSocketClient,
+} from '@webitel/chat-web-sdk';
+import { ref, shallowRef } from 'vue';
 import { makeServiceConfig, makeSocketConfig } from '../configs';
 
 type SocketClient = ReturnType<typeof createChatsSocketClient>;
@@ -28,7 +28,7 @@ const currentServiceConfig = shallowRef(makeServiceConfig('', ''));
 
 /** Payload per socket event, as the SDK emits it (its `onMessage` hands out `unknown`). */
 export type SocketEventPayloads = {
-	[ChatsSocketMessage.ThreadMessage]: IMessage;
+	[ChatsSocketMessage.ThreadMessage]: ISocketMessage;
 	[ChatsSocketMessage.ThreadCreated]: IThread;
 	[ChatsSocketMessage.MemberAdded]: SocketMemberAddedEventPayload;
 	[ChatsSocketMessage.MemberLeft]: SocketMemberLeftEventPayload;
@@ -128,7 +128,7 @@ export function useSocket() {
 		return () => set.delete(cb);
 	}
 
-	const onThreadMessage = (cb: (msg: IMessage) => void) =>
+	const onThreadMessage = (cb: (msg: ISocketMessage) => void) =>
 		onSocketEvent(ChatsSocketMessage.ThreadMessage, cb);
 
 	const onThreadCreated = (cb: (thread: IThread) => void) =>
