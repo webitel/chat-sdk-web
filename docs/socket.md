@@ -25,7 +25,7 @@ import {
 	createChatsSocketClient,
 	createServiceConfig,
 	createSocketConfig,
-	type IMessage,
+	type ISocketMessage,
 } from '@webitel/chat-web-sdk';
 
 const serviceConfig = createServiceConfig({
@@ -42,7 +42,7 @@ const socket = createChatsSocketClient({
 });
 
 socket.onMessage(ChatsSocketMessage.ThreadMessage, (data) => {
-	const message = data as IMessage;
+	const message = data as ISocketMessage;
 	// render it
 });
 
@@ -69,7 +69,7 @@ fields are camelCased; each payload type is exported from the package root.
 | `Connected`                     | `{ ok, connectionId, serverVersion, updatesCursor? }`            | The server accepted the socket. `updatesCursor` equal to your saved one means nothing was missed.                                |
 | `Disconnected`                  | `{ code, reason, status }`                                       | Sent right before the server closes the socket.                                                                                  |
 | `Resync`                        | `SocketResyncEventPayload`                                       | Live events were dropped: catch up via `GET /v1/updates` from `cursor` (your saved one when missing).                            |
-| `ThreadMessage`                 | `IMessage`                                                       | A new message.                                                                                                                   |
+| `ThreadMessage`                 | `ISocketMessage`                                                 | A new message, in the socket's shape: `createdAt` in Unix ms, `type` as `text` / `image` / …. History returns `IMessage`.        |
 | `MessageEdited`                 | `SocketMessageEditedEventPayload`                                | Replace the message's content, matched by `id`; ignore an older `version`.                                                       |
 | `MessageDeleted`                | `SocketMessageDeletedEventPayload`                               | Remove the message, matched by `id`. With `replacedBy`, a failed message was replaced by its retry: drop it without a tombstone. |
 | `MessageStatus`                 | `SocketMessageStatusEventPayload`                                | `delivered` / `read` up to `upToSeq`, or `failed` for `messageId`.                                                               |
@@ -101,7 +101,7 @@ Everything besides the two configs is optional.
 | Option                   | Default | What it does                                                                                                                                                 |
 | ------------------------ | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `socketConfig`           | —       | `createSocketConfig({ baseUrl, accessToken })`. `accessToken` is a string, a getter, or an async getter.                                                     |
-| `serviceConfig`          | —       | `createServiceConfig(...)`; used to turn socket payloads into SDK entities (`IMessage`, `IThread`).                                                          |
+| `serviceConfig`          | —       | `createServiceConfig(...)`; used to turn socket payloads into SDK entities (`ISocketMessage`, `IThread`).                                                    |
 | `reconnect`              | on      | `false` turns automatic reconnect off. `{ initialDelay, maxDelay }` tunes the backoff (ms). A delay that is not a positive number falls back to its default. |
 | `reconnect.initialDelay` | `1000`  | Wait before the first retry after a drop.                                                                                                                    |
 | `reconnect.maxDelay`     | `30000` | The wait doubles per failed attempt, up to this.                                                                                                             |
