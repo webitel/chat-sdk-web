@@ -4,7 +4,6 @@ import { ChatsSocketMessage } from './enums/ChatsSocketMessage.enum';
 import type {
 	ISocketMessage,
 	SocketInteractiveCallbackEventPayload,
-	SocketInteractiveCallbackPeer,
 	SocketMemberAddedEventPayload,
 	SocketMemberLeftEventPayload,
 	SocketMessageDeletedEventPayload,
@@ -40,7 +39,6 @@ export {
 	type ISocketMessage,
 	type SocketContactModel,
 	type SocketInteractiveCallbackEventPayload,
-	type SocketInteractiveCallbackPeer,
 	type SocketMemberAddedEventPayload,
 	type SocketMemberLeftEventPayload,
 	type SocketMessageDeletedEventPayload,

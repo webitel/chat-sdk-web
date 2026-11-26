@@ -18,7 +18,7 @@ export const ChatsSocketMessage = {
 	MemberAdded: 'memberAddedEvent',
 	MemberLeft: 'memberLeftEvent',
 	ThreadTagsChanged: 'threadTagsChangedEvent',
-	InteractiveCallback: 'interactiveCallback',
+	InteractiveCallback: 'interactiveCallbackEvent',
 	VariableSet: 'variableSetEvent',
 	VariableFlush: 'variableFlushEvent',
 	Ack: 'ackEvent',

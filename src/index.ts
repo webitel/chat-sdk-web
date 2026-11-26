@@ -40,7 +40,6 @@ export {
 	type ISocketMessage, // ThreadMessage payload: the message as the socket sends it
 	type SocketContactModel, // contact inside a SocketPeerModel
 	type SocketInteractiveCallbackEventPayload,
-	type SocketInteractiveCallbackPeer,
 	type SocketMemberAddedEventPayload,
 	type SocketMemberLeftEventPayload,
 	type SocketMessageDeletedEventPayload,

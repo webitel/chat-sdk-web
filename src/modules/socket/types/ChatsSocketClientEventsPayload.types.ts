@@ -98,6 +98,11 @@ export type SocketMessageDeletedEventPayload = {
 	deletedAt: number;
 	/** the recipient's `GET /v1/updates` cursor after this change */
 	updatesCursor?: string;
+	/**
+	 * Set when a failed message was replaced by its retry (this id): drop the
+	 * bubble instead of showing a "deleted" tombstone.
+	 */
+	replacedBy?: string;
 };
 
 /**
@@ -156,31 +161,19 @@ export type SocketTypingEventPayload = {
 	previewText?: string;
 };
 
-export type SocketInteractiveCallbackPeer = {
-	id: string;
-	/** 1 user, 2 group, 3 channel */
-	type: number;
-	sub?: string;
-	issuer?: string;
-	name?: string;
-	username?: string;
-	isBot: boolean;
-	memberId?: string;
-	role?: number;
-	domainId?: number;
-};
-
 /** A participant pressed an interactive button. */
 export type SocketInteractiveCallbackEventPayload = {
-	reactedBy: SocketInteractiveCallbackPeer;
-	/** the message the button belongs to */
-	inReplyTo: string;
+	threadId: string;
+	/** the message that carries the pressed button */
+	messageId: string;
 	buttonCode: string;
 	callbackData: string;
-	reactedAt: string;
-	domainId: number;
-	threadId: string;
-	receiver: SocketInteractiveCallbackPeer;
+	/** Unix ms */
+	reactedAt: number;
+	reactedBy: SocketPeerModel;
+	receiver: SocketPeerModel;
+	/** the recipient's `GET /v1/updates` cursor after this callback */
+	updatesCursor?: string;
 };
 
 export type SocketThreadVariable = {

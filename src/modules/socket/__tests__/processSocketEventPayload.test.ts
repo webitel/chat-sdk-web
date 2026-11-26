@@ -82,6 +82,7 @@ describe('processSocketEventPayload', () => {
 				threadId: 't-1',
 				createdAt: 1,
 				deletedAt: 2,
+				replacedBy: 'm-2',
 			},
 		],
 		[

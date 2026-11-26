@@ -11,21 +11,21 @@
 ### New features
 
 - ADDED `ISocketMessage` type — re-exported from the package root
-- ADDED socket events the server already pushes (AsyncAPI 1.1.0), each with a typed payload re-exported from the package root:
+- ADDED socket events the server already pushes (AsyncAPI 1.1.0, delivery service as of 2026-11-18), each with a typed payload re-exported from the package root:
   - `ChatsSocketMessage.Resync` — `SocketResyncEventPayload`: live events for this connection were dropped; catch up via `GET /v1/updates` from `cursor` (or your saved cursor when it is missing)
   - `ChatsSocketMessage.MessageEdited` — `SocketMessageEditedEventPayload`: match the message by `id` and replace its content; ignore a `version` older than the one you applied
-  - `ChatsSocketMessage.MessageDeleted` — `SocketMessageDeletedEventPayload`: match the message by `id` and remove it
+  - `ChatsSocketMessage.MessageDeleted` — `SocketMessageDeletedEventPayload`: match the message by `id` and remove it; with `replacedBy` it was a failed message replaced by its retry, so drop the bubble without a tombstone
   - `ChatsSocketMessage.MessageStatus` — `SocketMessageStatusEventPayload`: `delivered` / `read` up to `upToSeq`, or `failed` for `messageId`
   - `ChatsSocketMessage.MessageReaction` — `SocketMessageReactionEventPayload`: the message's whole reaction bar after the change (`[]` when none are left)
   - `ChatsSocketMessage.Typing` — `SocketTypingEventPayload`: hide the indicator after `timeoutMs`
-  - `ChatsSocketMessage.InteractiveCallback` — `SocketInteractiveCallbackEventPayload`: a participant pressed an interactive button
+  - `ChatsSocketMessage.InteractiveCallback` — `SocketInteractiveCallbackEventPayload`: a participant pressed an interactive button (`interactive_callback_event`; `reactedBy` / `receiver` are peers, `reactedAt` is Unix ms)
   - `ChatsSocketMessage.VariableSet` / `VariableFlush` — `SocketVariablesEventPayload`: variable names are kept as sent (not camelCased); the server does not say which thread
 - ADDED `updatesCursor` to the `Connected`, `MemberAdded` and `MemberLeft` payloads, and `action` (`joined` / `left`) to the member payloads
-- ADDED `SocketPeerModel`, `SocketPeerRole`, `SocketContactModel`, `SocketMessageType`, `SocketMessageReactionAggregate`, `SocketInteractiveCallbackPeer`, `SocketThreadVariable` types — re-exported from the package root
+- ADDED `SocketPeerModel`, `SocketPeerRole`, `SocketContactModel`, `SocketMessageType`, `SocketMessageReactionAggregate`, `SocketThreadVariable` types — re-exported from the package root
 
 ### Fixes
 
-- FIX `message_edited_event`, `message_deleted_event`, `message_status_event`, `message_reaction_event`, `typing_event`, `resync_event`, `interactive_callback`, `variable_set_event` and `variable_flush_event` from the server no longer reach subscribers as an `Error` message
+- FIX `message_edited_event`, `message_deleted_event`, `message_status_event`, `message_reaction_event`, `typing_event`, `resync_event`, `interactive_callback_event`, `variable_set_event` and `variable_flush_event` from the server no longer reach subscribers as an `Error` message
 - FIX `SocketMessageModel` / `SocketThreadModel` describe what the server sends: `sender` and `members` are peers (`{ id, contact, role }`, `role` as `ROLE_MEMBER`, `ROLE_ADMIN`…), `to` is a list, and the message carries its attachments, reply, forward origin, `seq` and `updatesCursor`
 
 ### Internals
