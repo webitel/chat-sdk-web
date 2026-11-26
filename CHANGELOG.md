@@ -7,11 +7,11 @@
 
 ### New features
 
-- ADDED `SocketPeerModel`, `SocketContactModel`, `SocketMessageType` types — re-exported from the package root
+- ADDED `SocketPeerModel`, `SocketPeerRole`, `SocketContactModel`, `SocketMessageType` types — re-exported from the package root
 
 ### Fixes
 
-- FIX `SocketMessageModel` / `SocketThreadModel` describe what the server sends: `sender` and `members` are peers (`{ id, contact, role }`), `to` is a list, and the message carries its attachments, reply, forward origin, `seq` and `updatesCursor`
+- FIX `SocketMessageModel` / `SocketThreadModel` describe what the server sends: `sender` and `members` are peers (`{ id, contact, role }`, `role` as `ROLE_MEMBER`, `ROLE_ADMIN`…), `to` is a list, and the message carries its attachments, reply, forward origin, `seq` and `updatesCursor`
 
 ### Internals
 

@@ -13,7 +13,10 @@ import type {
 	SocketMessageModel,
 	SocketMessageType,
 } from './types/models/SocketMessageModel.types';
-import type { SocketPeerModel } from './types/models/SocketPeerModel.types';
+import type {
+	SocketPeerModel,
+	SocketPeerRole,
+} from './types/models/SocketPeerModel.types';
 import type { SocketThreadModel } from './types/models/SocketThreadModel.types';
 
 export {
@@ -28,6 +31,7 @@ export {
 	type SocketMessageModel,
 	type SocketMessageType,
 	type SocketPeerModel,
+	type SocketPeerRole,
 	type SocketThreadModel,
 	type SocketThreadTagsChangedEventPayload,
 };

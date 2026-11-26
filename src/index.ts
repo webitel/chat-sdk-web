@@ -42,6 +42,7 @@ export {
 	type SocketMemberLeftEventPayload,
 	type SocketMessageType,
 	type SocketPeerModel, // sender / editor / member / typer in socket events
+	type SocketPeerRole,
 	type SocketThreadTagsChangedEventPayload,
 	// type SocketMessageModel,
 	// type SocketThreadModel,
