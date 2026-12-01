@@ -39,12 +39,22 @@ export {
 	createChatsSocketClient,
 	type ISocketMessage, // ThreadMessage payload: the message as the socket sends it
 	type SocketContactModel, // contact inside a SocketPeerModel
+	type SocketInteractiveCallbackEventPayload,
 	type SocketMemberAddedEventPayload,
 	type SocketMemberLeftEventPayload,
+	type SocketMessageDeletedEventPayload,
+	type SocketMessageEditedEventPayload,
+	type SocketMessageReactionAggregate,
+	type SocketMessageReactionEventPayload,
+	type SocketMessageStatusEventPayload,
 	type SocketMessageType,
 	type SocketPeerModel, // sender / editor / member / typer in socket events
 	type SocketPeerRole,
+	type SocketResyncEventPayload,
 	type SocketThreadTagsChangedEventPayload,
+	type SocketThreadVariable,
+	type SocketTypingEventPayload,
+	type SocketVariablesEventPayload,
 	// type SocketMessageModel,
 	// type SocketThreadModel,
 } from './modules/socket';

@@ -11,10 +11,22 @@
 ### New features
 
 - ADDED `ISocketMessage` type — re-exported from the package root
-- ADDED `SocketPeerModel`, `SocketPeerRole`, `SocketContactModel`, `SocketMessageType` types — re-exported from the package root
+- ADDED socket events the server already pushes (AsyncAPI 1.1.0, delivery service as of 2026-11-18), each with a typed payload re-exported from the package root:
+  - `ChatsSocketMessage.Resync` — `SocketResyncEventPayload`: live events for this connection were dropped; catch up via `GET /v1/updates` from `cursor` (or your saved cursor when it is missing)
+  - `ChatsSocketMessage.MessageEdited` — `SocketMessageEditedEventPayload`: match the message by `id` and replace its content; ignore a `version` older than the one you applied
+  - `ChatsSocketMessage.MessageDeleted` — `SocketMessageDeletedEventPayload`: match the message by `id` and remove it; with `replacedBy` it was a failed message replaced by its retry, so drop the bubble without a tombstone
+  - `ChatsSocketMessage.MessageStatus` — `SocketMessageStatusEventPayload`: `delivered` / `read` up to `upToSeq`, or `failed` for `messageId`
+  - `ChatsSocketMessage.MessageReaction` — `SocketMessageReactionEventPayload`: the message's whole reaction bar after the change (`[]` when none are left)
+  - `ChatsSocketMessage.Typing` — `SocketTypingEventPayload`: hide the indicator after `timeoutMs`
+  - `ChatsSocketMessage.InteractiveCallback` — `SocketInteractiveCallbackEventPayload`: a participant pressed an interactive button (`interactive_callback_event`; `reactedBy` / `receiver` are peers, `reactedAt` is Unix ms)
+  - `ChatsSocketMessage.VariableSet` / `VariableFlush` — `SocketVariablesEventPayload`: variable names are kept as sent (not camelCased); the server does not say which thread
+- ADDED `updatesCursor` to the `Connected`, `MemberAdded` and `MemberLeft` payloads, and `action` (`joined` / `left`) to the member payloads
+- ADDED `SocketPeerModel`, `SocketPeerRole`, `SocketContactModel`, `SocketMessageType`, `SocketMessageReactionAggregate`, `SocketThreadVariable` types — re-exported from the package root
 
 ### Fixes
 
+- FIX `message_edited_event`, `message_deleted_event`, `message_status_event`, `message_reaction_event`, `typing_event`, `resync_event`, `interactive_callback_event`, `variable_set_event` and `variable_flush_event` from the server no longer reach subscribers as an `Error` message
+- FIX strings in socket arrays are no longer camelCased: a thread tag `vip_customer` arrived in `ThreadTagsChanged` as `vipCustomer`
 - FIX `SocketMessageModel` / `SocketThreadModel` describe what the server sends: `sender` and `members` are peers (`{ id, contact, role }`, `role` as `ROLE_MEMBER`, `ROLE_ADMIN`…), `to` is a list, and the message carries its attachments, reply, forward origin, `seq` and `updatesCursor`
 
 ### Internals
@@ -25,6 +37,8 @@
 - FIX `MessageSendDocumentParams` leaves out the request's `documents` (it omitted `document`, which the request never had), so a caller cannot pass raw documents next to `files`
 - REMOVED the internal `Messages.api.sendImageMessage` and the `MessageSendImageRequest` type
 - TEST an image send uploads the files and posts them to the document endpoint with their image mime type
+- CHANGED socket frames are camelCased by `camelizeSocketPayload`, which configures the `@webitel/api-services` `snakeToCamel` transformer with its 26.12.41 options (`convertArrayValues: false`, `stopPaths`, `strictSegments`): keys only, every segment (string values stay as sent, also in arrays), except variable names and values in variable events, which stay as sent (each entry's `set_by` / `set_at` are camelCased)
+- TEST every new event maps to its name and payload, variable names survive the wire transform (and a `variables` key anywhere else is still camelCased), tags keep their underscores, and omitted `variables` read as `{}`
 
 ## [0.0.23] - 2026-10-30
 

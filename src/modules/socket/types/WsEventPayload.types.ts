@@ -2,9 +2,15 @@ import type { ChatsSocketMessage } from '../enums/ChatsSocketMessage.enum';
 import type {
 	ChatsSocketClientEventPayloadMap,
 	SocketThreadTagsChangedEventPayload,
+	SocketVariablesEventPayload,
 } from './ChatsSocketClientEventsPayload.types';
 import type { SocketMessageModel } from './models/SocketMessageModel.types';
 import type { SocketThreadModel } from './models/SocketThreadModel.types';
+
+/** The server leaves out `variables` when there are none. */
+type WsVariablesPayload = Omit<SocketVariablesEventPayload, 'variables'> & {
+	variables?: SocketVariablesEventPayload['variables'];
+};
 
 /** Wire shapes that differ from what subscribers get. */
 type WsPayloadOverrides = {
@@ -17,6 +23,8 @@ type WsPayloadOverrides = {
 	> & {
 		tags?: string[];
 	};
+	[ChatsSocketMessage.VariableSet]: WsVariablesPayload;
+	[ChatsSocketMessage.VariableFlush]: WsVariablesPayload;
 };
 
 /** The server frame's camelCased `payload`: exactly one key is set. */

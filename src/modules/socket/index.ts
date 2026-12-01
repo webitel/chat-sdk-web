@@ -3,9 +3,19 @@ import { ChatsSocketConnectionStatus } from './enums/ChatsSocketConnectionStatus
 import { ChatsSocketMessage } from './enums/ChatsSocketMessage.enum';
 import type {
 	ISocketMessage,
+	SocketInteractiveCallbackEventPayload,
 	SocketMemberAddedEventPayload,
 	SocketMemberLeftEventPayload,
+	SocketMessageDeletedEventPayload,
+	SocketMessageEditedEventPayload,
+	SocketMessageReactionAggregate,
+	SocketMessageReactionEventPayload,
+	SocketMessageStatusEventPayload,
+	SocketResyncEventPayload,
 	SocketThreadTagsChangedEventPayload,
+	SocketThreadVariable,
+	SocketTypingEventPayload,
+	SocketVariablesEventPayload,
 } from './types/ChatsSocketClientEventsPayload.types';
 import type { ChatsSocketClientOptions } from './types/ChatsSocketClientOptions.types';
 import type { ChatsSocketReconnectedPayload } from './types/ChatsSocketConnectionState.types';
@@ -28,12 +38,22 @@ export {
 	createChatsSocketClient,
 	type ISocketMessage,
 	type SocketContactModel,
+	type SocketInteractiveCallbackEventPayload,
 	type SocketMemberAddedEventPayload,
 	type SocketMemberLeftEventPayload,
+	type SocketMessageDeletedEventPayload,
+	type SocketMessageEditedEventPayload,
 	type SocketMessageModel,
+	type SocketMessageReactionAggregate,
+	type SocketMessageReactionEventPayload,
+	type SocketMessageStatusEventPayload,
 	type SocketMessageType,
 	type SocketPeerModel,
 	type SocketPeerRole,
+	type SocketResyncEventPayload,
 	type SocketThreadModel,
 	type SocketThreadTagsChangedEventPayload,
+	type SocketThreadVariable,
+	type SocketTypingEventPayload,
+	type SocketVariablesEventPayload,
 };

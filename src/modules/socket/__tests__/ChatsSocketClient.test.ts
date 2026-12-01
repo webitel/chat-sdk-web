@@ -238,4 +238,118 @@ describe('createChatsSocketClient', () => {
 			await expect(connecting).resolves.toBeUndefined();
 		});
 	});
+
+	describe('server events', () => {
+		it('keeps variable names as sent and camelCases the rest', async () => {
+			const client = await connectedClient();
+			const variableSet = vi.fn();
+			client.onMessage(ChatsSocketMessage.VariableSet, variableSet);
+
+			latestSocket().onmessage?.({
+				data: JSON.stringify({
+					payload: {
+						variable_set_event: {
+							action: 'set',
+							variables: {
+								customer_name: {
+									value: {
+										order_id: 1,
+									},
+									set_by: 'u-1',
+									set_at: '1',
+								},
+							},
+						},
+					},
+				}),
+			});
+
+			expect(variableSet).toHaveBeenCalledWith({
+				action: 'set',
+				variables: {
+					customer_name: {
+						value: {
+							order_id: 1,
+						},
+						setBy: 'u-1',
+						setAt: '1',
+					},
+				},
+			});
+		});
+
+		it('emits a pressed button from interactive_callback_event', async () => {
+			const client = await connectedClient();
+			const callback = vi.fn();
+			client.onMessage(ChatsSocketMessage.InteractiveCallback, callback);
+
+			latestSocket().onmessage?.({
+				data: JSON.stringify({
+					payload: {
+						interactive_callback_event: {
+							thread_id: 't-1',
+							message_id: 'm-1',
+							button_code: 'yes',
+							callback_data: 'data',
+							reacted_at: 1794926455713,
+							reacted_by: {
+								id: 'member-1',
+								role: 'ROLE_MEMBER',
+								contact: {
+									sub: 'sub-1',
+									type: 'portal',
+									is_bot: false,
+								},
+							},
+						},
+					},
+				}),
+			});
+
+			expect(callback).toHaveBeenCalledWith({
+				threadId: 't-1',
+				messageId: 'm-1',
+				buttonCode: 'yes',
+				callbackData: 'data',
+				reactedAt: 1794926455713,
+				reactedBy: {
+					id: 'member-1',
+					role: 'ROLE_MEMBER',
+					contact: {
+						sub: 'sub-1',
+						type: 'portal',
+						isBot: false,
+					},
+				},
+			});
+		});
+
+		it('emits a message status change with camelCased fields', async () => {
+			const client = await connectedClient();
+			const status = vi.fn();
+			client.onMessage(ChatsSocketMessage.MessageStatus, status);
+
+			latestSocket().onmessage?.({
+				data: JSON.stringify({
+					payload: {
+						message_status_event: {
+							thread_id: 't-1',
+							status: 'read',
+							up_to_seq: 7,
+							unread_count: 0,
+							occurred_at: 2,
+						},
+					},
+				}),
+			});
+
+			expect(status).toHaveBeenCalledWith({
+				threadId: 't-1',
+				status: 'read',
+				upToSeq: 7,
+				unreadCount: 0,
+				occurredAt: 2,
+			});
+		});
+	});
 });
