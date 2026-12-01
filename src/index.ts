@@ -96,6 +96,9 @@ export {
 	type ThreadSearchVariablesResponse,
 	type ThreadSetVariablesParams,
 	ThreadTag, // enum for tags the backend gives meaning to (snoozed)
+	type ThreadTagModel,
+	type ThreadTagSearchParams,
+	type ThreadTagSearchResult,
 	type ThreadTransferParams,
 	type ThreadVariablesModel,
 	type ThreadVariablesResponse,

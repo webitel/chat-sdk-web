@@ -13,6 +13,9 @@
 - ADDED `IMessage.forward(to, { sendId?, sendAs? })` / `messagesService.forwardMessages({ messageIds, to })` — `POST /v1/messages/forward`, copies into a direct chat with `to`; best-effort, see `skipped`. Also on `ISocketMessage`
 - ADDED `createUpdatesService(config).fetchUpdates(cursor?)` — `POST /v1/updates`, what changed across the caller's threads since a cursor: `{ cursor, resync, threads }`, with each changed thread as an `IThread` (`dialog`) and its messages as `IMessage`. The catch-up for `onReconnected`, `Resync` and a newer `Connected.updatesCursor`; see `docs/updates.md`
 - ADDED `IUpdatesService`, `UpdatesResult`, `UpdatesThreadChanges` types — re-exported from the package root
+- ADDED `IThread.addTag(tag)` / `removeTag(tag)` and `threadsService.addTag`, `removeTag`, `removeTagById(tagId)`, `searchTags({ page?, size? })` — `POST /v1/threads/{id}/tags`, `DELETE /v1/threads/{id}/tags/{tag}`, `DELETE /v1/tags/{id}`, `GET /v1/tags`. Tags are the caller's own; names are sent and returned as they are
+- ADDED `IThread.snooze()` / `unsnooze()` — until now only on `threadsService`
+- ADDED `ThreadTagModel`, `ThreadTagSearchParams`, `ThreadTagSearchResult` types — re-exported from the package root; `docs/threads.md`
 - ADDED `MessageEditParams`, `MessageEditResponse`, `MessageDeleteResponse`, `MessageSetReactionParams`, `MessageSetReactionResponse`, `MessageReadParams`, `MessageReadTarget`, `MessageSendTypingParams`, `MessageInteractiveCallbackParams`, `MessageInteractiveCallbackResponse`, `MessagePeer`, `MessageSendContactParams`, `MessageSendLocationParams`, `MessageSendInteractiveParams`, `MessageSendInternalNoteParams`, `MessageSendRawResponse`, `MessageForwardRequest`, `MessageForwardResponse` types — re-exported from the package root
 - ADDED `docs/messages.md`
 
@@ -24,6 +27,7 @@
 ### Internals
 
 - CHANGED endpoints added from here on convert keys only between camelCase and snake_case (`camelToSnakeKeys` / `snakeToCamelKeys` in `src/modules/shared`): ids and other strings in arrays stay as sent. Existing endpoints keep the api-services defaults
+- TEST tags: add, remove by name (URL-encoded) and by id, and search hit their endpoints with tag names as sent; a thread snoozes and tags itself
 - TEST `fetchUpdates` posts the cursor, wraps threads and messages (messages get the thread's `threadId`), keeps tag names, variables and message metadata as sent, and reads missing lists as empty
 - TEST contact, location, interactive, internal note and forward hit their endpoints from the service, from a thread and a contact as the peer, and from a message; `metadata` keys stay as given
 - TEST typing, thread read and interactive callbacks hit their endpoints with snake_case bodies, from the service and from `Thread` / `Message`
