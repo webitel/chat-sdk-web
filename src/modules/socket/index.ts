@@ -1,4 +1,8 @@
-import { createChatsSocketClient } from './classes/ChatsSocketClient';
+import {
+	type ChatsSocketUnsubscribe,
+	createChatsSocketClient,
+	type IChatsSocketClient,
+} from './classes/ChatsSocketClient';
 import { ChatsSocketConnectionStatus } from './enums/ChatsSocketConnectionStatus.enum';
 import { ChatsSocketMessage } from './enums/ChatsSocketMessage.enum';
 import type {
@@ -35,7 +39,9 @@ export {
 	ChatsSocketConnectionStatus,
 	ChatsSocketMessage,
 	type ChatsSocketReconnectedPayload,
+	type ChatsSocketUnsubscribe,
 	createChatsSocketClient,
+	type IChatsSocketClient,
 	type ISocketMessage,
 	type SocketContactModel,
 	type SocketInteractiveCallbackEventPayload,

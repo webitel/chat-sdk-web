@@ -57,7 +57,9 @@ export {
 	ChatsSocketConnectionStatus,
 	ChatsSocketMessage, // enum for socket message types
 	type ChatsSocketReconnectedPayload, // payload of onReconnected
+	type ChatsSocketUnsubscribe, // returned by onMessage / onState / onReconnected
 	createChatsSocketClient,
+	type IChatsSocketClient, // what createChatsSocketClient returns
 	type ISocketMessage, // ThreadMessage payload: the message as the socket sends it
 	type SocketContactModel, // contact inside a SocketPeerModel
 	type SocketInteractiveCallbackEventPayload,
