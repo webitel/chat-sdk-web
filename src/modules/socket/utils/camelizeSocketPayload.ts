@@ -1,6 +1,6 @@
 import type { EventPayload } from '../types/WsEventPayload.types';
 
-/** Payload keys whose `variables` are named by users: kept as sent. */
+/** Payload keys whose `variables` are named and filled by users. */
 const variableEvents = new Set([
 	'variable_set_event',
 	'variable_flush_event',
@@ -30,9 +30,23 @@ function camelizeKeys(value: unknown): unknown {
 	);
 }
 
+/** A variable entry's own fields are camelCased; its `value` is the user's. */
+function camelizeVariable(entry: unknown): unknown {
+	if (!isRecord(entry)) {
+		return entry;
+	}
+	const { value, ...fields } = entry;
+	return {
+		...(camelizeKeys(fields) as Record<string, unknown>),
+		value,
+	};
+}
+
 /**
  * The server frame's `payload`, camelCased. Tags and ids in arrays are values,
- * not keys, so they are left alone; so are variable names in variable events.
+ * not keys, so they are left alone. In variable events, variable names and
+ * values stay as sent; each entry's own fields (`set_by`, `set_at`) are
+ * camelCased.
  */
 export function camelizeSocketPayload(
 	payload: Record<string, unknown>,
@@ -45,7 +59,14 @@ export function camelizeSocketPayload(
 					toCamelCase(key),
 					{
 						...(camelizeKeys(rest) as Record<string, unknown>),
-						variables,
+						variables: isRecord(variables)
+							? Object.fromEntries(
+									Object.entries(variables).map(([name, entry]) => [
+										name,
+										camelizeVariable(entry),
+									]),
+								)
+							: variables,
 					},
 				];
 			}

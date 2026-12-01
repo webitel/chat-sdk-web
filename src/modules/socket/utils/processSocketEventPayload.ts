@@ -97,16 +97,7 @@ function processEventPayload(
 			>;
 			return {
 				action,
-				variables: Object.fromEntries(
-					Object.entries(variables).map(([key, variable]) => [
-						key,
-						{
-							value: variable.value,
-							setBy: variable.set_by,
-							setAt: variable.set_at,
-						},
-					]),
-				),
+				variables,
 			};
 		}
 		case ChatsSocketMessage.Connected:

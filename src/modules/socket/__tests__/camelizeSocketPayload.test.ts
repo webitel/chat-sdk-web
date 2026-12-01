@@ -52,28 +52,34 @@ describe('camelizeSocketPayload', () => {
 		});
 	});
 
-	it('keeps variable names in variable events, and only there', () => {
-		const variables = {
-			customer_name: {
-				value: {
-					order_id: 1,
-				},
-				set_by: 'u-1',
-				set_at: '1',
-			},
-		};
-
+	it('keeps variable names and values in variable events, and only there', () => {
 		expect(
 			camelizeSocketPayload({
 				variable_flush_event: {
 					action: 'flush',
-					variables,
+					variables: {
+						customer_name: {
+							value: {
+								order_id: 1,
+							},
+							set_by: 'u-1',
+							set_at: '1',
+						},
+					},
 				},
 			}),
 		).toEqual({
 			variableFlushEvent: {
 				action: 'flush',
-				variables,
+				variables: {
+					customer_name: {
+						value: {
+							order_id: 1,
+						},
+						setBy: 'u-1',
+						setAt: '1',
+					},
+				},
 			},
 		});
 		expect(

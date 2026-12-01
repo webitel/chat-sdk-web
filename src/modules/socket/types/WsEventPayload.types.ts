@@ -7,16 +7,9 @@ import type {
 import type { SocketMessageModel } from './models/SocketMessageModel.types';
 import type { SocketThreadModel } from './models/SocketThreadModel.types';
 
-/** `variables` skips the camelCase transform, so variable names stay as sent. */
-type WsVariablesPayload = Pick<SocketVariablesEventPayload, 'action'> & {
-	variables?: Record<
-		string,
-		{
-			value: unknown;
-			set_by: string;
-			set_at: string;
-		}
-	>;
+/** The server leaves out `variables` when there are none. */
+type WsVariablesPayload = Omit<SocketVariablesEventPayload, 'variables'> & {
+	variables?: SocketVariablesEventPayload['variables'];
 };
 
 /** Wire shapes that differ from what subscribers get. */

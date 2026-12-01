@@ -121,21 +121,8 @@ describe('processSocketEventPayload', () => {
 	it.each([
 		ChatsSocketMessage.VariableSet,
 		ChatsSocketMessage.VariableFlush,
-	])('%s keeps variable names and camelCases each entry', (eventName) => {
-		const payload = {
-			[eventName]: {
-				action: 'set',
-				variables: {
-					customer_name: {
-						value: 'Ann',
-						set_by: 'u-1',
-						set_at: '1',
-					},
-				},
-			},
-		} as EventPayload;
-
-		expect(processSocketEventPayload(payload, testCtx()).eventPayload).toEqual({
+	])('maps %s to that event with its variables', (eventName) => {
+		const changed = {
 			action: 'set',
 			variables: {
 				customer_name: {
@@ -144,6 +131,14 @@ describe('processSocketEventPayload', () => {
 					setAt: '1',
 				},
 			},
+		};
+		const payload = {
+			[eventName]: changed,
+		} as EventPayload;
+
+		expect(processSocketEventPayload(payload, testCtx())).toEqual({
+			eventName,
+			eventPayload: changed,
 		});
 	});
 

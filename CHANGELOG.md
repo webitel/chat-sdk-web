@@ -37,7 +37,7 @@
 - FIX `MessageSendDocumentParams` leaves out the request's `documents` (it omitted `document`, which the request never had), so a caller cannot pass raw documents next to `files`
 - REMOVED the internal `Messages.api.sendImageMessage` and the `MessageSendImageRequest` type
 - TEST an image send uploads the files and posts them to the document endpoint with their image mime type
-- CHANGED socket frames are camelCased by `camelizeSocketPayload` instead of the `@webitel/api-services` `snakeToCamel` transformer: keys only (string values stay as sent, also in arrays), with the `variables` of variable events kept as sent; `processSocketEventPayload` camelCases each entry's `set_by` / `set_at` itself
+- CHANGED socket frames are camelCased by `camelizeSocketPayload` instead of the `@webitel/api-services` `snakeToCamel` transformer: keys only (string values stay as sent, also in arrays), except variable names and values in variable events, which stay as sent (each entry's `set_by` / `set_at` are camelCased)
 - TEST every new event maps to its name and payload, variable names survive the wire transform (and a `variables` key anywhere else is still camelCased), tags keep their underscores, and omitted `variables` read as `{}`
 
 ## [0.0.23] - 2026-10-30
