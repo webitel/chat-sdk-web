@@ -25,6 +25,7 @@ import type {
 	ThreadTransferParams,
 	ThreadTransferResponse,
 } from '../modules/members/types/ThreadMember.types';
+import type { ThreadTagModel } from '../modules/tags/types/ThreadTag.types';
 import type {
 	ThreadFlushVariablesParams,
 	ThreadSearchVariablesParams,
@@ -86,6 +87,14 @@ interface IThread
 		params: MessageSendInternalNoteParams,
 		options?: MessageSendOptions,
 	) => Promise<MessageSendRawResponse>;
+
+	/** Moves the thread to the caller's Snoozed tab; see `ThreadTag.Snoozed`. */
+	snooze: () => Promise<void>;
+	unsnooze: () => Promise<void>;
+	/** Adds one of the caller's own tags; other members do not see it. */
+	addTag: (tag: string) => Promise<ThreadTagModel>;
+	/** Removes the caller's tag by name; succeeds when it is absent. */
+	removeTag: (tag: string) => Promise<void>;
 }
 
 type ThreadSearchParams = ThreadManagementSearchParams;

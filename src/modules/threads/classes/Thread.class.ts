@@ -22,6 +22,13 @@ import { createThreadMember } from '../modules/members/classes/ThreadMember.clas
 import { addMember } from '../modules/members/utils/addMember';
 import { removeMember } from '../modules/members/utils/removeMember';
 import { transfer } from '../modules/members/utils/transfer';
+import {
+	addTag,
+	removeTag,
+	snooze,
+	type ThreadTagModel,
+	unsnooze,
+} from '../modules/tags';
 import type {
 	ThreadFlushVariablesParams,
 	ThreadSetVariablesParams,
@@ -122,6 +129,22 @@ class Thread implements IThread {
 		return createPeerSenders(this.messagesService, {
 			threadId: this.id,
 		});
+	}
+
+	async snooze(): Promise<void> {
+		return snooze(this.serviceConfig)(this.id);
+	}
+
+	async unsnooze(): Promise<void> {
+		return unsnooze(this.serviceConfig)(this.id);
+	}
+
+	async addTag(tag: string): Promise<ThreadTagModel> {
+		return addTag(this.serviceConfig)(this.id, tag);
+	}
+
+	async removeTag(tag: string): Promise<void> {
+		return removeTag(this.serviceConfig)(this.id, tag);
 	}
 
 	async addMember(params: ThreadAddMemberParams) {

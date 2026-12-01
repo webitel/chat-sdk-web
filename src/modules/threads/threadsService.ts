@@ -9,7 +9,17 @@ import {
 import { addMember } from './modules/members/utils/addMember';
 import { removeMember } from './modules/members/utils/removeMember';
 import { transfer } from './modules/members/utils/transfer';
-import { snooze, unsnooze } from './modules/tags';
+import {
+	addTag,
+	removeTag,
+	removeTagById,
+	searchTags,
+	snooze,
+	type ThreadTagModel,
+	type ThreadTagSearchParams,
+	type ThreadTagSearchResult,
+	unsnooze,
+} from './modules/tags';
 import { flushVariables } from './modules/variables/utils/flushVariables';
 import { locateVariables } from './modules/variables/utils/locateVariables';
 import { searchVariables } from './modules/variables/utils/searchVariables';
@@ -65,6 +75,12 @@ interface IThreadsService {
 	findLeftThread: (threadId: string) => Promise<ILeftThread | null>;
 	snooze: (threadId: string) => Promise<void>;
 	unsnooze: (threadId: string) => Promise<void>;
+	addTag: (threadId: string, tag: string) => Promise<ThreadTagModel>;
+	removeTag: (threadId: string, tag: string) => Promise<void>;
+	removeTagById: (tagId: string) => Promise<void>;
+	searchTags: (
+		params?: ThreadTagSearchParams,
+	) => Promise<ThreadTagSearchResult>;
 }
 
 export function createThreadsService(config: ServiceConfig): IThreadsService {
@@ -88,5 +104,10 @@ export function createThreadsService(config: ServiceConfig): IThreadsService {
 		findLeftThread: (threadId: string) => findLeftThread(config)(threadId),
 		snooze: (threadId: string) => snooze(config)(threadId),
 		unsnooze: (threadId: string) => unsnooze(config)(threadId),
+		addTag: (threadId: string, tag: string) => addTag(config)(threadId, tag),
+		removeTag: (threadId: string, tag: string) =>
+			removeTag(config)(threadId, tag),
+		removeTagById: (tagId: string) => removeTagById(config)(tagId),
+		searchTags: (params?: ThreadTagSearchParams) => searchTags(config)(params),
 	};
 }

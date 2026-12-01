@@ -6,7 +6,12 @@ export {
 	type LeftThreadSearchResult,
 } from './modules/left';
 export { ThreadMemberRole } from './modules/members';
-export { ThreadTag } from './modules/tags';
+export {
+	ThreadTag,
+	type ThreadTagModel,
+	type ThreadTagSearchParams,
+	type ThreadTagSearchResult,
+} from './modules/tags';
 export { createThreadsService } from './threadsService';
 export type {
 	IThread,
