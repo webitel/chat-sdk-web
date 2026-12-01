@@ -7,9 +7,13 @@ import type {
 	IMessage,
 	MessageDeleteResponse,
 	MessageEditResponse,
+	MessageForwardRequest,
+	MessageForwardResponse,
 	MessageInteractiveCallbackParams,
 	MessageInteractiveCallbackResponse,
 	MessageModel,
+	MessagePeer,
+	MessageSendOptions,
 	MessageSetReactionParams,
 	MessageSetReactionResponse,
 } from '../types/Message.types';
@@ -74,6 +78,23 @@ class Message implements IMessage {
 		params: MessageInteractiveCallbackParams,
 	): Promise<MessageInteractiveCallbackResponse> {
 		return this.messagesService.sendInteractiveCallback(this.id, params);
+	}
+
+	async forward(
+		to: MessagePeer,
+		{
+			sendId,
+			sendAs,
+		}: MessageSendOptions & Pick<MessageForwardRequest, 'sendAs'> = {},
+	): Promise<MessageForwardResponse> {
+		return this.messagesService.forwardMessages({
+			messageIds: [
+				this.id,
+			],
+			to,
+			sendId,
+			sendAs,
+		});
 	}
 
 	/** History and socket messages both carry it; a hand-made one may not. */

@@ -80,3 +80,26 @@ await message.sendInteractiveCallback({
 	callbackData: 'order-42',
 });
 ```
+
+## Contact cards, locations, interactive messages, notes, forwarding
+
+`sendMessage` covers text and files. The other kinds have their own methods
+on every peer (`IThread`, `IContact`), with the same `{ sendId? }` options;
+the peer is the target.
+
+| Peer method | Service method | Endpoint |
+| --- | --- | --- |
+| `peer.sendContact({ name?, phoneNumber?, email? })` | `sendContactMessage({ to, … })` | `POST /v1/messages/contact` |
+| `peer.sendLocation({ latitude, longitude, name?, address? })` | `sendLocationMessage({ to, … })` | `POST /v1/messages/location` |
+| `peer.sendInteractive({ body?, interactive })` | `sendInteractiveMessage({ to, … })` | `POST /v1/messages/interactive` |
+| `thread.sendInternalNote({ body, replyToMessageId? })` | `sendInternalNote({ to, … })` | `POST /v1/messages/internal` |
+| `message.forward(to, { sendId?, sendAs? })` | `forwardMessages({ messageIds, to })` | `POST /v1/messages/forward` |
+
+- An **internal note** is visible to Webitel users only: it is never delivered
+  to the client or to an external messenger.
+- **Forwarding** copies the messages into a direct chat with `to`, each
+  stamped with its original author; the source chat is untouched. It is
+  best-effort: the response lists the new `ids`, the target `threadId`, and
+  `skipped` sources.
+- `metadata` on a send is your own key/value data and is sent as given: its
+  keys are not converted to snake_case.

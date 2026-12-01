@@ -2,14 +2,22 @@ import type {
 	WebitelImApiGatewayV1DeleteMessagesResponse as MessageDeleteResponse,
 	WebitelImApiGatewayV1MessageEditMessageBody as MessageEditParams,
 	WebitelImApiGatewayV1EditMessageResponse as MessageEditResponse,
+	WebitelImApiGatewayV1ForwardMessagesRequest as MessageForwardRequest,
+	WebitelImApiGatewayV1ForwardMessagesResponse as MessageForwardResponse,
 	MessageHistorySearchThreadMessagesHistoryParams as MessageHistorySearchParams,
 	WebitelImApiGatewayV1SearchMessageHistoryResponse as MessageHistorySearchRawResponse,
 	WebitelImApiGatewayV1MessageSendInteractiveCallbackBody as MessageInteractiveCallbackParams,
 	WebitelImApiGatewayV1InteractiveCallbackResponse as MessageInteractiveCallbackResponse,
+	WebitelImApiGatewayV1Peer as MessagePeer,
 	WebitelImApiGatewayV1HistoryMessage as MessageRawModel,
 	WebitelImApiGatewayV1MessageReadBody as MessageReadParams,
+	WebitelImApiGatewayV1SendContactRequest as MessageSendContactRawRequest,
 	WebitelImApiGatewayV1SendDocumentResponse as MessageSendDocumentRawResponse,
 	WebitelImApiGatewayV1SendDocumentRequest as MessageSendDocumentRequest,
+	WebitelImApiGatewayV1SendInteractiveMessageRequest as MessageSendInteractiveRawRequest,
+	WebitelImApiGatewayV1SendInternalNoteRequest as MessageSendInternalNoteRawRequest,
+	WebitelImApiGatewayV1SendLocationRequest as MessageSendLocationRawRequest,
+	WebitelImApiGatewayV1SendMessageResponse as MessageSendRawResponse,
 	WebitelImApiGatewayV1SendTextRequest as MessageSendTextParams,
 	WebitelImApiGatewayV1SendTextResponse as MessageSendTextRawResponse,
 	WebitelImApiGatewayV1MessageSendTypingBody as MessageSendTypingParams,
@@ -62,6 +70,14 @@ interface IMessage extends MessageModel, ServiceConfigurable {
 	sendInteractiveCallback: (
 		params: MessageInteractiveCallbackParams,
 	) => Promise<MessageInteractiveCallbackResponse>;
+	/**
+	 * Forwards a copy into a direct chat with `to`, stamped with this message's
+	 * author. Best-effort: a message the caller cannot forward is in `skipped`.
+	 */
+	forward: (
+		to: MessagePeer,
+		options?: MessageSendOptions & Pick<MessageForwardRequest, 'sendAs'>,
+	) => Promise<MessageForwardResponse>;
 }
 
 /**
@@ -151,6 +167,38 @@ type MessageReadTarget =
 			upToSeq: string;
 			id?: never;
 	  };
+/** A request whose target is required, as the gateway rejects one without. */
+type WithPeer<
+	Request extends {
+		to?: MessagePeer;
+	},
+> = Omit<Request, 'to'> & {
+	to: MessagePeer;
+};
+
+type MessageSendContactRequest = WithPeer<MessageSendContactRawRequest>;
+type MessageSendLocationRequest = WithPeer<MessageSendLocationRawRequest>;
+type MessageSendInteractiveRequest = WithPeer<MessageSendInteractiveRawRequest>;
+type MessageSendInternalNoteRequest =
+	WithPeer<MessageSendInternalNoteRawRequest>;
+
+/** Peer method params: the peer is the target, `sendId` goes in the options. */
+type MessageSendContactParams = Omit<
+	MessageSendContactRawRequest,
+	'to' | 'sendId'
+>;
+type MessageSendLocationParams = Omit<
+	MessageSendLocationRawRequest,
+	'to' | 'sendId'
+>;
+type MessageSendInteractiveParams = Omit<
+	MessageSendInteractiveRawRequest,
+	'to' | 'sendId'
+>;
+type MessageSendInternalNoteParams = Omit<
+	MessageSendInternalNoteRawRequest,
+	'to' | 'sendId'
+>;
 
 /**
  * Contract implemented by any peer that can be used as the "to" target of
@@ -162,6 +210,21 @@ interface IMessageSender {
 		params: MessageSendParams,
 		options?: MessageSendOptions,
 	) => Promise<MessageSendResponse>;
+	/** A contact card: `name`, `phoneNumber`, `email`. */
+	sendContact: (
+		params: MessageSendContactParams,
+		options?: MessageSendOptions,
+	) => Promise<MessageSendRawResponse>;
+	/** A point on the map: `latitude`, `longitude`, optional `name` / `address`. */
+	sendLocation: (
+		params: MessageSendLocationParams,
+		options?: MessageSendOptions,
+	) => Promise<MessageSendRawResponse>;
+	/** Buttons, lists or CTA in `interactive`, with an optional `body`. */
+	sendInteractive: (
+		params: MessageSendInteractiveParams,
+		options?: MessageSendOptions,
+	) => Promise<MessageSendRawResponse>;
 }
 
 export type {
@@ -170,22 +233,34 @@ export type {
 	MessageDeleteResponse,
 	MessageEditParams,
 	MessageEditResponse,
+	MessageForwardRequest,
+	MessageForwardResponse,
 	MessageHistorySearchParams,
 	MessageHistorySearchRawResponse,
 	MessageHistorySearchResult,
 	MessageInteractiveCallbackParams,
 	MessageInteractiveCallbackResponse,
 	MessageModel,
+	MessagePeer,
 	MessageReadParams,
 	MessageReadTarget,
 	MessageSendAttachments,
+	MessageSendContactParams,
+	MessageSendContactRequest,
 	MessageSendDocumentParams,
 	MessageSendDocumentRawResponse,
 	MessageSendDocumentRequest,
 	MessageSendImageParams,
 	MessageSendImageRawResponse,
+	MessageSendInteractiveParams,
+	MessageSendInteractiveRequest,
+	MessageSendInternalNoteParams,
+	MessageSendInternalNoteRequest,
+	MessageSendLocationParams,
+	MessageSendLocationRequest,
 	MessageSendOptions,
 	MessageSendParams,
+	MessageSendRawResponse,
 	MessageSendResponse,
 	MessageSendTextParams,
 	MessageSendTextRawResponse,

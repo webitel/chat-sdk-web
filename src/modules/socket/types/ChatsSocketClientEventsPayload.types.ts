@@ -22,7 +22,12 @@ export interface ISocketMessage
 		ServiceConfigurable,
 		Pick<
 			IMessage,
-			'edit' | 'delete' | 'react' | 'markRead' | 'sendInteractiveCallback'
+			| 'edit'
+			| 'delete'
+			| 'react'
+			| 'markRead'
+			| 'sendInteractiveCallback'
+			| 'forward'
 		> {}
 
 export type SocketMemberAddedEventPayload = {
