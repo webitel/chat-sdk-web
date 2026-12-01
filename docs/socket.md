@@ -64,23 +64,23 @@ await socket.disconnect();
 Subscribe with `socket.onMessage(ChatsSocketMessage.X, callback)`. Payload
 fields are camelCased; each payload type is exported from the package root.
 
-| `ChatsSocketMessage`            | Payload                                                          | Means                                                                                         | Handle                                                                                                                          |
-| ------------------------------- | ---------------------------------------------------------------- | --------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| `Connected`                     | `{ ok, connectionId, serverVersion, updatesCursor? }`            | The server accepted the socket.                                                               | `updatesCursor` equal to your saved one: nothing was missed; otherwise catch up via `GET /v1/updates`.                          |
-| `Disconnected`                  | `{ code, reason, status }`                                       | The server is about to close the socket.                                                      | Nothing: the client reconnects by itself, unless created with `reconnect: false`.                                               |
-| `Resync`                        | `SocketResyncEventPayload`                                       | Live events for this connection were dropped.                                                 | Catch up via `GET /v1/updates` from `cursor` (your saved one when missing).                                                     |
-| `ThreadMessage`                 | `ISocketMessage`                                                 | A new message, in the socket's shape: `createdAt` in Unix ms, `type` as `text` / `image` / …. | Add it to its thread. History returns `IMessage`: normalise both if you keep them in one list.                                  |
-| `MessageEdited`                 | `SocketMessageEditedEventPayload`                                | A message's content changed.                                                                  | Replace the content of the message matched by `id`; ignore an older `version`.                                                  |
-| `MessageDeleted`                | `SocketMessageDeletedEventPayload`                               | A message was deleted.                                                                        | Remove the message matched by `id`. With `replacedBy`, a failed message was replaced by its retry: drop it without a tombstone. |
-| `MessageStatus`                 | `SocketMessageStatusEventPayload`                                | Messages were `delivered` / `read` up to `upToSeq`, or `messageId` `failed`.                  | Update the status of those messages.                                                                                            |
-| `MessageReaction`               | `SocketMessageReactionEventPayload`                              | A message's reactions changed.                                                                | Replace its whole reaction bar; `[]` means none left.                                                                           |
-| `Typing`                        | `SocketTypingEventPayload`                                       | Someone is typing.                                                                            | Show "…is typing", hide it after `timeoutMs`.                                                                                   |
-| `ThreadCreated`                 | `IThread`                                                        | A thread the user is in was created.                                                          | Add it to the thread list.                                                                                                      |
-| `MemberAdded` / `MemberLeft`    | `SocketMemberAddedEventPayload` / `SocketMemberLeftEventPayload` | The user was added to or removed from a thread; other members get a `ThreadMessage` instead.  | Add the thread to, or drop it from, the thread list.                                                                            |
-| `ThreadTagsChanged`             | `SocketThreadTagsChangedEventPayload`                            | The user's own tags on a thread changed (e.g. snooze).                                        | Replace the tags you hold; `[]` means none.                                                                                     |
-| `InteractiveCallback`           | `SocketInteractiveCallbackEventPayload`                          | A participant pressed an interactive button.                                                  | —                                                                                                                               |
-| `VariableSet` / `VariableFlush` | `SocketVariablesEventPayload`                                    | Thread variables were set or removed. Names are kept as sent.                                 | The server does not say which thread: refetch the variables you show.                                                           |
-| `Error`                         | `{ code, message, details }`                                     | A server error, or a frame the SDK failed to parse or does not know (`code: -1`).             | For `code: -1`, see `details.cause`; `Unknown event:` means update the SDK.                                                     |
+| `ChatsSocketMessage`            | Payload                                                          | Means                                                                                         | Handle                                                                                                                                    |
+| ------------------------------- | ---------------------------------------------------------------- | --------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| `Connected`                     | `{ ok, connectionId, serverVersion, updatesCursor? }`            | The server accepted the socket.                                                               | `updatesCursor` equal to your saved one: nothing was missed; otherwise catch up with `fetchUpdates(savedCursor)` ([updates](updates.md)). |
+| `Disconnected`                  | `{ code, reason, status }`                                       | The server is about to close the socket.                                                      | Nothing: the client reconnects by itself, unless created with `reconnect: false`.                                                         |
+| `Resync`                        | `SocketResyncEventPayload`                                       | Live events for this connection were dropped.                                                 | Catch up with `fetchUpdates(cursor)` (your saved cursor when missing); see [updates](updates.md).                                         |
+| `ThreadMessage`                 | `ISocketMessage`                                                 | A new message, in the socket's shape: `createdAt` in Unix ms, `type` as `text` / `image` / …. | Add it to its thread. History returns `IMessage`: normalise both if you keep them in one list.                                            |
+| `MessageEdited`                 | `SocketMessageEditedEventPayload`                                | A message's content changed.                                                                  | Replace the content of the message matched by `id`; ignore an older `version`.                                                            |
+| `MessageDeleted`                | `SocketMessageDeletedEventPayload`                               | A message was deleted.                                                                        | Remove the message matched by `id`. With `replacedBy`, a failed message was replaced by its retry: drop it without a tombstone.           |
+| `MessageStatus`                 | `SocketMessageStatusEventPayload`                                | Messages were `delivered` / `read` up to `upToSeq`, or `messageId` `failed`.                  | Update the status of those messages.                                                                                                      |
+| `MessageReaction`               | `SocketMessageReactionEventPayload`                              | A message's reactions changed.                                                                | Replace its whole reaction bar; `[]` means none left.                                                                                     |
+| `Typing`                        | `SocketTypingEventPayload`                                       | Someone is typing.                                                                            | Show "…is typing", hide it after `timeoutMs`.                                                                                             |
+| `ThreadCreated`                 | `IThread`                                                        | A thread the user is in was created.                                                          | Add it to the thread list.                                                                                                                |
+| `MemberAdded` / `MemberLeft`    | `SocketMemberAddedEventPayload` / `SocketMemberLeftEventPayload` | The user was added to or removed from a thread; other members get a `ThreadMessage` instead.  | Add the thread to, or drop it from, the thread list.                                                                                      |
+| `ThreadTagsChanged`             | `SocketThreadTagsChangedEventPayload`                            | The user's own tags on a thread changed (e.g. snooze).                                        | Replace the tags you hold; `[]` means none.                                                                                               |
+| `InteractiveCallback`           | `SocketInteractiveCallbackEventPayload`                          | A participant pressed an interactive button.                                                  | —                                                                                                                                         |
+| `VariableSet` / `VariableFlush` | `SocketVariablesEventPayload`                                    | Thread variables were set or removed. Names are kept as sent.                                 | The server does not say which thread: refetch the variables you show.                                                                     |
+| `Error`                         | `{ code, message, details }`                                     | A server error, or a frame the SDK failed to parse or does not know (`code: -1`).             | For `code: -1`, see `details.cause`; `Unknown event:` means update the SDK.                                                               |
 
 `Ack` and `Ping` are reserved: the current server does not send them. An event
 this SDK does not know yet reaches `Error` subscribers as a parse failure
@@ -177,6 +177,22 @@ socket.onReconnected(({ attempt }) => {
 - If a subscriber throws, the error is logged (`console.error`) and the other
   subscribers still run.
 - Recover by hand with `reconnect()`, not `connect()`, so this still fires.
+
+Rather than re-fetching everything, ask for what changed since the last cursor
+you saw (from `Connected`, `Resync` or any event's `updatesCursor`):
+
+```ts
+socket.onReconnected(async () => {
+	const { cursor, resync, threads } = await updatesService.fetchUpdates(savedCursor);
+	if (resync) {
+		threadsList.refresh();
+	}
+	applyChanges(threads);
+	savedCursor = cursor;
+});
+```
+
+See [updates](updates.md).
 
 ## Access tokens
 

@@ -11,16 +11,20 @@
 - ADDED `IMessage.sendInteractiveCallback({ buttonCode, callbackData? })` / `messagesService.sendInteractiveCallback(messageId, params)` — `POST /v1/messages/interactive/{id}/callback`, a press on an interactive message's button; also on `ISocketMessage`
 - ADDED `sendContact`, `sendLocation` and `sendInteractive` on `IThread` and `IContact` (`IMessageSender`), and `IThread.sendInternalNote` — contact cards, locations, interactive messages (buttons, lists, CTA) and notes for Webitel users only; service methods `messagesService.sendContactMessage`, `sendLocationMessage`, `sendInteractiveMessage`, `sendInternalNote`. A send's `metadata` keys are sent as given
 - ADDED `IMessage.forward(to, { sendId?, sendAs? })` / `messagesService.forwardMessages({ messageIds, to })` — `POST /v1/messages/forward`, copies into a direct chat with `to`; best-effort, see `skipped`. Also on `ISocketMessage`
+- ADDED `createUpdatesService(config).fetchUpdates(cursor?)` — `POST /v1/updates`, what changed across the caller's threads since a cursor: `{ cursor, resync, threads }`, with each changed thread as an `IThread` (`dialog`) and its messages as `IMessage`. The catch-up for `onReconnected`, `Resync` and a newer `Connected.updatesCursor`; see `docs/updates.md`
+- ADDED `IUpdatesService`, `UpdatesResult`, `UpdatesThreadChanges` types — re-exported from the package root
 - ADDED `MessageEditParams`, `MessageEditResponse`, `MessageDeleteResponse`, `MessageSetReactionParams`, `MessageSetReactionResponse`, `MessageReadParams`, `MessageReadTarget`, `MessageSendTypingParams`, `MessageInteractiveCallbackParams`, `MessageInteractiveCallbackResponse`, `MessagePeer`, `MessageSendContactParams`, `MessageSendLocationParams`, `MessageSendInteractiveParams`, `MessageSendInternalNoteParams`, `MessageSendRawResponse`, `MessageForwardRequest`, `MessageForwardResponse` types — re-exported from the package root
 - ADDED `docs/messages.md`
 
 ### Fixes
 
+- FIX docs and type comments named the updates endpoint `GET /v1/updates`; it is `POST /v1/updates`
 - FIX `IMessage.markRead()` (also on `ISocketMessage`) marks the thread read up to the message instead of throwing `Method not implemented`. It rejects when the message has no `threadId`
 
 ### Internals
 
 - CHANGED endpoints added from here on convert keys only between camelCase and snake_case (`camelToSnakeKeys` / `snakeToCamelKeys` in `src/modules/shared`): ids and other strings in arrays stay as sent. Existing endpoints keep the api-services defaults
+- TEST `fetchUpdates` posts the cursor, wraps threads and messages (messages get the thread's `threadId`), keeps tag names, variables and message metadata as sent, and reads missing lists as empty
 - TEST contact, location, interactive, internal note and forward hit their endpoints from the service, from a thread and a contact as the peer, and from a message; `metadata` keys stay as given
 - TEST typing, thread read and interactive callbacks hit their endpoints with snake_case bodies, from the service and from `Thread` / `Message`
 - TEST edit, delete, react and read hit their endpoints with snake_case bodies, keep ids as sent and camelCase the responses; the `Message` methods act on their own id and thread
