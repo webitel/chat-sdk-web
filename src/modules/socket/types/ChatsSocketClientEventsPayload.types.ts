@@ -7,7 +7,10 @@ import type { SocketMessageModel } from './models/SocketMessageModel.types';
 /**
  * A `ThreadMessage` from the socket: the message as the server pushes it
  * (Unix ms numbers, a string `type`, peers) with the `Message` methods.
- * History keeps the REST shape (`IMessage`).
+ *
+ * REST counterpart: `IMessage` (history), built on
+ * `WebitelImApiGatewayV1HistoryMessage`; see `SocketMessageModel` for how the
+ * two differ.
  */
 export interface ISocketMessage
 	extends SocketMessageModel,

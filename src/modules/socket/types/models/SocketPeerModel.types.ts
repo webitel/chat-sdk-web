@@ -1,6 +1,11 @@
 import type { SocketContactModel } from './SocketContactModel.types';
 
-/** As the server sends it (`ROLE_*`); the AsyncAPI example `member` is not what arrives. */
+/**
+ * As the server sends it (`ROLE_*`); the AsyncAPI example `member` is not what
+ * arrives.
+ *
+ * REST counterpart: `WebitelImApiGatewayV1ThreadRole` (`ThreadMemberRole`), same values.
+ */
 export type SocketPeerRole =
 	| 'ROLE_UNSPECIFIED'
 	| 'ROLE_MEMBER'
@@ -12,6 +17,9 @@ export type SocketPeerRole =
  * A thread participant: a message `sender`, `editedBy`, `deletedBy`, a status
  * `member`, a typing `from`, a button's `reactedBy` / `receiver`, a thread's
  * `members`.
+ *
+ * REST counterpart: `WebitelImApiGatewayV1ThreadMember` (`ThreadMemberModel`).
+ * Differs: `contact` is the reduced `SocketContactModel`; no `permissions`.
  *
  * @see https://github.com/webitel/im-delivery-service/blob/main/api/asyncapi/asyncapi.yaml `WSPeer`
  */
