@@ -5,9 +5,11 @@ import {
 	type MessageHistorySearchParams,
 } from '../../messages';
 import type {
+	MessageReadTarget,
 	MessageSendOptions,
 	MessageSendParams,
 	MessageSendResponse,
+	MessageSendTypingParams,
 } from '../../messages/types/Message.types';
 import { routeMessageSend } from '../../messages/utils/routeMessageSend';
 import { createThreadMember } from '../modules/members/classes/ThreadMember.class';
@@ -98,6 +100,14 @@ class Thread implements IThread {
 
 	async flushVariables(params: ThreadFlushVariablesParams) {
 		return flushVariables(this.serviceConfig)(this.id, params);
+	}
+
+	async sendTyping(params: MessageSendTypingParams = {}): Promise<void> {
+		return this.messagesService.sendTyping(this.id, params);
+	}
+
+	async markRead(params: MessageReadTarget): Promise<void> {
+		return this.messagesService.markRead(this.id, params);
 	}
 
 	get serviceConfig(): ServiceConfig {

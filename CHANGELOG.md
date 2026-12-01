@@ -6,7 +6,10 @@
 
 - ADDED `IMessage.edit(body)`, `delete()` and `react(emoji, { sendId? })`, and the service methods `messagesService.editMessage`, `deleteMessages` and `setReaction` — `PATCH /v1/messages/{id}`, `POST /v1/messages/delete` (best-effort: returns `deletedIds` and `skipped`) and `POST /v1/messages/{id}/reaction` (`''` clears the reaction). Socket messages (`ISocketMessage`) carry the same methods
 - ADDED `messagesService.markRead(threadId, { id } | { upToSeq })` — `POST /v1/threads/{threadId}/read`
-- ADDED `MessageEditParams`, `MessageEditResponse`, `MessageDeleteResponse`, `MessageSetReactionParams`, `MessageSetReactionResponse`, `MessageReadParams` types — re-exported from the package root
+- ADDED `IThread.sendTyping({ previewText?, timeoutMs? })` / `messagesService.sendTyping(threadId, params?)` — `POST /v1/threads/{id}/typing`; real-time only, the indicator lasts `timeoutMs`
+- ADDED `IThread.markRead({ id } | { upToSeq })` — reads the thread up to a message or a seq
+- ADDED `IMessage.sendInteractiveCallback({ buttonCode, callbackData? })` / `messagesService.sendInteractiveCallback(messageId, params)` — `POST /v1/messages/interactive/{id}/callback`, a press on an interactive message's button; also on `ISocketMessage`
+- ADDED `MessageEditParams`, `MessageEditResponse`, `MessageDeleteResponse`, `MessageSetReactionParams`, `MessageSetReactionResponse`, `MessageReadParams`, `MessageReadTarget`, `MessageSendTypingParams`, `MessageInteractiveCallbackParams`, `MessageInteractiveCallbackResponse` types — re-exported from the package root
 - ADDED `docs/messages.md`
 
 ### Fixes
@@ -16,6 +19,7 @@
 ### Internals
 
 - CHANGED endpoints added from here on convert keys only between camelCase and snake_case (`camelToSnakeKeys` / `snakeToCamelKeys` in `src/modules/shared`): ids and other strings in arrays stay as sent. Existing endpoints keep the api-services defaults
+- TEST typing, thread read and interactive callbacks hit their endpoints with snake_case bodies, from the service and from `Thread` / `Message`
 - TEST edit, delete, react and read hit their endpoints with snake_case bodies, keep ids as sent and camelCase the responses; the `Message` methods act on their own id and thread
 
 ## [0.0.24] - 2026-12-01

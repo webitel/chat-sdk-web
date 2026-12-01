@@ -129,4 +129,53 @@ describe('message actions', () => {
 			up_to_seq: '42',
 		});
 	});
+
+	it('sends typing with POST /v1/threads/{threadId}/typing', async () => {
+		const { serviceConfig, service } = setup();
+		const post = vi
+			.spyOn(serviceConfig.axiosInstance, 'post')
+			.mockResolvedValue({
+				data: {},
+			});
+
+		await service.sendTyping('t-1', {
+			previewText: 'Hel',
+			timeoutMs: 5000,
+		});
+		await service.sendTyping('t-1');
+
+		expect(post).toHaveBeenNthCalledWith(1, '/v1/threads/t-1/typing', {
+			preview_text: 'Hel',
+			timeout_ms: 5000,
+		});
+		expect(post).toHaveBeenNthCalledWith(2, '/v1/threads/t-1/typing', {});
+	});
+
+	it('sends a button press with POST /v1/messages/interactive/{id}/callback', async () => {
+		const { serviceConfig, service } = setup();
+		const post = vi
+			.spyOn(serviceConfig.axiosInstance, 'post')
+			.mockResolvedValue({
+				data: {
+					button_code: 'yes_please',
+					in_reply_to: 'm-1',
+					reacted_at: '1700000000000',
+				},
+			});
+
+		const result = await service.sendInteractiveCallback('m-1', {
+			buttonCode: 'yes_please',
+			callbackData: 'order_42',
+		});
+
+		expect(post).toHaveBeenCalledWith('/v1/messages/interactive/m-1/callback', {
+			button_code: 'yes_please',
+			callback_data: 'order_42',
+		});
+		expect(result).toEqual({
+			buttonCode: 'yes_please',
+			inReplyTo: 'm-1',
+			reactedAt: '1700000000000',
+		});
+	});
 });

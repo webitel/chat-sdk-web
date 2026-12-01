@@ -49,3 +49,34 @@ const { skipped } = await messagesService.deleteMessages([
 
 Request and response keys are converted between camelCase and snake_case;
 values are not: ids and emoji arrive and leave as they are.
+
+## Typing and reading a thread
+
+| Thread method | Service method | Endpoint | Others receive |
+| --- | --- | --- | --- |
+| `thread.sendTyping({ previewText?, timeoutMs? })` | `sendTyping(threadId, params?)` | `POST /v1/threads/{id}/typing` | `Typing` |
+| `thread.markRead({ id } \| { upToSeq })` | `markRead(threadId, params)` | `POST /v1/threads/{id}/read` | `MessageStatus` (`read`) |
+
+- **Typing** is real-time only: never stored, never pushed. The indicator
+  stays for `timeoutMs` (server default about 6s, at most 30s), so call it
+  again while the user keeps typing, not on every keystroke. `previewText` is a
+  live draft (at most 1024 bytes) shown only where the preview feature is on;
+  `''` clears a shown preview.
+- **Read** up to `upToSeq` when you know the last seq on screen, or up to a
+  message `id`. The gateway's older `POST /v1/messages/{id}/read` does the
+  same and is not wrapped.
+
+## Interactive buttons
+
+`message.sendInteractiveCallback({ buttonCode, callbackData? })` reports that
+the user pressed a button of an interactive message
+(`POST /v1/messages/interactive/{id}/callback`). The response echoes the
+button, `reactedAt` and `reactedBy`; the other members receive
+`InteractiveCallback`.
+
+```ts
+await message.sendInteractiveCallback({
+	buttonCode: 'confirm',
+	callbackData: 'order-42',
+});
+```

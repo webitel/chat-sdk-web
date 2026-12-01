@@ -9,6 +9,8 @@ import type {
 	IMessageSender,
 	MessageHistorySearchParams,
 	MessageHistorySearchResult,
+	MessageReadTarget,
+	MessageSendTypingParams,
 } from '../../messages/types/Message.types';
 import type {
 	IThreadMember,
@@ -63,6 +65,15 @@ interface IThread
 	flushVariables: (
 		params: ThreadFlushVariablesParams,
 	) => Promise<ThreadVariablesResponse>;
+
+	/**
+	 * Shows "…is typing" to the other members for `timeoutMs` (server default
+	 * about 6s, at most 30s). Call it again while the user keeps typing.
+	 */
+	sendTyping: (params?: MessageSendTypingParams) => Promise<void>;
+
+	/** Reads the thread up to message `id`, or up to `upToSeq` (which wins). */
+	markRead: (params: MessageReadTarget) => Promise<void>;
 }
 
 type ThreadSearchParams = ThreadManagementSearchParams;
