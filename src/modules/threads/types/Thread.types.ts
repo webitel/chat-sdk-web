@@ -10,6 +10,9 @@ import type {
 	MessageHistorySearchParams,
 	MessageHistorySearchResult,
 	MessageReadTarget,
+	MessageSendInternalNoteParams,
+	MessageSendOptions,
+	MessageSendRawResponse,
 	MessageSendTypingParams,
 } from '../../messages/types/Message.types';
 import type {
@@ -74,6 +77,15 @@ interface IThread
 
 	/** Reads the thread up to message `id`, or up to `upToSeq` (which wins). */
 	markRead: (params: MessageReadTarget) => Promise<void>;
+
+	/**
+	 * A note for Webitel users only: never delivered to the client or to an
+	 * external messenger.
+	 */
+	sendInternalNote: (
+		params: MessageSendInternalNoteParams,
+		options?: MessageSendOptions,
+	) => Promise<MessageSendRawResponse>;
 }
 
 type ThreadSearchParams = ThreadManagementSearchParams;

@@ -3,15 +3,22 @@ import type {
 	MessageDeleteResponse,
 	MessageEditParams,
 	MessageEditResponse,
+	MessageForwardRequest,
+	MessageForwardResponse,
 	MessageHistorySearchParams,
 	MessageHistorySearchResult,
 	MessageInteractiveCallbackParams,
 	MessageInteractiveCallbackResponse,
 	MessageReadParams,
+	MessageSendContactRequest,
 	MessageSendDocumentParams,
 	MessageSendDocumentRawResponse,
 	MessageSendImageParams,
 	MessageSendImageRawResponse,
+	MessageSendInteractiveRequest,
+	MessageSendInternalNoteRequest,
+	MessageSendLocationRequest,
+	MessageSendRawResponse,
 	MessageSendTextParams,
 	MessageSendTextRawResponse,
 	MessageSendTypingParams,
@@ -22,10 +29,15 @@ import { deleteMessages } from './utils/deleteMessages';
 import { editMessage } from './utils/editMessage';
 import { fetchLeftThreadMessageHistory } from './utils/fetchLeftThreadMessageHistory';
 import { fetchMessageHistory } from './utils/fetchMessageHistory';
+import { forwardMessages } from './utils/forwardMessages';
 import { markRead } from './utils/markRead';
+import { sendContactMessage } from './utils/sendContactMessage';
 import { sendDocumentMessage } from './utils/sendDocumentMessage';
 import { sendImageMessage } from './utils/sendImageMessage';
 import { sendInteractiveCallback } from './utils/sendInteractiveCallback';
+import { sendInteractiveMessage } from './utils/sendInteractiveMessage';
+import { sendInternalNote } from './utils/sendInternalNote';
+import { sendLocationMessage } from './utils/sendLocationMessage';
 import { sendTextMessage } from './utils/sendTextMessage';
 import { sendTyping } from './utils/sendTyping';
 import { setReaction } from './utils/setReaction';
@@ -66,6 +78,21 @@ export interface IMessagesService {
 		messageId: string,
 		params: MessageInteractiveCallbackParams,
 	) => Promise<MessageInteractiveCallbackResponse>;
+	sendContactMessage: (
+		params: MessageSendContactRequest,
+	) => Promise<MessageSendRawResponse>;
+	sendLocationMessage: (
+		params: MessageSendLocationRequest,
+	) => Promise<MessageSendRawResponse>;
+	sendInteractiveMessage: (
+		params: MessageSendInteractiveRequest,
+	) => Promise<MessageSendRawResponse>;
+	sendInternalNote: (
+		params: MessageSendInternalNoteRequest,
+	) => Promise<MessageSendRawResponse>;
+	forwardMessages: (
+		params: MessageForwardRequest,
+	) => Promise<MessageForwardResponse>;
 }
 
 export function createMessagesService(config: ServiceConfig): IMessagesService {
@@ -98,5 +125,15 @@ export function createMessagesService(config: ServiceConfig): IMessagesService {
 			messageId: string,
 			params: MessageInteractiveCallbackParams,
 		) => sendInteractiveCallback(config, messageId, params),
+		sendContactMessage: (params: MessageSendContactRequest) =>
+			sendContactMessage(config, params),
+		sendLocationMessage: (params: MessageSendLocationRequest) =>
+			sendLocationMessage(config, params),
+		sendInteractiveMessage: (params: MessageSendInteractiveRequest) =>
+			sendInteractiveMessage(config, params),
+		sendInternalNote: (params: MessageSendInternalNoteRequest) =>
+			sendInternalNote(config, params),
+		forwardMessages: (params: MessageForwardRequest) =>
+			forwardMessages(config, params),
 	};
 }

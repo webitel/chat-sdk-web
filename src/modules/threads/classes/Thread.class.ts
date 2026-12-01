@@ -6,12 +6,18 @@ import {
 } from '../../messages';
 import type {
 	MessageReadTarget,
+	MessageSendContactParams,
+	MessageSendInteractiveParams,
+	MessageSendInternalNoteParams,
+	MessageSendLocationParams,
 	MessageSendOptions,
 	MessageSendParams,
+	MessageSendRawResponse,
 	MessageSendResponse,
 	MessageSendTypingParams,
 } from '../../messages/types/Message.types';
 import { routeMessageSend } from '../../messages/utils/routeMessageSend';
+import { createPeerSenders } from '../../messages/utils/sendToPeer';
 import { createThreadMember } from '../modules/members/classes/ThreadMember.class';
 import { addMember } from '../modules/members/utils/addMember';
 import { removeMember } from '../modules/members/utils/removeMember';
@@ -76,6 +82,46 @@ class Thread implements IThread {
 			params,
 			options,
 		);
+	}
+
+	async sendContact(
+		params: MessageSendContactParams,
+		options?: MessageSendOptions,
+	): Promise<MessageSendRawResponse> {
+		return this.peerSenders.sendContact(params, options);
+	}
+
+	async sendLocation(
+		params: MessageSendLocationParams,
+		options?: MessageSendOptions,
+	): Promise<MessageSendRawResponse> {
+		return this.peerSenders.sendLocation(params, options);
+	}
+
+	async sendInteractive(
+		params: MessageSendInteractiveParams,
+		options?: MessageSendOptions,
+	): Promise<MessageSendRawResponse> {
+		return this.peerSenders.sendInteractive(params, options);
+	}
+
+	async sendInternalNote(
+		params: MessageSendInternalNoteParams,
+		{ sendId }: MessageSendOptions = {},
+	): Promise<MessageSendRawResponse> {
+		return this.messagesService.sendInternalNote({
+			...params,
+			to: {
+				threadId: this.id,
+			},
+			sendId,
+		});
+	}
+
+	private get peerSenders() {
+		return createPeerSenders(this.messagesService, {
+			threadId: this.id,
+		});
 	}
 
 	async addMember(params: ThreadAddMemberParams) {
