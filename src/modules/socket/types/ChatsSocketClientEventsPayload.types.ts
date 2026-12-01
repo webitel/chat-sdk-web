@@ -69,7 +69,14 @@ export type SocketResyncEventPayload = {
 	cursor?: string;
 };
 
-/** Match the message by `id` and replace its content. */
+/**
+ * Match the message by `id` and replace its content.
+ *
+ * REST counterpart: the edit fields of `WebitelImApiGatewayV1HistoryMessage`,
+ * where `editedAt` is a string and the edit count is `revisionCount` (here
+ * `version`); `editedBy` is a `SocketPeerModel` (REST: `ThreadMember`).
+ * REST ↔ socket sync requested: https://webitel.atlassian.net/browse/WMSG-529
+ */
 export type SocketMessageEditedEventPayload = {
 	id: string;
 	threadId: string;
@@ -87,7 +94,14 @@ export type SocketMessageEditedEventPayload = {
 	updatesCursor?: string;
 };
 
-/** Match the message by `id` and remove it. */
+/**
+ * Match the message by `id` and remove it.
+ *
+ * REST counterpart: `deleted` / `deletedAt` / `deletedBy` of
+ * `WebitelImApiGatewayV1HistoryMessage`, where `deletedAt` is a string and
+ * `deletedBy` a `ThreadMember`; `replacedBy` has no REST counterpart.
+ * REST ↔ socket sync requested: https://webitel.atlassian.net/browse/WMSG-529
+ */
 export type SocketMessageDeletedEventPayload = {
 	id: string;
 	threadId: string;
@@ -108,6 +122,11 @@ export type SocketMessageDeletedEventPayload = {
 /**
  * A member's delivery status changed. `delivered` / `read` move the member up
  * to `upToSeq`; `failed` names the single `messageId`.
+ *
+ * REST counterpart: `WebitelImApiGatewayV1MemberReadState` (`readUpToSeq` /
+ * `deliveredUpToSeq` as strings) and `WebitelImApiGatewayV1DeliveryFailure`
+ * (`{ error, member }`); `member` there is a `ThreadMember`.
+ * REST ↔ socket sync requested: https://webitel.atlassian.net/browse/WMSG-529
  */
 export type SocketMessageStatusEventPayload = {
 	threadId: string;
@@ -130,6 +149,7 @@ export type SocketMessageStatusEventPayload = {
 	updatesCursor?: string;
 };
 
+/** REST counterpart: `WebitelImApiGatewayV1MessageReaction`, same fields. */
 export type SocketMessageReactionAggregate = {
 	emoji: string;
 	count: number;
@@ -161,7 +181,14 @@ export type SocketTypingEventPayload = {
 	previewText?: string;
 };
 
-/** A participant pressed an interactive button. */
+/**
+ * A participant pressed an interactive button.
+ *
+ * REST counterpart: `WebitelImApiGatewayV1InteractiveCallback`
+ * (`HistoryMessage.reactedMetadata`), where `reactedAt` is a string, the
+ * message is `inReplyTo` and `reactedBy` a `ThreadMember`.
+ * REST ↔ socket sync requested: https://webitel.atlassian.net/browse/WMSG-529
+ */
 export type SocketInteractiveCallbackEventPayload = {
 	threadId: string;
 	/** the message that carries the pressed button */
@@ -176,6 +203,11 @@ export type SocketInteractiveCallbackEventPayload = {
 	updatesCursor?: string;
 };
 
+/**
+ * REST counterpart: `WebitelImApiGatewayV1VariableEntry`, where `setBy` is a
+ * `Contact`, not an id.
+ * REST ↔ socket sync requested: https://webitel.atlassian.net/browse/WMSG-529
+ */
 export type SocketThreadVariable = {
 	value: unknown;
 	setBy: string;
@@ -184,6 +216,10 @@ export type SocketThreadVariable = {
 
 /**
  * Thread variables were set or flushed. The server does not say which thread.
+ *
+ * REST counterpart: `WebitelImApiGatewayV1ThreadVariables`, which has the
+ * `threadId` this event lacks.
+ * REST ↔ socket sync requested: https://webitel.atlassian.net/browse/WMSG-529
  */
 export type SocketVariablesEventPayload = {
 	/** keyed by variable name, as sent (names are not camelCased) */
