@@ -169,7 +169,7 @@ const varEntries = computed(() => Object.entries(localVars.value ?? {}));
 
 const varCount = computed(() => varEntries.value.length);
 
-function formatValue(value: Record<string, unknown> | undefined) {
+function formatValue(value: unknown) {
 	if (value === undefined || value === null) return '—';
 	const str = JSON.stringify(value);
 	return str.length > 60 ? `${str.slice(0, 60)}…` : str;

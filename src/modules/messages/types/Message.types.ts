@@ -4,8 +4,6 @@ import type {
 	WebitelImApiGatewayV1HistoryMessage as MessageRawModel,
 	WebitelImApiGatewayV1SendDocumentResponse as MessageSendDocumentRawResponse,
 	WebitelImApiGatewayV1SendDocumentRequest as MessageSendDocumentRequest,
-	WebitelImApiGatewayV1SendImageResponse as MessageSendImageRawResponse,
-	WebitelImApiGatewayV1SendImageRequest as MessageSendImageRequest,
 	WebitelImApiGatewayV1SendTextRequest as MessageSendTextParams,
 	WebitelImApiGatewayV1SendTextResponse as MessageSendTextRawResponse,
 } from '@webitel/api-services/gen/models';
@@ -70,26 +68,21 @@ type MessageSendAttachments =
  * Wraps both uploading files to storage and sending document message.
  *
  * `body` is an optional caption attached to the document message
- * (forwarded to `document.body` in the underlying request).
+ * (sent as the request's `body`).
  */
-type MessageSendDocumentParams = Omit<MessageSendDocumentRequest, 'document'> &
+type MessageSendDocumentParams = Omit<MessageSendDocumentRequest, 'documents'> &
 	Pick<Required<MessageSendDocumentRequest>, 'to'> & {
 		files: File | readonly File[];
 		body?: string;
 	};
 
 /**
- * `sendImage` message wrapper method params.
- * Wraps both uploading files to storage and sending image message.
- *
- * `body` is an optional caption attached to the image message
- * (forwarded to `image.body` in the underlying request).
+ * `sendImage` message wrapper method params. The gateway has no image endpoint
+ * any more, so images go out as a document message: same params.
  */
-type MessageSendImageParams = Omit<MessageSendImageRequest, 'image'> &
-	Pick<Required<MessageSendImageRequest>, 'to'> & {
-		files: File | readonly File[];
-		body?: string;
-	};
+type MessageSendImageParams = MessageSendDocumentParams;
+
+type MessageSendImageRawResponse = MessageSendDocumentRawResponse;
 
 /**
  * Unified `sendMessage` params shared by every peer type (threads,
@@ -117,8 +110,7 @@ interface MessageSendOptions {
  */
 type MessageSendResponse =
 	| MessageSendTextRawResponse
-	| MessageSendDocumentRawResponse
-	| MessageSendImageRawResponse;
+	| MessageSendDocumentRawResponse;
 
 /**
  * Contract implemented by any peer that can be used as the "to" target of
@@ -145,7 +137,6 @@ export type {
 	MessageSendDocumentRequest,
 	MessageSendImageParams,
 	MessageSendImageRawResponse,
-	MessageSendImageRequest,
 	MessageSendOptions,
 	MessageSendParams,
 	MessageSendResponse,

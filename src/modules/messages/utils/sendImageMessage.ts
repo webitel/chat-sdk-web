@@ -1,39 +1,17 @@
-import castArray from 'lodash/castArray';
-
 import type { ServiceConfig } from '../../configs';
-import { getMessagesService } from '../api/Messages.api';
 import type {
 	MessageSendImageParams,
 	MessageSendImageRawResponse,
 } from '../types/Message.types';
-import { resolveUploadKey } from './resolveUploadKey';
+import { sendDocumentMessage } from './sendDocumentMessage';
 
-const sendImageMessage = async (
+/**
+ * `POST /v1/messages/image` is gone from the gateway (webitel/protos 689f1fc5),
+ * so images are sent as documents; each keeps its image mime type.
+ */
+const sendImageMessage = (
 	config: ServiceConfig,
 	params: MessageSendImageParams,
-): Promise<MessageSendImageRawResponse> => {
-	const { files, body, ...rest } = params;
-	const filesArr = castArray(files);
-	const uploadKey = resolveUploadKey(rest.to);
-
-	if (filesArr.length === 0) {
-		throw new Error('At least one file is required to send an image message');
-	}
-
-	const messagesService = getMessagesService(config);
-	const uploadedFiles = await messagesService.uploadFiles(uploadKey, filesArr);
-
-	const uploadedImages = uploadedFiles.map((file) => ({
-		id: `${file.id}`,
-		mimeType: file.mime,
-		name: file.name,
-	}));
-
-	return messagesService.sendImageMessage({
-		...rest,
-		body,
-		images: uploadedImages,
-	});
-};
+): Promise<MessageSendImageRawResponse> => sendDocumentMessage(config, params);
 
 export { sendImageMessage };
