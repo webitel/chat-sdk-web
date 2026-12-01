@@ -141,6 +141,17 @@ type MessageSendResponse =
 	| MessageSendTextRawResponse
 	| MessageSendDocumentRawResponse;
 
+/** Read up to a message, or up to a per-thread seq: one of the two. */
+type MessageReadTarget =
+	| {
+			id: string;
+			upToSeq?: never;
+	  }
+	| {
+			upToSeq: string;
+			id?: never;
+	  };
+
 /**
  * Contract implemented by any peer that can be used as the "to" target of
  * a message (currently `IThread` and `IContact`). Keeping a single shape
@@ -166,6 +177,7 @@ export type {
 	MessageInteractiveCallbackResponse,
 	MessageModel,
 	MessageReadParams,
+	MessageReadTarget,
 	MessageSendAttachments,
 	MessageSendDocumentParams,
 	MessageSendDocumentRawResponse,

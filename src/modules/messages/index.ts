@@ -15,6 +15,7 @@ export type {
 	MessageInteractiveCallbackResponse,
 	MessageModel,
 	MessageReadParams,
+	MessageReadTarget,
 	MessageSendTypingParams,
 	MessageSetReactionParams,
 	MessageSetReactionResponse,

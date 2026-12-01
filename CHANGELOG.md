@@ -9,7 +9,7 @@
 - ADDED `IThread.sendTyping({ previewText?, timeoutMs? })` / `messagesService.sendTyping(threadId, params?)` — `POST /v1/threads/{id}/typing`; real-time only, the indicator lasts `timeoutMs`
 - ADDED `IThread.markRead({ id } | { upToSeq })` — reads the thread up to a message or a seq
 - ADDED `IMessage.sendInteractiveCallback({ buttonCode, callbackData? })` / `messagesService.sendInteractiveCallback(messageId, params)` — `POST /v1/messages/interactive/{id}/callback`, a press on an interactive message's button; also on `ISocketMessage`
-- ADDED `MessageEditParams`, `MessageEditResponse`, `MessageDeleteResponse`, `MessageSetReactionParams`, `MessageSetReactionResponse`, `MessageReadParams`, `MessageSendTypingParams`, `MessageInteractiveCallbackParams`, `MessageInteractiveCallbackResponse` types — re-exported from the package root
+- ADDED `MessageEditParams`, `MessageEditResponse`, `MessageDeleteResponse`, `MessageSetReactionParams`, `MessageSetReactionResponse`, `MessageReadParams`, `MessageReadTarget`, `MessageSendTypingParams`, `MessageInteractiveCallbackParams`, `MessageInteractiveCallbackResponse` types — re-exported from the package root
 - ADDED `docs/messages.md`
 
 ### Fixes

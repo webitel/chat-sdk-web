@@ -9,7 +9,7 @@ import type {
 	IMessageSender,
 	MessageHistorySearchParams,
 	MessageHistorySearchResult,
-	MessageReadParams,
+	MessageReadTarget,
 	MessageSendTypingParams,
 } from '../../messages/types/Message.types';
 import type {
@@ -73,7 +73,7 @@ interface IThread
 	sendTyping: (params?: MessageSendTypingParams) => Promise<void>;
 
 	/** Reads the thread up to message `id`, or up to `upToSeq` (which wins). */
-	markRead: (params: MessageReadParams) => Promise<void>;
+	markRead: (params: MessageReadTarget) => Promise<void>;
 }
 
 type ThreadSearchParams = ThreadManagementSearchParams;

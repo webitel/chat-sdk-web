@@ -36,6 +36,7 @@ export {
 	type MessageInteractiveCallbackResponse,
 	type MessageModel, // Message backend response type
 	type MessageReadParams,
+	type MessageReadTarget,
 	type MessageSendTypingParams,
 	type MessageSetReactionParams,
 	type MessageSetReactionResponse,

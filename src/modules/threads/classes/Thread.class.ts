@@ -5,7 +5,7 @@ import {
 	type MessageHistorySearchParams,
 } from '../../messages';
 import type {
-	MessageReadParams,
+	MessageReadTarget,
 	MessageSendOptions,
 	MessageSendParams,
 	MessageSendResponse,
@@ -106,7 +106,7 @@ class Thread implements IThread {
 		return this.messagesService.sendTyping(this.id, params);
 	}
 
-	async markRead(params: MessageReadParams): Promise<void> {
+	async markRead(params: MessageReadTarget): Promise<void> {
 		return this.messagesService.markRead(this.id, params);
 	}
 
