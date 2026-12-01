@@ -44,6 +44,12 @@ import type {
 	ThreadRemoveMemberParams,
 	ThreadTransferParams,
 } from '../types/Thread.types';
+import type { ThreadSetCrmContactResponse } from '../types/ThreadManagement.types';
+import {
+	handBackToBot,
+	setCrmContact,
+	takeOverFromBot,
+} from '../utils/threadManagement';
 
 class Thread implements IThread {
 	private readonly _serviceConfig: ServiceConfig;
@@ -145,6 +151,20 @@ class Thread implements IThread {
 
 	async removeTag(tag: string): Promise<void> {
 		return removeTag(this.serviceConfig)(this.id, tag);
+	}
+
+	async setCrmContact(
+		crmContactId: string,
+	): Promise<ThreadSetCrmContactResponse> {
+		return setCrmContact(this.serviceConfig, this.id, crmContactId);
+	}
+
+	async takeOverFromBot(): Promise<void> {
+		return takeOverFromBot(this.serviceConfig, this.id);
+	}
+
+	async handBackToBot(): Promise<void> {
+		return handBackToBot(this.serviceConfig, this.id);
 	}
 
 	async addMember(params: ThreadAddMemberParams) {

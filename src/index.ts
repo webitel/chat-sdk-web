@@ -85,6 +85,9 @@ export {
 	type LeftThreadSearchParams, // query of the left threads list
 	type LeftThreadSearchResult, // page of left threads
 	type ThreadAddMemberParams,
+	type ThreadCountersParams,
+	type ThreadCountersResult,
+	type ThreadCreateParams,
 	type ThreadFlushVariablesParams,
 	type ThreadMemberModel,
 	ThreadMemberRole, // enum for thread member roles
@@ -94,12 +97,14 @@ export {
 	type ThreadSearchResult,
 	type ThreadSearchVariablesParams,
 	type ThreadSearchVariablesResponse,
+	type ThreadSetCrmContactResponse,
 	type ThreadSetVariablesParams,
 	ThreadTag, // enum for tags the backend gives meaning to (snoozed)
 	type ThreadTagModel,
 	type ThreadTagSearchParams,
 	type ThreadTagSearchResult,
 	type ThreadTransferParams,
+	type ThreadUnreadSummary,
 	type ThreadVariablesModel,
 	type ThreadVariablesResponse,
 } from './modules/threads';

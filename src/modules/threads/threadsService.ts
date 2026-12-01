@@ -40,7 +40,22 @@ import type {
 	ThreadTransferResponse,
 	ThreadVariablesResponse,
 } from './types/Thread.types';
+import type {
+	ThreadCountersParams,
+	ThreadCountersResult,
+	ThreadCreateParams,
+	ThreadSetCrmContactResponse,
+	ThreadUnreadSummary,
+} from './types/ThreadManagement.types';
+import { createNewThread } from './utils/createNewThread';
 import { fetchThread, fetchThreads } from './utils/fetchThreads';
+import {
+	fetchCounters,
+	fetchUnreadSummary,
+	handBackToBot,
+	setCrmContact,
+	takeOverFromBot,
+} from './utils/threadManagement';
 
 interface IThreadsService {
 	fetchThread: (threadId: string) => Promise<IThread>;
@@ -81,6 +96,19 @@ interface IThreadsService {
 	searchTags: (
 		params?: ThreadTagSearchParams,
 	) => Promise<ThreadTagSearchResult>;
+	/** A direct thread with `direct.member`; returns it as an `IThread`. */
+	createThread: (params: ThreadCreateParams) => Promise<IThread>;
+	/** Chat panel tab totals: `all`, `active`, `snoozed`. */
+	fetchCounters: (
+		params?: ThreadCountersParams,
+	) => Promise<ThreadCountersResult>;
+	fetchUnreadSummary: () => Promise<ThreadUnreadSummary>;
+	setCrmContact: (
+		threadId: string,
+		crmContactId: string,
+	) => Promise<ThreadSetCrmContactResponse>;
+	takeOverFromBot: (threadId: string) => Promise<void>;
+	handBackToBot: (threadId: string) => Promise<void>;
 }
 
 export function createThreadsService(config: ServiceConfig): IThreadsService {
@@ -109,5 +137,14 @@ export function createThreadsService(config: ServiceConfig): IThreadsService {
 			removeTag(config)(threadId, tag),
 		removeTagById: (tagId: string) => removeTagById(config)(tagId),
 		searchTags: (params?: ThreadTagSearchParams) => searchTags(config)(params),
+		createThread: (params: ThreadCreateParams) =>
+			createNewThread(config, params),
+		fetchCounters: (params?: ThreadCountersParams) =>
+			fetchCounters(config, params),
+		fetchUnreadSummary: () => fetchUnreadSummary(config),
+		setCrmContact: (threadId: string, crmContactId: string) =>
+			setCrmContact(config, threadId, crmContactId),
+		takeOverFromBot: (threadId: string) => takeOverFromBot(config, threadId),
+		handBackToBot: (threadId: string) => handBackToBot(config, threadId),
 	};
 }
