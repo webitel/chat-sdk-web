@@ -2,6 +2,19 @@
 
 ## [Unreleased]
 
+### Breaking changes
+
+- CHANGED `ChatsSocketMessage.ThreadMessage` hands out an `ISocketMessage` instead of an `IMessage`: it always carried the socket's shape (`createdAt` / `editedAt` as Unix ms numbers, `type` as `text` / `image` / …, `sender` as a peer), which the REST `IMessage` type hid. History still returns `IMessage`
+
+### New features
+
+- ADDED `ISocketMessage` type — re-exported from the package root
+- ADDED `SocketPeerModel`, `SocketPeerRole`, `SocketContactModel`, `SocketMessageType` types — re-exported from the package root
+
+### Fixes
+
+- FIX `SocketMessageModel` / `SocketThreadModel` describe what the server sends: `sender` and `members` are peers (`{ id, contact, role }`, `role` as `ROLE_MEMBER`, `ROLE_ADMIN`…), `to` is a list, and the message carries its attachments, reply, forward origin, `seq` and `updatesCursor`
+
 ### Internals
 
 - REFACTOR `processSocketEventPayload` finds the event by the `ChatsSocketMessage` values (they are the camelCased payload keys) instead of an `if` per event and a `switch` to read its payload. An unknown event still throws, and reaches subscribers as an `Error` message
