@@ -38,7 +38,12 @@ export const getMessageSearchService = ({
 		const response = await axiosInstance.get('/v1/messages/search', {
 			params: {
 				...(applyTransform(params, [
-					camelToSnakeKeys(),
+					// `fields` are field names: `createdAt` → `created_at`
+					camelToSnakeKeys({
+						convertArrayValues: [
+							'fields',
+						],
+					}),
 				]) as Record<string, unknown>),
 				// nested proto fields: the gateway reads them as dotted names
 				'cursor.id': cursorId,

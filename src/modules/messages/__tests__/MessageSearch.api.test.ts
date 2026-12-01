@@ -43,6 +43,10 @@ describe('message search', () => {
 			cursorId: 'm-9',
 			cursorBefore: true,
 			size: 20,
+			fields: [
+				'threadId',
+				'body',
+			],
 		});
 
 		expect(get).toHaveBeenCalledWith('/v1/messages/search', {
@@ -53,6 +57,10 @@ describe('message search', () => {
 					'c_1',
 				],
 				size: 20,
+				fields: [
+					'thread_id',
+					'body',
+				],
 				'cursor.id': 'm-9',
 				'cursor.before': true,
 				'cursor.around': undefined,
