@@ -6,9 +6,11 @@ import {
 
 import type { ServiceConfig } from '../../configs';
 import type {
+	ThreadMarkReadParams,
 	ThreadModel,
 	ThreadSearchParams,
 	ThreadSearchRawResult,
+	ThreadSendTypingParams,
 } from '../types/Thread.types';
 
 interface IThreadsApiService {
@@ -16,6 +18,11 @@ interface IThreadsApiService {
 		params?: ThreadSearchParams,
 	) => Promise<ThreadSearchRawResult>;
 	getThread: (threadId: string) => Promise<ThreadModel>;
+	markRead: (threadId: string, params: ThreadMarkReadParams) => Promise<void>;
+	sendTyping: (
+		threadId: string,
+		params?: ThreadSendTypingParams,
+	) => Promise<void>;
 }
 
 export const getThreadsService = ({
@@ -45,5 +52,35 @@ export const getThreadsService = ({
 				'variables',
 			]),
 		]);
+	},
+
+	/**
+	 * `POST /v1/threads/{threadId}/read`: read up to `upToSeq` (inclusive).
+	 * The read horizon only moves forward.
+	 */
+	markRead: async (
+		threadId: string,
+		params: ThreadMarkReadParams,
+	): Promise<void> => {
+		const transformedParams = applyTransform(params, [
+			camelToSnake(),
+		]);
+
+		await axiosInstance.post(`/v1/threads/${threadId}/read`, transformedParams);
+	},
+
+	/** `POST /v1/threads/{threadId}/typing`: real-time only, never stored */
+	sendTyping: async (
+		threadId: string,
+		params: ThreadSendTypingParams = {},
+	): Promise<void> => {
+		const transformedParams = applyTransform(params, [
+			camelToSnake(),
+		]);
+
+		await axiosInstance.post(
+			`/v1/threads/${threadId}/typing`,
+			transformedParams,
+		);
 	},
 });

@@ -1,14 +1,22 @@
 import type { ServiceConfig } from '../../configs';
+import { markRead } from '../../threads/utils/markRead';
 import {
 	createMessagesService,
 	type IMessagesService,
 } from '../messagesService';
-import type { IMessage, MessageModel } from '../types/Message.types';
+import type {
+	IMessage,
+	MessageModel,
+	MessageSetReactionParams,
+} from '../types/Message.types';
 
 class Message implements IMessage {
 	private readonly _serviceConfig: ServiceConfig;
 	private readonly _messagesService: IMessagesService;
 	id;
+	threadId?: MessageModel['threadId'];
+	seq?: MessageModel['seq'];
+
 	constructor(
 		rawMessage: MessageModel,
 		{
@@ -34,8 +42,28 @@ class Message implements IMessage {
 	}
 
 	async markRead() {
-		throw new Error('Method not implemented.');
-		// return this.messagesService.markRead(this.id);
+		if (!this.threadId) {
+			throw new Error('Message has no threadId to mark read in');
+		}
+		// the backend resolves `id` to its seq when `upToSeq` is absent
+		return markRead(this.serviceConfig)(this.threadId, {
+			id: this.id,
+			upToSeq: this.seq,
+		});
+	}
+
+	async edit(body: string) {
+		return this.messagesService.editMessage(this.id, body);
+	}
+
+	async delete() {
+		return this.messagesService.deleteMessages([
+			this.id,
+		]);
+	}
+
+	async setReaction(params: MessageSetReactionParams) {
+		return this.messagesService.setReaction(this.id, params);
 	}
 }
 

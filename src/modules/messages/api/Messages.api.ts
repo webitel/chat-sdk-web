@@ -5,14 +5,16 @@ import {
 } from '@webitel/api-services/api/transformers';
 import type { ServiceConfig } from '../../configs';
 import type {
+	MessageDeleteRawResponse,
+	MessageEditRawResponse,
 	MessageHistorySearchParams,
 	MessageHistorySearchRawResponse,
 	MessageSendDocumentRawResponse,
 	MessageSendDocumentRequest,
-	MessageSendImageRawResponse,
-	MessageSendImageRequest,
 	MessageSendTextParams,
 	MessageSendTextRawResponse,
+	MessageSetReactionParams,
+	MessageSetReactionRawResponse,
 	MessageStorageUploadedFile,
 } from '../types/Message.types';
 
@@ -39,9 +41,17 @@ interface IMessagesApiService {
 	sendDocumentMessage: (
 		params: MessageSendDocumentRequest,
 	) => Promise<MessageSendDocumentRawResponse>;
-	sendImageMessage: (
-		params: MessageSendImageRequest,
-	) => Promise<MessageSendImageRawResponse>;
+	editMessage: (
+		messageId: string,
+		body: string,
+	) => Promise<MessageEditRawResponse>;
+	deleteMessages: (
+		messageIds: readonly string[],
+	) => Promise<MessageDeleteRawResponse>;
+	setReaction: (
+		messageId: string,
+		params: MessageSetReactionParams,
+	) => Promise<MessageSetReactionRawResponse>;
 }
 
 export const getMessagesService = ({
@@ -153,20 +163,45 @@ export const getMessagesService = ({
 		]);
 	}
 
+	/** `PATCH /v1/messages/{messageId}` */
+	async function editMessage(
+		messageId: string,
+		body: string,
+	): Promise<MessageEditRawResponse> {
+		const response = await axiosInstance.patch(`/v1/messages/${messageId}`, {
+			body,
+		});
+		return applyTransform(response.data, [
+			snakeToCamel(),
+		]);
+	}
+
 	/**
-	 * @internal
-	 *
-	 * sendImage message after files are uploaded to Storage.
+	 * `POST /v1/messages/delete`. Messages the backend did not delete come back
+	 * in `skipped` with a reason, the request itself does not fail.
 	 */
-	async function sendImageMessage(
-		params: MessageSendImageRequest,
-	): Promise<MessageSendImageRawResponse> {
+	async function deleteMessages(
+		messageIds: readonly string[],
+	): Promise<MessageDeleteRawResponse> {
+		const response = await axiosInstance.post('/v1/messages/delete', {
+			ids: messageIds,
+		});
+		return applyTransform(response.data, [
+			snakeToCamel(),
+		]);
+	}
+
+	/** `POST /v1/messages/{messageId}/reaction` */
+	async function setReaction(
+		messageId: string,
+		params: MessageSetReactionParams,
+	): Promise<MessageSetReactionRawResponse> {
 		const transformedParams = applyTransform(params, [
 			camelToSnake(),
 		]);
 
 		const response = await axiosInstance.post(
-			'/v1/messages/image',
+			`/v1/messages/${messageId}/reaction`,
 			transformedParams,
 		);
 		return applyTransform(response.data, [
@@ -180,6 +215,8 @@ export const getMessagesService = ({
 		sendTextMessage,
 		uploadFiles,
 		sendDocumentMessage,
-		sendImageMessage,
+		editMessage,
+		deleteMessages,
+		setReaction,
 	};
 };

@@ -24,11 +24,15 @@ import { setVariables } from '../modules/variables/utils/setVariables';
 import type {
 	IThread,
 	ThreadAddMemberParams,
+	ThreadMarkReadParams,
 	ThreadMemberModel,
 	ThreadModel,
 	ThreadRemoveMemberParams,
+	ThreadSendTypingParams,
 	ThreadTransferParams,
 } from '../types/Thread.types';
+import { markRead } from '../utils/markRead';
+import { sendTyping } from '../utils/sendTyping';
 
 class Thread implements IThread {
 	private readonly _serviceConfig: ServiceConfig;
@@ -98,6 +102,14 @@ class Thread implements IThread {
 
 	async flushVariables(params: ThreadFlushVariablesParams) {
 		return flushVariables(this.serviceConfig)(this.id, params);
+	}
+
+	async markRead(params: ThreadMarkReadParams) {
+		return markRead(this.serviceConfig)(this.id, params);
+	}
+
+	async sendTyping(params?: ThreadSendTypingParams) {
+		return sendTyping(this.serviceConfig)(this.id, params);
 	}
 
 	get serviceConfig(): ServiceConfig {

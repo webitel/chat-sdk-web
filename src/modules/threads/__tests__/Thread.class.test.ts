@@ -31,6 +31,9 @@ beforeEach(() => {
 		sendTextMessage: mockSendTextMessage,
 		sendDocumentMessage: mockSendDocumentMessage,
 		sendImageMessage: mockSendImageMessage,
+		editMessage: vi.fn(),
+		deleteMessages: vi.fn(),
+		setReaction: vi.fn(),
 	});
 	mockFetchMessageHistory.mockReset();
 	mockSendTextMessage.mockReset();
@@ -150,5 +153,58 @@ describe('createThread', () => {
 		});
 		expect(mockSendDocumentMessage).not.toHaveBeenCalled();
 		expect(mockSendTextMessage).not.toHaveBeenCalled();
+	});
+
+	it('markRead posts snake_case params to POST /v1/threads/{threadId}/read', async () => {
+		const post = vi
+			.spyOn(serviceConfig.axiosInstance, 'post')
+			.mockResolvedValue({
+				data: {},
+			});
+		const thread = createThread(rawThread, {
+			serviceConfig,
+		});
+
+		await thread.markRead({
+			upToSeq: '12',
+		});
+
+		expect(post).toHaveBeenCalledWith('/v1/threads/thread-abc/read', {
+			up_to_seq: '12',
+		});
+		post.mockRestore();
+	});
+
+	it('markRead needs upToSeq or id at the type level', () => {
+		const thread = createThread(rawThread, {
+			serviceConfig,
+		});
+
+		// @ts-expect-error an empty body would reach the backend
+		const markEmpty = () => thread.markRead({});
+
+		expect(markEmpty).toBeTypeOf('function');
+	});
+
+	it('sendTyping posts snake_case params to POST /v1/threads/{threadId}/typing', async () => {
+		const post = vi
+			.spyOn(serviceConfig.axiosInstance, 'post')
+			.mockResolvedValue({
+				data: {},
+			});
+		const thread = createThread(rawThread, {
+			serviceConfig,
+		});
+
+		await thread.sendTyping();
+		expect(post).toHaveBeenCalledWith('/v1/threads/thread-abc/typing', {});
+
+		await thread.sendTyping({
+			timeoutMs: 5000,
+		});
+		expect(post).toHaveBeenLastCalledWith('/v1/threads/thread-abc/typing', {
+			timeout_ms: 5000,
+		});
+		post.mockRestore();
 	});
 });
