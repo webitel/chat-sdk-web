@@ -71,8 +71,16 @@
             v-for="msg in messages"
             :key="msg.id"
             :message="msg"
+            :reactions="reactions[msg.id]"
           />
         </template>
+      </div>
+
+      <div
+        v-if="typing.length"
+        class="typing"
+      >
+        {{ typing.join(', ') }} {{ typing.length === 1 ? 'is' : 'are' }} typing…
       </div>
 
       <MessageInput
@@ -88,10 +96,13 @@
   setup
   lang="ts"
 >
-import { computed, nextTick, ref, watch } from 'vue';
-
-import type { IMessage, IThread } from '@webitel/chat-web-sdk';
 import type {
+	IThread,
+	SocketMessageReactionAggregate,
+} from '@webitel/chat-web-sdk';
+import { computed, nextTick, ref, watch } from 'vue';
+import type {
+	ChatMessage,
 	ChatSendParams,
 	ChatTarget,
 } from '../composables/use-active-chat';
@@ -102,11 +113,15 @@ import ThreadVariables from './thread-variables.vue';
 
 const props = defineProps<{
 	activeChat: ChatTarget | null;
-	messages: IMessage[];
+	messages: ChatMessage[];
 	messagesLoading: boolean;
 	messagesError: string | null;
 	sendError: string | null;
 	isSending: boolean;
+	/** live reaction bars by message id */
+	reactions: Record<string, SocketMessageReactionAggregate[]>;
+	/** names of who is typing */
+	typing: string[];
 }>();
 
 defineEmits<{
@@ -169,6 +184,13 @@ watch(
 </script>
 
 <style scoped>
+.typing {
+  padding: 4px 20px;
+  font-size: 12px;
+  font-style: italic;
+  color: #6b7280;
+}
+
 .window {
   flex: 1;
   display: flex;
