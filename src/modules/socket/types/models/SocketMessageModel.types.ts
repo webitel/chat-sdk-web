@@ -5,6 +5,8 @@ import type { SocketPeerModel } from './SocketPeerModel.types';
  * REST counterpart: `WebitelImApiGatewayV1HistoryMessage.type`, an `int32` with
  * no enum in the proto. im-thread-service numbers them 1 text, 2 document,
  * 3 image, 4 system, 5 interactive, 6 location, 7 contact (0 unknown).
+ *
+ * REST ↔ socket sync requested: https://webitel.atlassian.net/browse/WMSG-529
  */
 export type SocketMessageType =
 	| 'text'
@@ -20,6 +22,7 @@ export type SocketMessageType =
  * Differs: `createdAt` / `editedAt` / `seq` are numbers (REST: int64 as
  * strings), `type` is a `SocketMessageType` string (REST: a number), `sender`
  * is a `SocketPeerModel`; the attachment shapes differ as noted on each field.
+ * REST ↔ socket sync requested: https://webitel.atlassian.net/browse/WMSG-529
  *
  * @see https://github.com/webitel/im-delivery-service/blob/main/api/asyncapi/asyncapi.yaml `WSMessage`
  */

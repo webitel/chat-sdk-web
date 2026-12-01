@@ -11,6 +11,7 @@ import type { SocketMessageModel } from './models/SocketMessageModel.types';
  * REST counterpart: `IMessage` (history), built on
  * `WebitelImApiGatewayV1HistoryMessage`; see `SocketMessageModel` for how the
  * two differ.
+ * REST ↔ socket sync requested: https://webitel.atlassian.net/browse/WMSG-529
  */
 export interface ISocketMessage
 	extends SocketMessageModel,

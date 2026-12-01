@@ -20,6 +20,7 @@ export type SocketPeerRole =
  *
  * REST counterpart: `WebitelImApiGatewayV1ThreadMember` (`ThreadMemberModel`).
  * Differs: `contact` is the reduced `SocketContactModel`; no `permissions`.
+ * REST ↔ socket sync requested: https://webitel.atlassian.net/browse/WMSG-529
  *
  * @see https://github.com/webitel/im-delivery-service/blob/main/api/asyncapi/asyncapi.yaml `WSPeer`
  */
