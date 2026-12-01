@@ -1,0 +1,41 @@
+# Updates (catching up)
+
+`POST /v1/updates` returns what changed across the caller's threads since a
+cursor. Use it instead of re-fetching every thread when the socket missed
+events: after `onReconnected`, on `Resync`, or when `Connected` reports an
+`updatesCursor` newer than the one you saved.
+
+```ts
+import { createUpdatesService } from '@webitel/chat-web-sdk';
+
+const updatesService = createUpdatesService(serviceConfig);
+
+const { cursor, resync, threads } = await updatesService.fetchUpdates(savedCursor);
+savedCursor = cursor;
+```
+
+- **`cursor`**: pass it to the next call. Omit the argument on the first sync.
+  Socket events carry the latest one too (`updatesCursor`), so keep it up to
+  date from them.
+- **`resync: true`**: the cursor was empty, unusable, or more than 1000
+  changes behind. Reload the thread list, then continue from the returned
+  `cursor`.
+- **`threads`**: only the threads that changed. Each entry
+  (`UpdatesThreadChanges`) has:
+
+| Field | What changed |
+| --- | --- |
+| `threadId` | the thread |
+| `dialog` | the thread itself, as an `IThread`, when it changed |
+| `messages` | new or edited messages, as `IMessage` (with `threadId`, so `markRead()` works) |
+| `topMessage` | the latest message, as `IMessage` |
+| `deletedMessageIds` / `deletedMessages` | removed messages; `replacedBy` as on `MessageDeleted` |
+| `readStates` | members' `readUpToSeq` / `deliveredUpToSeq` |
+| `memberChanges` | members added or removed |
+| `tags` | the caller's tags on the thread (`items`) |
+| `unreadCount` | unread messages for the caller |
+| `left` | the caller left the thread |
+
+Like the rest of the REST API, int64 fields (`seq`, `unreadCount`, timestamps)
+are strings. Thread variables and message `metadata` are copied as sent; tag
+names and ids are not case-converted.

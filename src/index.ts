@@ -101,6 +101,13 @@ export {
 	type ThreadVariablesResponse,
 } from './modules/threads';
 
+export {
+	createUpdatesService, // catch-up: what changed since a cursor
+	type IUpdatesService,
+	type UpdatesResult,
+	type UpdatesThreadChanges,
+} from './modules/updates';
+
 // custom-elements:
 
 // export {

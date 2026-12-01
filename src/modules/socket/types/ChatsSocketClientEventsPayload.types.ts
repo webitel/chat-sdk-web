@@ -39,7 +39,7 @@ export type SocketMemberAddedEventPayload = {
 		newMemberId: string;
 		newMemberRole: number;
 	};
-	/** the recipient's `GET /v1/updates` cursor after this change */
+	/** the recipient's `POST /v1/updates` (`fetchUpdates`) cursor after this change */
 	updatesCursor?: string;
 	action?: 'joined';
 };
@@ -52,7 +52,7 @@ export type SocketMemberLeftEventPayload = {
 		removedMemberContactId: string;
 		removedMemberId: string;
 	};
-	/** the recipient's `GET /v1/updates` cursor after this change */
+	/** the recipient's `POST /v1/updates` (`fetchUpdates`) cursor after this change */
 	updatesCursor?: string;
 	action?: 'left';
 };
@@ -65,12 +65,12 @@ export type SocketThreadTagsChangedEventPayload = {
 	threadId: string;
 	/** every tag the caller now has on the thread; replaces what you hold */
 	tags: string[];
-	/** the caller's `GET /v1/updates` cursor after this change */
+	/** the caller's `POST /v1/updates` (`fetchUpdates`) cursor after this change */
 	updatesCursor: string;
 };
 
 /**
- * Live events for this connection were dropped: catch up via `GET /v1/updates`.
+ * Live events for this connection were dropped: catch up with `createUpdatesService().fetchUpdates(cursor)`.
  */
 export type SocketResyncEventPayload = {
 	/** cursor to resume from; missing means the one you saved */
@@ -98,7 +98,7 @@ export type SocketMessageEditedEventPayload = {
 	/** Unix ms */
 	editedAt: number;
 	metadata?: Record<string, unknown>;
-	/** the recipient's `GET /v1/updates` cursor after this change */
+	/** the recipient's `POST /v1/updates` (`fetchUpdates`) cursor after this change */
 	updatesCursor?: string;
 };
 
@@ -118,7 +118,7 @@ export type SocketMessageDeletedEventPayload = {
 	createdAt: number;
 	/** Unix ms */
 	deletedAt: number;
-	/** the recipient's `GET /v1/updates` cursor after this change */
+	/** the recipient's `POST /v1/updates` (`fetchUpdates`) cursor after this change */
 	updatesCursor?: string;
 	/**
 	 * Set when a failed message was replaced by its retry (this id): drop the
@@ -153,7 +153,7 @@ export type SocketMessageStatusEventPayload = {
 	};
 	/** Unix ms */
 	occurredAt: number;
-	/** the recipient's `GET /v1/updates` cursor after this change */
+	/** the recipient's `POST /v1/updates` (`fetchUpdates`) cursor after this change */
 	updatesCursor?: string;
 };
 
@@ -176,11 +176,11 @@ export type SocketMessageReactionEventPayload = {
 	messageId: string;
 	threadId: string;
 	reactions: SocketMessageReactionAggregate[];
-	/** the recipient's `GET /v1/updates` cursor after this change */
+	/** the recipient's `POST /v1/updates` (`fetchUpdates`) cursor after this change */
 	updatesCursor?: string;
 };
 
-/** Someone is typing. Ephemeral: never replayed by `GET /v1/updates`. */
+/** Someone is typing. Ephemeral: never replayed by `POST /v1/updates`. */
 export type SocketTypingEventPayload = {
 	threadId: string;
 	/** hide the indicator after this many ms without a new event */
@@ -207,7 +207,7 @@ export type SocketInteractiveCallbackEventPayload = {
 	reactedAt: number;
 	reactedBy: SocketPeerModel;
 	receiver: SocketPeerModel;
-	/** the recipient's `GET /v1/updates` cursor after this callback */
+	/** the recipient's `POST /v1/updates` (`fetchUpdates`) cursor after this callback */
 	updatesCursor?: string;
 };
 
@@ -243,7 +243,7 @@ export type ChatsSocketClientEventPayloadMap = {
 		ok: boolean;
 		connectionId: string;
 		serverVersion: string;
-		/** the user's `GET /v1/updates` cursor now; equal to the saved one means nothing was missed */
+		/** the user's `POST /v1/updates` (`fetchUpdates`) cursor now; equal to the saved one means nothing was missed */
 		updatesCursor?: string;
 	};
 	[ChatsSocketMessage.Disconnected]: {
