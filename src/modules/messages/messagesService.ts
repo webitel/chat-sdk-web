@@ -1,19 +1,24 @@
 import type { ServiceConfig } from '../configs';
 import type {
+	MessageDeleteRawResponse,
+	MessageEditRawResponse,
 	MessageHistorySearchParams,
 	MessageHistorySearchResult,
 	MessageSendDocumentParams,
 	MessageSendDocumentRawResponse,
 	MessageSendImageParams,
-	MessageSendImageRawResponse,
 	MessageSendTextParams,
 	MessageSendTextRawResponse,
+	MessageSetReactionParams,
+	MessageSetReactionRawResponse,
 } from './types/Message.types';
+import { deleteMessages } from './utils/deleteMessages';
+import { editMessage } from './utils/editMessage';
 import { fetchLeftThreadMessageHistory } from './utils/fetchLeftThreadMessageHistory';
 import { fetchMessageHistory } from './utils/fetchMessageHistory';
 import { sendDocumentMessage } from './utils/sendDocumentMessage';
-import { sendImageMessage } from './utils/sendImageMessage';
 import { sendTextMessage } from './utils/sendTextMessage';
+import { setReaction } from './utils/setReaction';
 
 export interface IMessagesService {
 	fetchMessageHistory: (
@@ -32,7 +37,18 @@ export interface IMessagesService {
 	) => Promise<MessageSendDocumentRawResponse>;
 	sendImageMessage: (
 		params: MessageSendImageParams,
-	) => Promise<MessageSendImageRawResponse>;
+	) => Promise<MessageSendDocumentRawResponse>;
+	editMessage: (
+		messageId: string,
+		body: string,
+	) => Promise<MessageEditRawResponse>;
+	deleteMessages: (
+		messageIds: readonly string[],
+	) => Promise<MessageDeleteRawResponse>;
+	setReaction: (
+		messageId: string,
+		params: MessageSetReactionParams,
+	) => Promise<MessageSetReactionRawResponse>;
 }
 
 export function createMessagesService(config: ServiceConfig): IMessagesService {
@@ -50,6 +66,12 @@ export function createMessagesService(config: ServiceConfig): IMessagesService {
 		sendDocumentMessage: (params: MessageSendDocumentParams) =>
 			sendDocumentMessage(config, params),
 		sendImageMessage: (params: MessageSendImageParams) =>
-			sendImageMessage(config, params),
+			sendDocumentMessage(config, params),
+		editMessage: (messageId: string, body: string) =>
+			editMessage(config, messageId, body),
+		deleteMessages: (messageIds: readonly string[]) =>
+			deleteMessages(config, messageIds),
+		setReaction: (messageId: string, params: MessageSetReactionParams) =>
+			setReaction(config, messageId, params),
 	};
 }

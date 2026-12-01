@@ -22,7 +22,9 @@ beforeEach(() => {
 		sendTextMessage: vi.fn(),
 		uploadFiles: vi.fn(),
 		sendDocumentMessage: vi.fn(),
-		sendImageMessage: vi.fn(),
+		editMessage: vi.fn(),
+		deleteMessages: vi.fn(),
+		setReaction: vi.fn(),
 	});
 	mockGetMessageHistory.mockReset();
 });

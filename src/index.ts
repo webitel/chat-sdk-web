@@ -27,9 +27,13 @@ export {
 	createMessagesService, // fetch + instantiate messages (service wrapper)
 	type IMessage, // Message class
 	MessageAttachmentType, // enum for message attachment kinds
+	type MessageDeleteRawResponse,
+	type MessageEditRawResponse,
 	type MessageHistorySearchParams,
 	type MessageHistorySearchResult,
 	type MessageModel, // Message backend response type
+	type MessageSetReactionParams,
+	type MessageSetReactionRawResponse,
 } from './modules/messages';
 export {
 	type ChatsSocketClientOptions,
@@ -54,6 +58,7 @@ export {
 	type LeftThreadSearchResult, // page of left threads
 	type ThreadAddMemberParams,
 	type ThreadFlushVariablesParams,
+	type ThreadMarkReadParams,
 	type ThreadMemberModel,
 	ThreadMemberRole, // enum for thread member roles
 	type ThreadModel, // Thread backend response type
@@ -62,12 +67,19 @@ export {
 	type ThreadSearchResult,
 	type ThreadSearchVariablesParams,
 	type ThreadSearchVariablesResponse,
+	type ThreadSendTypingParams,
 	type ThreadSetVariablesParams,
 	ThreadTag, // enum for tags the backend gives meaning to (snoozed)
 	type ThreadTransferParams,
 	type ThreadVariablesModel,
 	type ThreadVariablesResponse,
 } from './modules/threads';
+export {
+	createUpdatesService, // POST /v1/updates: what changed since a cursor
+	type IUpdatesService,
+	type UpdatesFetchParams,
+	type UpdatesRawResponse,
+} from './modules/updates';
 
 // custom-elements:
 

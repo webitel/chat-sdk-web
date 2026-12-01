@@ -6,7 +6,11 @@ export {
 } from './messagesService';
 export type {
 	IMessage,
+	MessageDeleteRawResponse,
+	MessageEditRawResponse,
 	MessageHistorySearchParams,
 	MessageHistorySearchResult,
 	MessageModel,
+	MessageSetReactionParams,
+	MessageSetReactionRawResponse,
 } from './types/Message.types';

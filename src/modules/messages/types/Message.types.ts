@@ -1,13 +1,15 @@
 import type {
+	WebitelImApiGatewayV1DeleteMessagesResponse as MessageDeleteRawResponse,
+	WebitelImApiGatewayV1EditMessageResponse as MessageEditRawResponse,
 	MessageHistorySearchThreadMessagesHistoryParams as MessageHistorySearchParams,
 	WebitelImApiGatewayV1SearchMessageHistoryResponse as MessageHistorySearchRawResponse,
 	WebitelImApiGatewayV1HistoryMessage as MessageRawModel,
 	WebitelImApiGatewayV1SendDocumentResponse as MessageSendDocumentRawResponse,
 	WebitelImApiGatewayV1SendDocumentRequest as MessageSendDocumentRequest,
-	WebitelImApiGatewayV1SendImageResponse as MessageSendImageRawResponse,
-	WebitelImApiGatewayV1SendImageRequest as MessageSendImageRequest,
 	WebitelImApiGatewayV1SendTextRequest as MessageSendTextParams,
 	WebitelImApiGatewayV1SendTextResponse as MessageSendTextRawResponse,
+	WebitelImApiGatewayV1MessageSetReactionBody as MessageSetReactionParams,
+	WebitelImApiGatewayV1SetReactionResponse as MessageSetReactionRawResponse,
 } from '@webitel/api-services/gen/models';
 
 import type { ServiceConfigurable } from '../../configs';
@@ -34,7 +36,13 @@ interface MessageStorageUploadedFile {
  * @extends MessageModel
  */
 interface IMessage extends MessageModel, ServiceConfigurable {
+	/** marks the thread read up to this message's `seq` */
 	markRead: () => Promise<void>;
+	edit: (body: string) => Promise<MessageEditRawResponse>;
+	delete: () => Promise<MessageDeleteRawResponse>;
+	setReaction: (
+		params: MessageSetReactionParams,
+	) => Promise<MessageSetReactionRawResponse>;
 }
 
 /**
@@ -79,17 +87,10 @@ type MessageSendDocumentParams = Omit<MessageSendDocumentRequest, 'document'> &
 	};
 
 /**
- * `sendImage` message wrapper method params.
- * Wraps both uploading files to storage and sending image message.
- *
- * `body` is an optional caption attached to the image message
- * (forwarded to `image.body` in the underlying request).
+ * `sendImage` message wrapper method params. Images go through
+ * `POST /v1/messages/document`: the backend has no separate image endpoint.
  */
-type MessageSendImageParams = Omit<MessageSendImageRequest, 'image'> &
-	Pick<Required<MessageSendImageRequest>, 'to'> & {
-		files: File | readonly File[];
-		body?: string;
-	};
+type MessageSendImageParams = MessageSendDocumentParams;
 
 /**
  * Unified `sendMessage` params shared by every peer type (threads,
@@ -117,8 +118,7 @@ interface MessageSendOptions {
  */
 type MessageSendResponse =
 	| MessageSendTextRawResponse
-	| MessageSendDocumentRawResponse
-	| MessageSendImageRawResponse;
+	| MessageSendDocumentRawResponse;
 
 /**
  * Contract implemented by any peer that can be used as the "to" target of
@@ -135,6 +135,8 @@ interface IMessageSender {
 export type {
 	IMessage,
 	IMessageSender,
+	MessageDeleteRawResponse,
+	MessageEditRawResponse,
 	MessageHistorySearchParams,
 	MessageHistorySearchRawResponse,
 	MessageHistorySearchResult,
@@ -144,12 +146,12 @@ export type {
 	MessageSendDocumentRawResponse,
 	MessageSendDocumentRequest,
 	MessageSendImageParams,
-	MessageSendImageRawResponse,
-	MessageSendImageRequest,
 	MessageSendOptions,
 	MessageSendParams,
 	MessageSendResponse,
 	MessageSendTextParams,
 	MessageSendTextRawResponse,
+	MessageSetReactionParams,
+	MessageSetReactionRawResponse,
 	MessageStorageUploadedFile,
 };

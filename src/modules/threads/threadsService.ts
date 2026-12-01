@@ -19,18 +19,22 @@ import type {
 	ThreadAddMemberParams,
 	ThreadAddMemberResponse,
 	ThreadFlushVariablesParams,
+	ThreadMarkReadParams,
 	ThreadRemoveMemberParams,
 	ThreadRemoveMemberResponse,
 	ThreadSearchParams,
 	ThreadSearchResult,
 	ThreadSearchVariablesParams,
 	ThreadSearchVariablesResponse,
+	ThreadSendTypingParams,
 	ThreadSetVariablesParams,
 	ThreadTransferParams,
 	ThreadTransferResponse,
 	ThreadVariablesResponse,
 } from './types/Thread.types';
 import { fetchThread, fetchThreads } from './utils/fetchThreads';
+import { markRead } from './utils/markRead';
+import { sendTyping } from './utils/sendTyping';
 
 interface IThreadsService {
 	fetchThread: (threadId: string) => Promise<IThread>;
@@ -65,6 +69,11 @@ interface IThreadsService {
 	findLeftThread: (threadId: string) => Promise<ILeftThread | null>;
 	snooze: (threadId: string) => Promise<void>;
 	unsnooze: (threadId: string) => Promise<void>;
+	markRead: (threadId: string, params: ThreadMarkReadParams) => Promise<void>;
+	sendTyping: (
+		threadId: string,
+		params?: ThreadSendTypingParams,
+	) => Promise<void>;
 }
 
 export function createThreadsService(config: ServiceConfig): IThreadsService {
@@ -88,5 +97,9 @@ export function createThreadsService(config: ServiceConfig): IThreadsService {
 		findLeftThread: (threadId: string) => findLeftThread(config)(threadId),
 		snooze: (threadId: string) => snooze(config)(threadId),
 		unsnooze: (threadId: string) => unsnooze(config)(threadId),
+		markRead: (threadId: string, params: ThreadMarkReadParams) =>
+			markRead(config)(threadId, params),
+		sendTyping: (threadId: string, params?: ThreadSendTypingParams) =>
+			sendTyping(config)(threadId, params),
 	};
 }

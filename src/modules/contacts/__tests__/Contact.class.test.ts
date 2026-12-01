@@ -31,6 +31,9 @@ beforeEach(() => {
 		sendTextMessage: mockSendTextMessage,
 		sendDocumentMessage: mockSendDocumentMessage,
 		sendImageMessage: mockSendImageMessage,
+		editMessage: vi.fn(),
+		deleteMessages: vi.fn(),
+		setReaction: vi.fn(),
 	});
 	mockSendTextMessage.mockReset();
 	mockSendDocumentMessage.mockReset();

@@ -20,6 +20,8 @@ beforeEach(() => {
 	vi.mocked(getThreadsService).mockReturnValue({
 		getThreadsList: mockGetThreadsList,
 		getThread: mockGetThread,
+		markRead: vi.fn(),
+		sendTyping: vi.fn(),
 	});
 	mockGetThreadsList.mockReset();
 });
