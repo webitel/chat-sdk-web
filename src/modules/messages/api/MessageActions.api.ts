@@ -9,13 +9,17 @@ import type {
 	MessageDeleteResponse,
 	MessageEditParams,
 	MessageEditResponse,
+	MessageInteractiveCallbackParams,
+	MessageInteractiveCallbackResponse,
 	MessageReadParams,
+	MessageSendTypingParams,
 	MessageSetReactionParams,
 	MessageSetReactionResponse,
 } from '../types/Message.types';
 
 /**
- * Actions on messages that already exist: edit, delete, react, read.
+ * Actions on existing messages and threads: edit, delete, react, read,
+ * typing, interactive callbacks.
  * @see webitel-im-api-gateway-v1-message
  */
 interface IMessageActionsApiService {
@@ -29,6 +33,14 @@ interface IMessageActionsApiService {
 		params: MessageSetReactionParams,
 	) => Promise<MessageSetReactionResponse>;
 	markRead: (threadId: string, params: MessageReadParams) => Promise<void>;
+	sendTyping: (
+		threadId: string,
+		params: MessageSendTypingParams,
+	) => Promise<void>;
+	sendInteractiveCallback: (
+		messageId: string,
+		params: MessageInteractiveCallbackParams,
+	) => Promise<MessageInteractiveCallbackResponse>;
 }
 
 export const getMessageActionsService = ({
@@ -93,5 +105,31 @@ export const getMessageActionsService = ({
 				camelToSnakeKeys(),
 			]),
 		);
+	},
+
+	/**
+	 * `POST /v1/threads/{threadId}/typing`: real-time only, never stored or
+	 * pushed. The typing member is the caller.
+	 */
+	sendTyping: async (threadId, params) => {
+		await axiosInstance.post(
+			`/v1/threads/${threadId}/typing`,
+			applyTransform(params, [
+				camelToSnakeKeys(),
+			]),
+		);
+	},
+
+	/** `POST /v1/messages/interactive/{messageId}/callback`: a button was pressed */
+	sendInteractiveCallback: async (messageId, params) => {
+		const response = await axiosInstance.post(
+			`/v1/messages/interactive/${messageId}/callback`,
+			applyTransform(params, [
+				camelToSnakeKeys(),
+			]),
+		);
+		return applyTransform(response.data, [
+			snakeToCamelKeys(),
+		]);
 	},
 });

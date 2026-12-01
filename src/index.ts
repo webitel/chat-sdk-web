@@ -32,8 +32,11 @@ export {
 	type MessageEditResponse,
 	type MessageHistorySearchParams,
 	type MessageHistorySearchResult,
+	type MessageInteractiveCallbackParams,
+	type MessageInteractiveCallbackResponse,
 	type MessageModel, // Message backend response type
 	type MessageReadParams,
+	type MessageSendTypingParams,
 	type MessageSetReactionParams,
 	type MessageSetReactionResponse,
 } from './modules/messages';

@@ -5,6 +5,8 @@ import type {
 	MessageEditResponse,
 	MessageHistorySearchParams,
 	MessageHistorySearchResult,
+	MessageInteractiveCallbackParams,
+	MessageInteractiveCallbackResponse,
 	MessageReadParams,
 	MessageSendDocumentParams,
 	MessageSendDocumentRawResponse,
@@ -12,6 +14,7 @@ import type {
 	MessageSendImageRawResponse,
 	MessageSendTextParams,
 	MessageSendTextRawResponse,
+	MessageSendTypingParams,
 	MessageSetReactionParams,
 	MessageSetReactionResponse,
 } from './types/Message.types';
@@ -22,7 +25,9 @@ import { fetchMessageHistory } from './utils/fetchMessageHistory';
 import { markRead } from './utils/markRead';
 import { sendDocumentMessage } from './utils/sendDocumentMessage';
 import { sendImageMessage } from './utils/sendImageMessage';
+import { sendInteractiveCallback } from './utils/sendInteractiveCallback';
 import { sendTextMessage } from './utils/sendTextMessage';
+import { sendTyping } from './utils/sendTyping';
 import { setReaction } from './utils/setReaction';
 
 export interface IMessagesService {
@@ -53,6 +58,14 @@ export interface IMessagesService {
 		params: MessageSetReactionParams,
 	) => Promise<MessageSetReactionResponse>;
 	markRead: (threadId: string, params: MessageReadParams) => Promise<void>;
+	sendTyping: (
+		threadId: string,
+		params?: MessageSendTypingParams,
+	) => Promise<void>;
+	sendInteractiveCallback: (
+		messageId: string,
+		params: MessageInteractiveCallbackParams,
+	) => Promise<MessageInteractiveCallbackResponse>;
 }
 
 export function createMessagesService(config: ServiceConfig): IMessagesService {
@@ -79,5 +92,11 @@ export function createMessagesService(config: ServiceConfig): IMessagesService {
 			setReaction(config, messageId, params),
 		markRead: (threadId: string, params: MessageReadParams) =>
 			markRead(config, threadId, params),
+		sendTyping: (threadId: string, params?: MessageSendTypingParams) =>
+			sendTyping(config, threadId, params),
+		sendInteractiveCallback: (
+			messageId: string,
+			params: MessageInteractiveCallbackParams,
+		) => sendInteractiveCallback(config, messageId, params),
 	};
 }

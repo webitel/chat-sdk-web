@@ -7,6 +7,8 @@ import type {
 	IMessage,
 	MessageDeleteResponse,
 	MessageEditResponse,
+	MessageInteractiveCallbackParams,
+	MessageInteractiveCallbackResponse,
 	MessageModel,
 	MessageSetReactionParams,
 	MessageSetReactionResponse,
@@ -66,6 +68,12 @@ class Message implements IMessage {
 		return this.messagesService.markRead(this.requireThreadId(), {
 			id: this.id,
 		});
+	}
+
+	async sendInteractiveCallback(
+		params: MessageInteractiveCallbackParams,
+	): Promise<MessageInteractiveCallbackResponse> {
+		return this.messagesService.sendInteractiveCallback(this.id, params);
 	}
 
 	/** History and socket messages both carry it; a hand-made one may not. */

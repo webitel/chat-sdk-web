@@ -11,8 +11,11 @@ export type {
 	MessageEditResponse,
 	MessageHistorySearchParams,
 	MessageHistorySearchResult,
+	MessageInteractiveCallbackParams,
+	MessageInteractiveCallbackResponse,
 	MessageModel,
 	MessageReadParams,
+	MessageSendTypingParams,
 	MessageSetReactionParams,
 	MessageSetReactionResponse,
 } from './types/Message.types';

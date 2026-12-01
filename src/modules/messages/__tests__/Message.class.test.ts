@@ -91,4 +91,26 @@ describe('createMessage', () => {
 			'Message msg-raw-1 has no threadId',
 		);
 	});
+
+	it('sendInteractiveCallback reports a press on this message', async () => {
+		const message = createMessage(rawMessage, {
+			serviceConfig,
+		});
+		const post = vi
+			.spyOn(serviceConfig.axiosInstance, 'post')
+			.mockResolvedValue({
+				data: {},
+			});
+
+		await message.sendInteractiveCallback({
+			buttonCode: 'yes',
+		});
+
+		expect(post).toHaveBeenCalledWith(
+			'/v1/messages/interactive/msg-raw-1/callback',
+			{
+				button_code: 'yes',
+			},
+		);
+	});
 });

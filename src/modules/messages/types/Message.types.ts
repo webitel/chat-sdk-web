@@ -4,12 +4,15 @@ import type {
 	WebitelImApiGatewayV1EditMessageResponse as MessageEditResponse,
 	MessageHistorySearchThreadMessagesHistoryParams as MessageHistorySearchParams,
 	WebitelImApiGatewayV1SearchMessageHistoryResponse as MessageHistorySearchRawResponse,
+	WebitelImApiGatewayV1MessageSendInteractiveCallbackBody as MessageInteractiveCallbackParams,
+	WebitelImApiGatewayV1InteractiveCallbackResponse as MessageInteractiveCallbackResponse,
 	WebitelImApiGatewayV1HistoryMessage as MessageRawModel,
 	WebitelImApiGatewayV1MessageReadBody as MessageReadParams,
 	WebitelImApiGatewayV1SendDocumentResponse as MessageSendDocumentRawResponse,
 	WebitelImApiGatewayV1SendDocumentRequest as MessageSendDocumentRequest,
 	WebitelImApiGatewayV1SendTextRequest as MessageSendTextParams,
 	WebitelImApiGatewayV1SendTextResponse as MessageSendTextRawResponse,
+	WebitelImApiGatewayV1MessageSendTypingBody as MessageSendTypingParams,
 	WebitelImApiGatewayV1MessageSetReactionBody as MessageSetReactionParams,
 	WebitelImApiGatewayV1SetReactionResponse as MessageSetReactionResponse,
 } from '@webitel/api-services/gen/models';
@@ -52,6 +55,13 @@ interface IMessage extends MessageModel, ServiceConfigurable {
 	) => Promise<MessageSetReactionResponse>;
 	/** Marks its thread read up to this message (inclusive). */
 	markRead: () => Promise<void>;
+	/**
+	 * Reports a press on one of this interactive message's buttons; the other
+	 * members receive `InteractiveCallback`.
+	 */
+	sendInteractiveCallback: (
+		params: MessageInteractiveCallbackParams,
+	) => Promise<MessageInteractiveCallbackResponse>;
 }
 
 /**
@@ -152,6 +162,8 @@ export type {
 	MessageHistorySearchParams,
 	MessageHistorySearchRawResponse,
 	MessageHistorySearchResult,
+	MessageInteractiveCallbackParams,
+	MessageInteractiveCallbackResponse,
 	MessageModel,
 	MessageReadParams,
 	MessageSendAttachments,
@@ -165,6 +177,7 @@ export type {
 	MessageSendResponse,
 	MessageSendTextParams,
 	MessageSendTextRawResponse,
+	MessageSendTypingParams,
 	MessageSetReactionParams,
 	MessageSetReactionResponse,
 	MessageStorageUploadedFile,
