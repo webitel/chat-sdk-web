@@ -19,9 +19,20 @@ import type {
 import { routeMessageSend } from '../../messages/utils/routeMessageSend';
 import { createPeerSenders } from '../../messages/utils/sendToPeer';
 import { createThreadMember } from '../modules/members/classes/ThreadMember.class';
+import type {
+	ThreadGivePreviewParams,
+	ThreadGivePreviewResponse,
+	ThreadRemoveFromPreviewParams,
+	ThreadUpgradePreviewParams,
+} from '../modules/members/types/ThreadMemberAccess.types';
 import { addMember } from '../modules/members/utils/addMember';
+import {
+	givePreview,
+	removeFromPreview,
+} from '../modules/members/utils/memberAccess';
 import { removeMember } from '../modules/members/utils/removeMember';
 import { transfer } from '../modules/members/utils/transfer';
+import { upgradePreviewToFullMember } from '../modules/members/utils/upgradePreviewToFullMember';
 import {
 	addTag,
 	removeTag,
@@ -165,6 +176,22 @@ class Thread implements IThread {
 
 	async handBackToBot(): Promise<void> {
 		return handBackToBot(this.serviceConfig, this.id);
+	}
+
+	async givePreview(
+		params: ThreadGivePreviewParams,
+	): Promise<ThreadGivePreviewResponse> {
+		return givePreview(this.serviceConfig)(this.id, params);
+	}
+
+	async removeFromPreview(
+		params: ThreadRemoveFromPreviewParams,
+	): Promise<void> {
+		return removeFromPreview(this.serviceConfig)(this.id, params);
+	}
+
+	async upgradePreviewToFullMember(params: ThreadUpgradePreviewParams) {
+		return upgradePreviewToFullMember(this.serviceConfig)(this.id, params);
 	}
 
 	async addMember(params: ThreadAddMemberParams) {
