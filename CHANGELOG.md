@@ -1,6 +1,6 @@
 # `@webitel/chat-web-sdk` Changlelog
 
-## [Unreleased]
+## [0.0.24] - 2026-12-01
 
 ### Breaking changes
 
@@ -39,6 +39,8 @@
 - TEST an image send uploads the files and posts them to the document endpoint with their image mime type
 - CHANGED socket frames are camelCased by `camelizeSocketPayload`, which configures the `@webitel/api-services` `snakeToCamel` transformer with its 26.12.41 options (`convertArrayValues: false`, `stopPaths`, `strictSegments`): keys only, every segment (string values stay as sent, also in arrays), except variable names and values in variable events, which stay as sent (each entry's `set_by` / `set_at` are camelCased)
 - TEST every new event maps to its name and payload, variable names survive the wire transform (and a `variables` key anywhere else is still camelCased), tags keep their underscores, and omitted `variables` read as `{}`
+- DOCS `docs/socket.md` lists every socket event with its payload, what it means and how to handle it
+- `examples/vue`: the demo follows message edits, deletes, reactions, typing and variable events
 
 ## [0.0.23] - 2026-10-30
 
