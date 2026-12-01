@@ -30,3 +30,10 @@ export type {
 	ThreadVariablesModel,
 	ThreadVariablesResponse,
 } from './types/Thread.types';
+export type {
+	ThreadCountersParams,
+	ThreadCountersResult,
+	ThreadCreateParams,
+	ThreadSetCrmContactResponse,
+	ThreadUnreadSummary,
+} from './types/ThreadManagement.types';

@@ -16,6 +16,10 @@
 - ADDED `IThread.addTag(tag)` / `removeTag(tag)` and `threadsService.addTag`, `removeTag`, `removeTagById(tagId)`, `searchTags({ page?, size? })` — `POST /v1/threads/{id}/tags`, `DELETE /v1/threads/{id}/tags/{tag}`, `DELETE /v1/tags/{id}`, `GET /v1/tags`. Tags are the caller's own; names are sent and returned as they are
 - ADDED `IThread.snooze()` / `unsnooze()` — until now only on `threadsService`
 - ADDED `ThreadTagModel`, `ThreadTagSearchParams`, `ThreadTagSearchResult` types — re-exported from the package root; `docs/threads.md`
+- ADDED `threadsService.createThread({ direct: { member } })` — `POST /v1/threads`, returns the new thread as an `IThread`
+- ADDED `threadsService.fetchCounters({ types? })` and `fetchUnreadSummary()` — `GET /v1/threads/counters` (`all` / `active` / `snoozed`, each `{ total, unreadChats }`) and `GET /v1/threads/unread`
+- ADDED `IThread.setCrmContact(crmContactId)`, `takeOverFromBot()`, `handBackToBot()` and the matching `threadsService` methods — `PUT /v1/threads/{id}/crm_contact` (`''` clears), `POST /v1/threads/{id}/bot/takeover` / `bot/handback`
+- ADDED `ThreadCreateParams`, `ThreadCountersParams`, `ThreadCountersResult`, `ThreadUnreadSummary`, `ThreadSetCrmContactResponse` types — re-exported from the package root
 - ADDED `MessageEditParams`, `MessageEditResponse`, `MessageDeleteResponse`, `MessageSetReactionParams`, `MessageSetReactionResponse`, `MessageReadParams`, `MessageReadTarget`, `MessageSendTypingParams`, `MessageInteractiveCallbackParams`, `MessageInteractiveCallbackResponse`, `MessagePeer`, `MessageSendContactParams`, `MessageSendLocationParams`, `MessageSendInteractiveParams`, `MessageSendInternalNoteParams`, `MessageSendRawResponse`, `MessageForwardRequest`, `MessageForwardResponse` types — re-exported from the package root
 - ADDED `docs/messages.md`
 
@@ -27,6 +31,7 @@
 ### Internals
 
 - CHANGED endpoints added from here on convert keys only between camelCase and snake_case (`camelToSnakeKeys` / `snakeToCamelKeys` in `src/modules/shared`): ids and other strings in arrays stay as sent. Existing endpoints keep the api-services defaults
+- TEST creating a thread (and rejecting a response without one), counters, unread summary, CRM contact and bot handover hit their endpoints; a created thread keeps its variables as sent
 - TEST tags: add, remove by name (URL-encoded) and by id, and search hit their endpoints with tag names as sent; a thread snoozes and tags itself
 - TEST `fetchUpdates` posts the cursor, wraps threads and messages (messages get the thread's `threadId`), keeps tag names, variables and message metadata as sent, and reads missing lists as empty
 - TEST contact, location, interactive, internal note and forward hit their endpoints from the service, from a thread and a contact as the peer, and from a message; `metadata` keys stay as given

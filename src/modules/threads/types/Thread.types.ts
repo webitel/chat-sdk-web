@@ -34,6 +34,7 @@ import type {
 	ThreadVariablesModel,
 	ThreadVariablesResponse,
 } from '../modules/variables/types/ThreadVariable.types';
+import type { ThreadSetCrmContactResponse } from './ThreadManagement.types';
 
 type ThreadModel = ThreadRawModel & {
 	id: NonNullable<ThreadRawModel['id']>;
@@ -95,6 +96,13 @@ interface IThread
 	addTag: (tag: string) => Promise<ThreadTagModel>;
 	/** Removes the caller's tag by name; succeeds when it is absent. */
 	removeTag: (tag: string) => Promise<void>;
+
+	/** The CRM contact the operator picked for this thread; `''` clears it. */
+	setCrmContact: (crmContactId: string) => Promise<ThreadSetCrmContactResponse>;
+	/** The operator takes the conversation over from the thread's bot. */
+	takeOverFromBot: () => Promise<void>;
+	/** Hands the conversation back to the bot; the operator stays a member. */
+	handBackToBot: () => Promise<void>;
 }
 
 type ThreadSearchParams = ThreadManagementSearchParams;
