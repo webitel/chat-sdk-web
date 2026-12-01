@@ -4,7 +4,7 @@ Date: 2026-12-01
 
 ## Status
 
-Proposed. It follows the endpoints wrapped in #46–#54 (edit, delete, react, read,
+Accepted. Implemented in #57–#62, stacked on #54. It follows the endpoints wrapped in #46–#54 (edit, delete, react, read,
 typing, `fetchUpdates`). The question came up in the review of #46: should
 `message.edit()` update the message it was called on?
 
@@ -154,11 +154,11 @@ unsubscribe function. Going from `void` to a function breaks nobody.
 
 Stacked PRs, each with tests:
 
-1. Socket: `onMessage` / `onState` / `onReconnected` return an unsubscribe.
-2. `ChatMessage` and `toChatMessage`, with the REST type-code map.
-3. The update functions and `ThreadTimelineState`, tested rule by rule.
+1. Socket: `onMessage` / `onState` / `onReconnected` return an unsubscribe (#57).
+2. `ChatMessage` and `toChatMessage`, with the REST type-code map (#58).
+3. The update functions and `ThreadTimelineState`, tested rule by rule (#59).
 4. `createThreadTimeline`: paging, socket wiring, catch-up, actions,
-   optimistic `send`, `dispose`.
-5. `createThreadTyping` and the typing throttle.
+   optimistic `send`, `dispose` (#60).
+5. `createThreadTyping` and the typing throttle (#61).
 6. `docs/timeline.md` (React and Vue snippets), and the Vue demo moved onto the
-   timeline.
+   timeline (#62).
