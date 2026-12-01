@@ -27,7 +27,6 @@ beforeEach(() => {
 		sendTextMessage: vi.fn(),
 		uploadFiles: mockUploadFiles,
 		sendDocumentMessage: mockSendDocumentMessageApi,
-		sendImageMessage: vi.fn(),
 	});
 	mockUploadFiles.mockReset();
 	mockSendDocumentMessageApi.mockReset();

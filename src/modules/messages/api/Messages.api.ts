@@ -9,8 +9,6 @@ import type {
 	MessageHistorySearchRawResponse,
 	MessageSendDocumentRawResponse,
 	MessageSendDocumentRequest,
-	MessageSendImageRawResponse,
-	MessageSendImageRequest,
 	MessageSendTextParams,
 	MessageSendTextRawResponse,
 	MessageStorageUploadedFile,
@@ -39,9 +37,6 @@ interface IMessagesApiService {
 	sendDocumentMessage: (
 		params: MessageSendDocumentRequest,
 	) => Promise<MessageSendDocumentRawResponse>;
-	sendImageMessage: (
-		params: MessageSendImageRequest,
-	) => Promise<MessageSendImageRawResponse>;
 }
 
 export const getMessagesService = ({
@@ -153,33 +148,11 @@ export const getMessagesService = ({
 		]);
 	}
 
-	/**
-	 * @internal
-	 *
-	 * sendImage message after files are uploaded to Storage.
-	 */
-	async function sendImageMessage(
-		params: MessageSendImageRequest,
-	): Promise<MessageSendImageRawResponse> {
-		const transformedParams = applyTransform(params, [
-			camelToSnake(),
-		]);
-
-		const response = await axiosInstance.post(
-			'/v1/messages/image',
-			transformedParams,
-		);
-		return applyTransform(response.data, [
-			snakeToCamel(),
-		]);
-	}
-
 	return {
 		getMessageHistory,
 		getLeftThreadMessageHistory,
 		sendTextMessage,
 		uploadFiles,
 		sendDocumentMessage,
-		sendImageMessage,
 	};
 };

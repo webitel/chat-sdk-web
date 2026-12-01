@@ -5,6 +5,8 @@
 ### Breaking changes
 
 - CHANGED `ChatsSocketMessage.ThreadMessage` hands out an `ISocketMessage` instead of an `IMessage`: it always carried the socket's shape (`createdAt` / `editedAt` as Unix ms numbers, `type` as `text` / `image` / …, `sender` as a peer), which the REST `IMessage` type hid. History still returns `IMessage`
+- CHANGED `@webitel/api-services` moves from 0.1.x to 26.12.x, and `axios` from 1.13.6 to 1.21.1 (its new peer floor is 1.15.2; still pinned to an exact version). The generated models behind `MessageModel`, `ThreadModel`, `ThreadVariablesModel` and the rest follow the current gateway schema: mostly new optional fields, but some types changed, e.g. a thread variable's `value` is now `unknown`
+- CHANGED images (`MessageAttachmentType.Images`, `messagesService.sendImageMessage`) are sent through `POST /v1/messages/document`, each keeping its image mime type: the gateway no longer has `POST /v1/messages/image` (removed in webitel/protos 689f1fc5). The message is stored as a `document` message
 
 ### New features
 
@@ -19,6 +21,10 @@
 
 - REFACTOR `processSocketEventPayload` finds the event by the `ChatsSocketMessage` values (they are the camelCased payload keys) instead of an `if` per event and a `switch` to read its payload. An unknown event still throws, and reaches subscribers as an `Error` message
 - CHANGED the socket's wire payload type `EventPayload` is derived from `ChatsSocketClientEventPayloadMap`, overriding only the shapes that differ on the wire
+- CHANGED `ThreadSearchParams`, `LeftThreadSearchParams`, `LeftThreadSearchRawResult` and `LeftThreadQueue` are the generated types now; the SDK's stopgap declarations from 0.0.21–0.0.23 are gone
+- FIX `MessageSendDocumentParams` leaves out the request's `documents` (it omitted `document`, which the request never had), so a caller cannot pass raw documents next to `files`
+- REMOVED the internal `Messages.api.sendImageMessage` and the `MessageSendImageRequest` type
+- TEST an image send uploads the files and posts them to the document endpoint with their image mime type
 
 ## [0.0.23] - 2026-10-30
 
