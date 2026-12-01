@@ -122,12 +122,22 @@ export {
 } from './modules/threads';
 
 export {
+	// pure timeline updates (ADR 6): state in, new state out
+	applyActionResult,
+	applyHistoryPage,
+	applySocketEvent,
+	applyUpdates,
 	type ChatMessage, // one message shape for history and socket messages (ADR 6)
 	type ChatMessageDocument,
 	type ChatMessageImage,
 	type ChatMessageReaction,
 	type ChatMessageStatus,
 	type ChatMessageType,
+	createTimelineState,
+	type ThreadMemberReadState,
+	type ThreadTimelineState,
+	type TimelineActionResult,
+	type TimelineSocketEvent,
 	toChatMessage,
 } from './modules/timeline';
 

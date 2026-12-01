@@ -1,0 +1,476 @@
+import { ChatsSocketMessage } from '../../socket/enums/ChatsSocketMessage.enum';
+import type { UpdatesThreadChanges } from '../../updates/types/Updates.types';
+import type {
+	ChatMessage,
+	ChatMessageReaction,
+} from '../types/ChatMessage.types';
+import type {
+	ThreadMemberReadState,
+	ThreadTimelineState,
+	TimelineActionResult,
+	TimelineSocketEvent,
+} from '../types/ThreadTimelineState.types';
+import { toChatMessage } from '../utils/toChatMessage';
+
+const toNumber = (value: unknown): number | undefined => {
+	if (value === undefined || value === null || value === '') return undefined;
+	const n = Number(value);
+	return Number.isFinite(n) ? n : undefined;
+};
+
+const isPending = (message: ChatMessage) =>
+	message.status === 'sending' || message.status === 'failed';
+
+/** oldest first by `seq`; unsent messages last, in the order they were made */
+const compareMessages = (a: ChatMessage, b: ChatMessage) => {
+	if (a.seq !== undefined && b.seq !== undefined) return a.seq - b.seq;
+	if (a.seq !== undefined) return -1;
+	if (b.seq !== undefined) return 1;
+	return a.createdAt - b.createdAt;
+};
+
+const sameMessage = (a: ChatMessage, b: ChatMessage) =>
+	JSON.stringify(a) === JSON.stringify(b);
+
+/** `next`, or `previous` itself when nothing changed: identity is kept */
+const keepIdentity = (previous: ChatMessage, next: ChatMessage) =>
+	sameMessage(previous, next) ? previous : next;
+
+const withMessages = (
+	state: ThreadTimelineState,
+	messages: ChatMessage[],
+): ThreadTimelineState =>
+	messages.length === state.messages.length &&
+	messages.every((message, i) => message === state.messages[i])
+		? state
+		: {
+				...state,
+				messages,
+			};
+
+/** a server copy of a message replaces what is shown, keeping what it lacks */
+const mergeServerMessage = (
+	existing: ChatMessage,
+	incoming: ChatMessage,
+): ChatMessage => {
+	const { status: _status, ...rest } = existing;
+	// an edit applied earlier may be newer than the copy (history has no version)
+	if ((existing.version ?? 0) > (incoming.version ?? 0)) {
+		return existing.status ? rest : existing;
+	}
+	return keepIdentity(existing, {
+		...rest,
+		...incoming,
+		// the socket's copy has no reaction bar: keep the one we have
+		reactions: incoming.reactions ?? existing.reactions,
+		deleted: incoming.deleted ?? existing.deleted,
+		deletedAt: incoming.deletedAt ?? existing.deletedAt,
+	});
+};
+
+/** adds or replaces messages by `id`; a server copy also replaces its unsent self by `sendId` */
+const upsertMessages = (
+	state: ThreadTimelineState,
+	incoming: readonly ChatMessage[],
+): ThreadTimelineState => {
+	if (!incoming.length) return state;
+	const messages = [
+		...state.messages,
+	];
+	let reorder = false;
+	for (const raw of incoming) {
+		const message = Object.fromEntries(
+			Object.entries(raw).filter(([, value]) => value !== undefined),
+		) as unknown as ChatMessage;
+		let index = messages.findIndex(({ id }) => id === message.id);
+		if (index === -1 && message.sendId) {
+			index = messages.findIndex(
+				(shown) => isPending(shown) && shown.sendId === message.sendId,
+			);
+		}
+		if (index === -1) {
+			messages.push(message);
+			reorder = true;
+			continue;
+		}
+		const merged = mergeServerMessage(messages[index], message);
+		if (merged !== messages[index]) {
+			reorder ||= merged.seq !== messages[index].seq;
+			messages[index] = merged;
+		}
+	}
+	if (reorder) messages.sort(compareMessages);
+	return withMessages(state, messages);
+};
+
+const updateMessage = (
+	state: ThreadTimelineState,
+	messageId: string,
+	update: (message: ChatMessage) => ChatMessage,
+): ThreadTimelineState => {
+	const index = state.messages.findIndex(({ id }) => id === messageId);
+	if (index === -1) return state;
+	const next = keepIdentity(
+		state.messages[index],
+		update(state.messages[index]),
+	);
+	if (next === state.messages[index]) return state;
+	const messages = [
+		...state.messages,
+	];
+	messages[index] = next;
+	return withMessages(state, messages);
+};
+
+const removeMessage = (
+	state: ThreadTimelineState,
+	messageId: string,
+): ThreadTimelineState =>
+	withMessages(
+		state,
+		state.messages.filter(({ id }) => id !== messageId),
+	);
+
+/**
+ * A deletion: a message replaced by its retry (`replacedBy`) disappears; any
+ * other stays as a tombstone (`deleted: true`), which the app may hide.
+ */
+const applyDeletion = (
+	state: ThreadTimelineState,
+	{
+		id,
+		deletedAt,
+		replacedBy,
+	}: {
+		id: string;
+		deletedAt?: number;
+		replacedBy?: string;
+	},
+): ThreadTimelineState =>
+	replacedBy
+		? removeMessage(state, id)
+		: updateMessage(state, id, (message) => ({
+				...message,
+				deleted: true,
+				deletedAt: deletedAt ?? message.deletedAt,
+			}));
+
+/** an edit with a lower `version` than the one shown is older: ignored */
+const applyEdit = (
+	state: ThreadTimelineState,
+	{
+		id,
+		body,
+		editedAt,
+		version,
+	}: {
+		id: string;
+		body: string;
+		editedAt?: number;
+		version?: number;
+	},
+): ThreadTimelineState =>
+	updateMessage(state, id, (message) =>
+		(version ?? 0) < (message.version ?? 0)
+			? message
+			: {
+					...message,
+					body,
+					editedAt: editedAt ?? message.editedAt,
+					version: version ?? message.version,
+				},
+	);
+
+const setReadState = (
+	state: ThreadTimelineState,
+	memberId: string,
+	update: ThreadMemberReadState,
+): ThreadTimelineState => {
+	const previous = state.readStates[memberId] ?? {};
+	// read positions only move forward
+	const next = {
+		readUpToSeq:
+			Math.max(previous.readUpToSeq ?? 0, update.readUpToSeq ?? 0) || undefined,
+		deliveredUpToSeq:
+			Math.max(previous.deliveredUpToSeq ?? 0, update.deliveredUpToSeq ?? 0) ||
+			undefined,
+	};
+	if (
+		next.readUpToSeq === previous.readUpToSeq &&
+		next.deliveredUpToSeq === previous.deliveredUpToSeq
+	) {
+		return state;
+	}
+	return {
+		...state,
+		readStates: {
+			...state.readStates,
+			[memberId]: next,
+		},
+	};
+};
+
+/**
+ * The caller's own reaction changed: the response has only the caller's
+ * emoji, so the bar is adjusted by one. The next `MessageReaction` event
+ * replaces the whole bar anyway.
+ */
+const adjustOwnReaction = (
+	reactions: readonly ChatMessageReaction[] = [],
+	emoji: string,
+): ChatMessageReaction[] => {
+	const withoutMine = reactions
+		.map((reaction) =>
+			reaction.reactedByMe
+				? {
+						...reaction,
+						count: reaction.count - 1,
+						reactedByMe: false,
+					}
+				: reaction,
+		)
+		.filter(({ count }) => count > 0);
+	if (!emoji) return withoutMine;
+	const index = withoutMine.findIndex((reaction) => reaction.emoji === emoji);
+	if (index === -1) {
+		return [
+			...withoutMine,
+			{
+				emoji,
+				count: 1,
+				reactedByMe: true,
+			},
+		];
+	}
+	return withoutMine.map((reaction, i) =>
+		i === index
+			? {
+					...reaction,
+					count: reaction.count + 1,
+					reactedByMe: true,
+				}
+			: reaction,
+	);
+};
+
+/** An empty timeline for one thread. */
+export function createTimelineState(threadId: string): ThreadTimelineState {
+	return {
+		threadId,
+		messages: [],
+		readStates: {},
+		hasOlder: true,
+	};
+}
+
+/**
+ * A page of history. `replace` drops what was shown (keeping messages still
+ * being sent); otherwise the page is merged in. `hasOlder` says whether there
+ * is more before it.
+ */
+export function applyHistoryPage(
+	state: ThreadTimelineState,
+	page: readonly ChatMessage[],
+	{
+		replace = false,
+		hasOlder,
+	}: {
+		replace?: boolean;
+		hasOlder?: boolean;
+	} = {},
+): ThreadTimelineState {
+	const own = page.filter(({ threadId }) => threadId === state.threadId);
+	const base = replace
+		? withMessages(
+				state,
+				state.messages.filter(
+					(message) =>
+						isPending(message) || own.some(({ id }) => id === message.id),
+				),
+			)
+		: state;
+	const next = upsertMessages(base, own);
+	return hasOlder === undefined || hasOlder === next.hasOlder
+		? next
+		: {
+				...next,
+				hasOlder,
+			};
+}
+
+/** One socket event; events for other threads return the state unchanged. */
+export function applySocketEvent(
+	state: ThreadTimelineState,
+	event: TimelineSocketEvent,
+): ThreadTimelineState {
+	if (event.payload.threadId !== state.threadId) return state;
+	switch (event.name) {
+		case ChatsSocketMessage.ThreadMessage:
+			return upsertMessages(state, [
+				toChatMessage(event.payload, {
+					threadId: state.threadId,
+				}),
+			]);
+		case ChatsSocketMessage.MessageEdited:
+			return applyEdit(state, event.payload);
+		case ChatsSocketMessage.MessageDeleted:
+			return applyDeletion(state, event.payload);
+		case ChatsSocketMessage.MessageReaction:
+			return updateMessage(state, event.payload.messageId, (message) => ({
+				...message,
+				// the event is the whole bar after the change
+				reactions: event.payload.reactions.map(
+					({ emoji, count, reactedByMe, reactorIds }) =>
+						Object.fromEntries(
+							Object.entries({
+								emoji,
+								count,
+								reactedByMe,
+								reactorIds,
+							}).filter(([, value]) => value !== undefined),
+						) as unknown as ChatMessageReaction,
+				),
+			}));
+		case ChatsSocketMessage.MessageStatus: {
+			const { status, member, upToSeq, messageId } = event.payload;
+			if (status === 'failed') {
+				return messageId
+					? updateMessage(state, messageId, (message) => ({
+							...message,
+							status: 'failed',
+						}))
+					: state;
+			}
+			return setReadState(
+				state,
+				member.id,
+				status === 'read'
+					? {
+							readUpToSeq: upToSeq,
+							deliveredUpToSeq: upToSeq,
+						}
+					: {
+							deliveredUpToSeq: upToSeq,
+						},
+			);
+		}
+		default:
+			return state;
+	}
+}
+
+/** One thread's entry from `fetchUpdates`; another thread's returns the state unchanged. */
+export function applyUpdates(
+	state: ThreadTimelineState,
+	changes: UpdatesThreadChanges,
+): ThreadTimelineState {
+	if (changes.threadId !== state.threadId) return state;
+	let next = upsertMessages(
+		state,
+		changes.messages.map((message) =>
+			toChatMessage(message, {
+				threadId: state.threadId,
+			}),
+		),
+	);
+	for (const deleted of changes.deletedMessages ?? []) {
+		if (deleted.id) {
+			next = applyDeletion(next, {
+				id: deleted.id,
+				deletedAt: toNumber(deleted.deletedAt),
+				replacedBy: deleted.replacedBy,
+			});
+		}
+	}
+	for (const id of changes.deletedMessageIds ?? []) {
+		next = applyDeletion(next, {
+			id,
+		});
+	}
+	for (const readState of changes.readStates ?? []) {
+		const memberId = readState.memberId ?? readState.member?.id;
+		if (memberId) {
+			next = setReadState(next, memberId, {
+				readUpToSeq: toNumber(readState.readUpToSeq),
+				deliveredUpToSeq: toNumber(readState.deliveredUpToSeq),
+			});
+		}
+	}
+	return next;
+}
+
+/** The caller's own action, from its response (or its start, for `send`). */
+export function applyActionResult(
+	state: ThreadTimelineState,
+	result: TimelineActionResult,
+): ThreadTimelineState {
+	switch (result.action) {
+		case 'edit':
+			return applyEdit(state, {
+				id: result.messageId,
+				body: result.body,
+				editedAt: toNumber(result.response.editedAt),
+				version: result.response.version,
+			});
+		case 'delete':
+			return result.response.deletedIds?.includes(result.messageId)
+				? applyDeletion(state, {
+						id: result.messageId,
+						deletedAt: toNumber(result.response.deletedAt),
+					})
+				: state;
+		case 'react': {
+			const { action, emoji = '' } = result.response;
+			if (action === 'UNCHANGED') return state;
+			return updateMessage(state, result.messageId, (message) => ({
+				...message,
+				reactions: adjustOwnReaction(
+					message.reactions,
+					action === 'REMOVED' ? '' : emoji,
+				),
+			}));
+		}
+		case 'send':
+			return upsertMessages(state, [
+				{
+					...result.message,
+					status: 'sending',
+				},
+			]);
+		case 'sent': {
+			// the socket's copy may have arrived first: then the unsent one goes
+			if (state.messages.some(({ id }) => id === result.messageId)) {
+				return withMessages(
+					state,
+					state.messages.filter(
+						(message) =>
+							!(isPending(message) && message.sendId === result.sendId),
+					),
+				);
+			}
+			const pending = state.messages.find(
+				(message) => isPending(message) && message.sendId === result.sendId,
+			);
+			return pending
+				? updateMessage(state, pending.id, (message) => ({
+						...message,
+						id: result.messageId,
+						status: 'sent',
+					}))
+				: state;
+		}
+		case 'sendFailed': {
+			const pending = state.messages.find(
+				(message) => isPending(message) && message.sendId === result.sendId,
+			);
+			return pending
+				? updateMessage(state, pending.id, (message) => ({
+						...message,
+						status: 'failed',
+					}))
+				: state;
+		}
+		default:
+			return state;
+	}
+}
