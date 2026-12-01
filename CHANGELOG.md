@@ -23,6 +23,9 @@
 - ADDED `IThread.givePreview({ contact, durationMs? })`, `removeFromPreview({ contact })` and `upgradePreviewToFullMember({ contact, role? })` (returns the new `IThreadMember`), and the matching `threadsService` methods — `POST /v1/threads/{id}/preview`, `/preview/remove`, `/preview/upgrade`: time-limited read access for a contact who is not a member
 - ADDED `IThreadMember.fetchPermissions()` / `updatePermissions(flags)` and `threadsService.fetchMemberPermissions` / `updateMemberPermissions` — `GET` / `PATCH /v1/threads/{id}/members/{memberId}/permissions`
 - ADDED `ThreadGivePreviewParams`, `ThreadGivePreviewResponse`, `ThreadPreviewModel`, `ThreadRemoveFromPreviewParams`, `ThreadUpgradePreviewParams`, `ThreadMemberPermissions`, `ThreadMemberPermissionsUpdate` types — re-exported from the package root
+- ADDED `messagesService.searchMessages({ q, threadId?, … })` — `GET /v1/messages/search`, full-text search in one thread or in all of the caller's; hits are `IMessage` with their `threadId`. Cursor params go out as the gateway's dotted `cursor.id` / `cursor.before` / `cursor.around`
+- ADDED `IMessage.fetchRevisions()` / `messagesService.fetchMessageRevisions(messageId)` — `GET /v1/messages/{id}/revisions`, the edit and delete history, oldest first; also on `ISocketMessage`
+- ADDED `MessageSearchParams`, `MessageRevision` types and the `MessageRevisionAction` enum — re-exported from the package root
 - ADDED `MessageEditParams`, `MessageEditResponse`, `MessageDeleteResponse`, `MessageSetReactionParams`, `MessageSetReactionResponse`, `MessageReadParams`, `MessageReadTarget`, `MessageSendTypingParams`, `MessageInteractiveCallbackParams`, `MessageInteractiveCallbackResponse`, `MessagePeer`, `MessageSendContactParams`, `MessageSendLocationParams`, `MessageSendInteractiveParams`, `MessageSendInternalNoteParams`, `MessageSendRawResponse`, `MessageForwardRequest`, `MessageForwardResponse` types — re-exported from the package root
 - ADDED `docs/messages.md`
 
@@ -34,6 +37,7 @@
 ### Internals
 
 - CHANGED endpoints added from here on convert keys only between camelCase and snake_case (`camelToSnakeKeys` / `snakeToCamelKeys` in `src/modules/shared`): ids and other strings in arrays stay as sent. Existing endpoints keep the api-services defaults
+- TEST search sends dotted cursor params and wraps hits as messages with their metadata as sent; revisions come back oldest first, `[]` for a message that never changed
 - TEST previews (give, remove, upgrade to an `IThreadMember`, reject an upgrade without a member) and member permissions (fetch; update as query params with no body) hit their endpoints
 - TEST creating a thread (and rejecting a response without one), counters, unread summary, CRM contact and bot handover hit their endpoints; a created thread keeps its variables as sent
 - TEST tags: add, remove by name (URL-encoded) and by id, and search hit their endpoints with tag names as sent; a thread snoozes and tags itself

@@ -103,3 +103,23 @@ the peer is the target.
   `skipped` sources.
 - `metadata` on a send is your own key/value data and is sent as given: its
   keys are not converted to snake_case.
+
+## Search and edit history
+
+| Method | Service method | Endpoint |
+| --- | --- | --- |
+| — | `searchMessages({ q, threadId?, senderIds?, types?, cursorId?, cursorBefore?, size? })` | `GET /v1/messages/search` |
+| `message.fetchRevisions()` | `fetchMessageRevisions(messageId)` | `GET /v1/messages/{id}/revisions` |
+
+- **Search** matches `q` case-insensitively anywhere in a message body: in one
+  thread with `threadId`, otherwise in every thread the caller is in. Hits are
+  `IMessage` and carry their `threadId`, so you can open that thread and jump
+  to the hit by passing its id as the history cursor. Page with `nextCursor` /
+  `prevCursor` from the response. The SDK sends `cursorId` / `cursorBefore` /
+  `cursorAround` as the gateway's `cursor.id` / `cursor.before` /
+  `cursor.around`.
+- **Revisions** list a message's edits and deletion, oldest first: `version`
+  1 is the original, `action` is a `MessageRevisionAction` (`CREATED`,
+  `EDITED`, `DELETED`), and `body` is the text after that change. For a
+  deletion, `body` is the text the message still had. Any member of the
+  thread can read them; a message that never changed has none.

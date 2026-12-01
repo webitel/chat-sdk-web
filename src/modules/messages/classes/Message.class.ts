@@ -13,6 +13,7 @@ import type {
 	MessageInteractiveCallbackResponse,
 	MessageModel,
 	MessagePeer,
+	MessageRevision,
 	MessageSendOptions,
 	MessageSetReactionParams,
 	MessageSetReactionResponse,
@@ -95,6 +96,10 @@ class Message implements IMessage {
 			sendId,
 			sendAs,
 		});
+	}
+
+	async fetchRevisions(): Promise<MessageRevision[]> {
+		return this.messagesService.fetchMessageRevisions(this.id);
 	}
 
 	/** History and socket messages both carry it; a hand-made one may not. */

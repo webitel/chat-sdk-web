@@ -11,6 +11,9 @@ import type {
 	WebitelImApiGatewayV1Peer as MessagePeer,
 	WebitelImApiGatewayV1HistoryMessage as MessageRawModel,
 	WebitelImApiGatewayV1MessageReadBody as MessageReadParams,
+	WebitelImApiGatewayV1MessageRevision as MessageRevision,
+	WebitelImApiGatewayV1GetMessageRevisionsResponse as MessageRevisionsRawResponse,
+	MessageHistorySearchMessagesParams as MessageSearchParams,
 	WebitelImApiGatewayV1SendContactRequest as MessageSendContactRawRequest,
 	WebitelImApiGatewayV1SendDocumentResponse as MessageSendDocumentRawResponse,
 	WebitelImApiGatewayV1SendDocumentRequest as MessageSendDocumentRequest,
@@ -78,6 +81,11 @@ interface IMessage extends MessageModel, ServiceConfigurable {
 		to: MessagePeer,
 		options?: MessageSendOptions & Pick<MessageForwardRequest, 'sendAs'>,
 	) => Promise<MessageForwardResponse>;
+	/**
+	 * The message's edit and delete history, oldest first (`version` 1 is the
+	 * original); `[]` when it never changed.
+	 */
+	fetchRevisions: () => Promise<MessageRevision[]>;
 }
 
 /**
@@ -244,6 +252,9 @@ export type {
 	MessagePeer,
 	MessageReadParams,
 	MessageReadTarget,
+	MessageRevision,
+	MessageRevisionsRawResponse,
+	MessageSearchParams,
 	MessageSendAttachments,
 	MessageSendContactParams,
 	MessageSendContactRequest,
