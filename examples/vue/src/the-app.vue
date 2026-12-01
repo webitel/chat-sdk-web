@@ -56,6 +56,7 @@ import ChatWindow from './components/chat-window.vue';
 import ConnectForm from './components/connect-form.vue';
 import MyMembershipEvents from './components/my-membership-events.vue';
 import {
+	resetUpdatesCursor,
 	startUpdatesCursor,
 	useActiveChat,
 } from './composables/use-active-chat';
@@ -140,6 +141,7 @@ async function handleConnect(wsUrl: string, httpUrl: string, token: string) {
 
 async function handleDisconnect() {
 	await disconnect();
+	resetUpdatesCursor();
 }
 
 onBeforeUnmount(() => {

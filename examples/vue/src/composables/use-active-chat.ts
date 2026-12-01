@@ -67,6 +67,11 @@ export function startUpdatesCursor(cursor: string | undefined) {
 	if (!updatesCursor) trackUpdatesCursor(cursor);
 }
 
+/** A cursor belongs to one user on one server: drop it on disconnect. */
+export function resetUpdatesCursor() {
+	updatesCursor = undefined;
+}
+
 function resetLiveState() {
 	historyRequest++;
 	actionError.value = null;
@@ -228,12 +233,14 @@ export function useActiveChat() {
 			if (chat?.kind === 'thread') await loadHistory(chat.item);
 			return;
 		}
+		// the user may open another chat while this is in flight
+		const stillOpen = () => activeChat.value === chat;
 		try {
 			const result = await createUpdatesService(
 				serviceConfig.value,
 			).fetchUpdates(cursor);
 			updatesCursor = result.cursor ?? updatesCursor;
-			if (chat?.kind !== 'thread') return;
+			if (chat?.kind !== 'thread' || !stillOpen()) return;
 			if (result.resync) {
 				await loadHistory(chat.item);
 				return;
@@ -243,7 +250,7 @@ export function useActiveChat() {
 			);
 			if (changes) applyThreadChanges(changes);
 		} catch {
-			if (chat?.kind === 'thread') await loadHistory(chat.item);
+			if (chat?.kind === 'thread' && stillOpen()) await loadHistory(chat.item);
 		}
 	}
 
@@ -310,7 +317,10 @@ export function useActiveChat() {
 
 	function editMessage(msg: ChatMessage, body: string) {
 		return runAction(async () => {
-			const { editedAt } = await msg.edit(body);
+			const { editedAt, version } = await msg.edit(body);
+			// an older MessageEdited arriving after this must not undo it
+			if ((version ?? 0) < (editVersions.get(msg.id) ?? 0)) return;
+			editVersions.set(msg.id, version ?? 0);
 			// the other members get MessageEdited; show it here right away too
 			Object.assign(msg, {
 				body,
