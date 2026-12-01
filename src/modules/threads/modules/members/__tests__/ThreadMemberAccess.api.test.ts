@@ -98,9 +98,16 @@ describe('thread previews', () => {
 		expect(typeof member.removeFromThread).toBe('function');
 	});
 
-	it('rejects an upgrade that returns no member', async () => {
+	it.each([
+		{},
+		{
+			member: {
+				id: 'mem-2',
+			},
+		},
+	])('rejects an upgrade that returns no member with a contact: %j', async (data) => {
 		vi.spyOn(serviceConfig.axiosInstance, 'post').mockResolvedValue({
-			data: {},
+			data,
 		});
 
 		await expect(

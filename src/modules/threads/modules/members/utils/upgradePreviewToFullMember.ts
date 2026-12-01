@@ -17,7 +17,8 @@ const upgradePreviewToFullMember =
 		const { member } = await getThreadMemberAccessService(
 			config,
 		).upgradePreviewToFullMember(threadId, params);
-		if (!member?.id) {
+		// an IThreadMember needs both: its id, and the contact it wraps
+		if (!member?.id || !member.contact) {
 			throw new Error('preview upgrade returned no member');
 		}
 		return createThreadMember(member as ThreadMemberModel, {
