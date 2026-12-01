@@ -122,6 +122,16 @@ export {
 } from './modules/threads';
 
 export {
+	type ChatMessage, // one message shape for history and socket messages (ADR 6)
+	type ChatMessageDocument,
+	type ChatMessageImage,
+	type ChatMessageReaction,
+	type ChatMessageStatus,
+	type ChatMessageType,
+	toChatMessage,
+} from './modules/timeline';
+
+export {
 	createUpdatesService, // catch-up: what changed since a cursor
 	type IUpdatesService,
 	type UpdatesResult,

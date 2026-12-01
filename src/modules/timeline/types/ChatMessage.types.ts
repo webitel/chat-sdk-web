@@ -1,0 +1,100 @@
+import type { SocketMessageType } from '../../socket/types/models/SocketMessageModel.types';
+import type { SocketPeerModel } from '../../socket/types/models/SocketPeerModel.types';
+
+/** The socket's message types, plus `unknown` for a REST code the SDK does not map. */
+export type ChatMessageType = SocketMessageType | 'unknown';
+
+/**
+ * Only for messages this client sent: `sending` until the server confirms it,
+ * `failed` when the send was rejected. Messages from the server have none.
+ */
+export type ChatMessageStatus = 'sending' | 'sent' | 'failed';
+
+export interface ChatMessageImage {
+	readonly id?: string;
+	readonly name?: string;
+	readonly mime?: string;
+	readonly url?: string;
+}
+
+export interface ChatMessageDocument {
+	readonly id?: string;
+	readonly name?: string;
+	readonly mime?: string;
+	/** bytes */
+	readonly size?: number;
+	readonly url?: string;
+}
+
+/** One emoji on a message's reaction bar. */
+export interface ChatMessageReaction {
+	readonly emoji: string;
+	readonly count: number;
+	readonly reactedByMe: boolean;
+	readonly reactorIds?: readonly string[];
+}
+
+/**
+ * One message as an app renders it, whether it came from history (REST,
+ * `IMessage`) or from the socket (`ISocketMessage`): the shapes of the two
+ * wires are made the same (ADR 6). Times and `seq` are numbers (Unix ms),
+ * `type` is a string, `sender` is a peer.
+ *
+ * Read-only data: no methods. Act on it through a timeline or the services.
+ */
+export interface ChatMessage {
+	readonly id: string;
+	readonly threadId: string;
+	/** the client's echo token, when it sent this message */
+	readonly sendId?: string;
+	/** per-thread order; missing only on a message still `sending` */
+	readonly seq?: number;
+	readonly type: ChatMessageType;
+	readonly body: string;
+	readonly sender?: SocketPeerModel;
+	/** Unix ms */
+	readonly createdAt: number;
+	/** Unix ms; set once the message was edited */
+	readonly editedAt?: number;
+	/** edit version: an edit with a lower one is older */
+	readonly version?: number;
+	readonly images?: readonly ChatMessageImage[];
+	readonly documents?: readonly ChatMessageDocument[];
+	/** buttons / lists / CTA, as sent */
+	readonly interactive?: Readonly<Record<string, unknown>>;
+	readonly contact?: {
+		readonly name?: string;
+		readonly phone?: string;
+		readonly email?: string;
+	};
+	readonly location?: {
+		readonly latitude?: number;
+		readonly longitude?: number;
+		readonly name?: string;
+		readonly address?: string;
+	};
+	readonly system?: {
+		readonly type?: string;
+		readonly metadata?: Readonly<Record<string, unknown>>;
+	};
+	readonly replyTo?: {
+		readonly messageId?: string;
+		readonly senderId?: string;
+		readonly body?: string;
+		readonly isDeleted?: boolean;
+	};
+	readonly forwardOrigin?: {
+		readonly kind?: string;
+		readonly senderName?: string;
+		/** Unix ms */
+		readonly originalSentAt?: number;
+	};
+	/** the sender's own key/value data, as sent */
+	readonly metadata?: Readonly<Record<string, unknown>>;
+	readonly reactions?: readonly ChatMessageReaction[];
+	/** kept as a tombstone; a message replaced by its retry is removed instead */
+	readonly deleted?: boolean;
+	/** Unix ms */
+	readonly deletedAt?: number;
+	readonly status?: ChatMessageStatus;
+}
