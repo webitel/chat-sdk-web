@@ -1,0 +1,97 @@
+import { applyTransform } from '@webitel/api-services/api/transformers';
+
+import type { ServiceConfig } from '../../configs';
+import {
+	camelToSnakeKeys,
+	snakeToCamelKeys,
+} from '../../shared/utils/keysOnlyTransforms';
+import type {
+	MessageDeleteResponse,
+	MessageEditParams,
+	MessageEditResponse,
+	MessageReadParams,
+	MessageSetReactionParams,
+	MessageSetReactionResponse,
+} from '../types/Message.types';
+
+/**
+ * Actions on messages that already exist: edit, delete, react, read.
+ * @see webitel-im-api-gateway-v1-message
+ */
+interface IMessageActionsApiService {
+	editMessage: (
+		messageId: string,
+		params: MessageEditParams,
+	) => Promise<MessageEditResponse>;
+	deleteMessages: (messageIds: string[]) => Promise<MessageDeleteResponse>;
+	setReaction: (
+		messageId: string,
+		params: MessageSetReactionParams,
+	) => Promise<MessageSetReactionResponse>;
+	markRead: (threadId: string, params: MessageReadParams) => Promise<void>;
+}
+
+export const getMessageActionsService = ({
+	axiosInstance,
+}: ServiceConfig): IMessageActionsApiService => ({
+	/** `PATCH /v1/messages/{id}`; only the sender or authorized users may edit */
+	editMessage: async (messageId, params) => {
+		const response = await axiosInstance.patch(
+			`/v1/messages/${messageId}`,
+			applyTransform(params, [
+				camelToSnakeKeys(),
+			]),
+		);
+		return applyTransform(response.data, [
+			snakeToCamelKeys(),
+		]);
+	},
+
+	/**
+	 * `POST /v1/messages/delete`: the caller's own messages in an active chat.
+	 * Best-effort: the response lists what was deleted and what was skipped.
+	 */
+	deleteMessages: async (messageIds) => {
+		const response = await axiosInstance.post(
+			'/v1/messages/delete',
+			applyTransform(
+				{
+					ids: messageIds,
+				},
+				[
+					camelToSnakeKeys(),
+				],
+			),
+		);
+		return applyTransform(response.data, [
+			snakeToCamelKeys(),
+		]);
+	},
+
+	/** `POST /v1/messages/{id}/reaction`; `emoji: ''` clears the caller's reaction */
+	setReaction: async (messageId, params) => {
+		const response = await axiosInstance.post(
+			`/v1/messages/${messageId}/reaction`,
+			applyTransform(params, [
+				camelToSnakeKeys(),
+			]),
+		);
+		return applyTransform(response.data, [
+			snakeToCamelKeys(),
+		]);
+	},
+
+	/**
+	 * `POST /v1/threads/{threadId}/read`: the thread is read up to the message
+	 * (inclusive), or up to `upToSeq`, which wins when both are set. The read
+	 * position only moves forward.
+	 */
+	markRead: async (threadId, params) => {
+		await axiosInstance.post(
+			`/v1/threads/${threadId}/read`,
+			applyTransform(params, [
+				camelToSnakeKeys(),
+			]),
+		);
+	},
+});

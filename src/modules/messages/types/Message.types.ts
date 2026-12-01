@@ -1,11 +1,17 @@
 import type {
+	WebitelImApiGatewayV1DeleteMessagesResponse as MessageDeleteResponse,
+	WebitelImApiGatewayV1MessageEditMessageBody as MessageEditParams,
+	WebitelImApiGatewayV1EditMessageResponse as MessageEditResponse,
 	MessageHistorySearchThreadMessagesHistoryParams as MessageHistorySearchParams,
 	WebitelImApiGatewayV1SearchMessageHistoryResponse as MessageHistorySearchRawResponse,
 	WebitelImApiGatewayV1HistoryMessage as MessageRawModel,
+	WebitelImApiGatewayV1MessageReadBody as MessageReadParams,
 	WebitelImApiGatewayV1SendDocumentResponse as MessageSendDocumentRawResponse,
 	WebitelImApiGatewayV1SendDocumentRequest as MessageSendDocumentRequest,
 	WebitelImApiGatewayV1SendTextRequest as MessageSendTextParams,
 	WebitelImApiGatewayV1SendTextResponse as MessageSendTextRawResponse,
+	WebitelImApiGatewayV1MessageSetReactionBody as MessageSetReactionParams,
+	WebitelImApiGatewayV1SetReactionResponse as MessageSetReactionResponse,
 } from '@webitel/api-services/gen/models';
 
 import type { ServiceConfigurable } from '../../configs';
@@ -32,6 +38,19 @@ interface MessageStorageUploadedFile {
  * @extends MessageModel
  */
 interface IMessage extends MessageModel, ServiceConfigurable {
+	/** Replaces the message's `body`; must not be empty. */
+	edit: (body: string) => Promise<MessageEditResponse>;
+	/** Deletes the message; only the caller's own, in an active chat. */
+	delete: () => Promise<MessageDeleteResponse>;
+	/**
+	 * Sets the caller's reaction; `''` clears it, the same emoji again is a
+	 * no-op. `sendId` comes back on the reaction event.
+	 */
+	react: (
+		emoji: string,
+		options?: Pick<MessageSetReactionParams, 'sendId'>,
+	) => Promise<MessageSetReactionResponse>;
+	/** Marks its thread read up to this message (inclusive). */
 	markRead: () => Promise<void>;
 }
 
@@ -127,10 +146,14 @@ interface IMessageSender {
 export type {
 	IMessage,
 	IMessageSender,
+	MessageDeleteResponse,
+	MessageEditParams,
+	MessageEditResponse,
 	MessageHistorySearchParams,
 	MessageHistorySearchRawResponse,
 	MessageHistorySearchResult,
 	MessageModel,
+	MessageReadParams,
 	MessageSendAttachments,
 	MessageSendDocumentParams,
 	MessageSendDocumentRawResponse,
@@ -142,5 +165,7 @@ export type {
 	MessageSendResponse,
 	MessageSendTextParams,
 	MessageSendTextRawResponse,
+	MessageSetReactionParams,
+	MessageSetReactionResponse,
 	MessageStorageUploadedFile,
 };

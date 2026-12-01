@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { createServiceConfig } from '../../configs';
 import { createMessage } from '../classes/Message.class';
@@ -14,6 +14,10 @@ const rawMessage = {
 } as MessageModel;
 
 describe('createMessage', () => {
+	afterEach(() => {
+		vi.restoreAllMocks();
+	});
+
 	it('exposes message fields and serviceConfig from the model + constructor', () => {
 		const message = createMessage(rawMessage, {
 			serviceConfig,
@@ -23,11 +27,68 @@ describe('createMessage', () => {
 		expect(message.serviceConfig).toBe(serviceConfig);
 	});
 
-	it('markRead is not implemented yet', async () => {
+	it('edit, delete and react act on this message', async () => {
+		const message = createMessage(rawMessage, {
+			serviceConfig,
+		});
+		const patch = vi
+			.spyOn(serviceConfig.axiosInstance, 'patch')
+			.mockResolvedValue({
+				data: {},
+			});
+		const post = vi
+			.spyOn(serviceConfig.axiosInstance, 'post')
+			.mockResolvedValue({
+				data: {},
+			});
+
+		await message.edit('new body');
+		await message.delete();
+		await message.react('');
+
+		expect(patch).toHaveBeenCalledWith('/v1/messages/msg-raw-1', {
+			body: 'new body',
+		});
+		expect(post).toHaveBeenCalledWith('/v1/messages/delete', {
+			ids: [
+				'msg-raw-1',
+			],
+		});
+		expect(post).toHaveBeenCalledWith('/v1/messages/msg-raw-1/reaction', {
+			emoji: '',
+		});
+	});
+
+	it('markRead reads its thread up to this message', async () => {
+		const message = createMessage(
+			{
+				...rawMessage,
+				threadId: 't-1',
+			},
+			{
+				serviceConfig,
+			},
+		);
+		const post = vi
+			.spyOn(serviceConfig.axiosInstance, 'post')
+			.mockResolvedValue({
+				data: {},
+			});
+
+		await message.markRead();
+
+		expect(post).toHaveBeenCalledWith('/v1/threads/t-1/read', {
+			id: 'msg-raw-1',
+		});
+	});
+
+	it('markRead rejects when the message has no threadId', async () => {
 		const message = createMessage(rawMessage, {
 			serviceConfig,
 		});
 
-		await expect(message.markRead()).rejects.toThrow('Method not implemented.');
+		await expect(message.markRead()).rejects.toThrow(
+			'Message msg-raw-1 has no threadId',
+		);
 	});
 });

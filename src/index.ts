@@ -27,9 +27,15 @@ export {
 	createMessagesService, // fetch + instantiate messages (service wrapper)
 	type IMessage, // Message class
 	MessageAttachmentType, // enum for message attachment kinds
+	type MessageDeleteResponse,
+	type MessageEditParams,
+	type MessageEditResponse,
 	type MessageHistorySearchParams,
 	type MessageHistorySearchResult,
 	type MessageModel, // Message backend response type
+	type MessageReadParams,
+	type MessageSetReactionParams,
+	type MessageSetReactionResponse,
 } from './modules/messages';
 export {
 	type ChatsSocketClientOptions,

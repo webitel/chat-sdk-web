@@ -1,0 +1,51 @@
+# Messages
+
+Messages come from history (`thread.fetchMessageHistory()`, `IMessage`) and
+from the socket (`ChatsSocketMessage.ThreadMessage`, `ISocketMessage`). Both
+carry the actions below; the service methods take ids instead.
+
+```ts
+import { createMessagesService } from '@webitel/chat-web-sdk';
+
+const messagesService = createMessagesService(serviceConfig);
+```
+
+## Edit, delete, react, read
+
+| Message method | Service method | Endpoint | Others receive |
+| --- | --- | --- | --- |
+| `message.edit(body)` | `editMessage(id, { body })` | `PATCH /v1/messages/{id}` | `MessageEdited` |
+| `message.delete()` | `deleteMessages(ids)` | `POST /v1/messages/delete` | `MessageDeleted` |
+| `message.react(emoji, { sendId? })` | `setReaction(id, { emoji, sendId? })` | `POST /v1/messages/{id}/reaction` | `MessageReaction` |
+| `message.markRead()` | `markRead(threadId, { id } \| { upToSeq })` | `POST /v1/threads/{threadId}/read` | `MessageStatus` (`read`) |
+
+- **Edit** replaces the `body`, which must not be empty. Only the sender or an
+  authorized user may edit. The response carries the new `version` and
+  `editedAt`.
+- **Delete** works on the caller's own messages in an active chat. It is
+  best-effort: `deleteMessages` returns `deletedIds` and `skipped` (each with a
+  `reason`), and does not fail the whole call for one message.
+- **React** sets the caller's one reaction per message. `''` clears it; a
+  different emoji replaces it; the same emoji again changes nothing. The
+  response's `action` says which happened (`SET`, `REMOVED`, `UNCHANGED`).
+  `sendId` comes back on the `MessageReaction` event so an optimistic UI can
+  match it.
+- **Read** marks the thread read up to the message, inclusive. `upToSeq` wins
+  over `id` when both are set. The read position only moves forward, so
+  reading an older message changes nothing. `message.markRead()` needs the
+  message's `threadId`, which history and socket messages both carry.
+
+```ts
+socket.onMessage(ChatsSocketMessage.ThreadMessage, (data) => {
+	const message = data as ISocketMessage;
+	void message.markRead();
+});
+
+const { skipped } = await messagesService.deleteMessages([
+	'm-1',
+	'm-2',
+]);
+```
+
+Request and response keys are converted between camelCase and snake_case;
+values are not: ids and emoji arrive and leave as they are.

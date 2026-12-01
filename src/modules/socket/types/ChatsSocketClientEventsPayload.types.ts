@@ -20,7 +20,7 @@ import type { SocketPeerModel } from './models/SocketPeerModel.types';
 export interface ISocketMessage
 	extends SocketMessageModel,
 		ServiceConfigurable,
-		Pick<IMessage, 'markRead'> {}
+		Pick<IMessage, 'edit' | 'delete' | 'react' | 'markRead'> {}
 
 export type SocketMemberAddedEventPayload = {
 	threadId: string;
