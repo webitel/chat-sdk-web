@@ -1,10 +1,12 @@
 # Chats socket
 
-Real-time chat events (new messages, new threads, membership changes) arrive
+Real-time chat events (new, edited and deleted messages, read receipts,
+reactions, typing, new threads, membership changes) arrive
 over one WebSocket per user. `createChatsSocketClient` opens it, keeps it
 connected, and hands you typed events.
 
 - [Quick start](#quick-start)
+- [Events](#events)
 - [Options](#options)
 - [Connection states](#connection-states)
 - [Reconnecting](#reconnecting)
@@ -23,7 +25,7 @@ import {
 	createChatsSocketClient,
 	createServiceConfig,
 	createSocketConfig,
-	type IMessage,
+	type ISocketMessage,
 } from '@webitel/chat-web-sdk';
 
 const serviceConfig = createServiceConfig({
@@ -40,7 +42,7 @@ const socket = createChatsSocketClient({
 });
 
 socket.onMessage(ChatsSocketMessage.ThreadMessage, (data) => {
-	const message = data as IMessage;
+	const message = data as ISocketMessage;
 	// render it
 });
 
@@ -57,31 +59,66 @@ await socket.disconnect();
 `connect()` resolves once the server has accepted the connection (its
 `connectedEvent`), not merely when the socket opens.
 
+## Events
+
+Subscribe with `socket.onMessage(ChatsSocketMessage.X, callback)`. Payload
+fields are camelCased; each payload type is exported from the package root.
+
+| `ChatsSocketMessage`            | Payload                                                          | Means                                                                                         | Handle                                                                                                                          |
+| ------------------------------- | ---------------------------------------------------------------- | --------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| `Connected`                     | `{ ok, connectionId, serverVersion, updatesCursor? }`            | The server accepted the socket.                                                               | `updatesCursor` equal to your saved one: nothing was missed; otherwise catch up via `GET /v1/updates`.                          |
+| `Disconnected`                  | `{ code, reason, status }`                                       | The server is about to close the socket.                                                      | Nothing: the client reconnects by itself, unless created with `reconnect: false`.                                               |
+| `Resync`                        | `SocketResyncEventPayload`                                       | Live events for this connection were dropped.                                                 | Catch up via `GET /v1/updates` from `cursor` (your saved one when missing).                                                     |
+| `ThreadMessage`                 | `ISocketMessage`                                                 | A new message, in the socket's shape: `createdAt` in Unix ms, `type` as `text` / `image` / …. | Add it to its thread. History returns `IMessage`: normalise both if you keep them in one list.                                  |
+| `MessageEdited`                 | `SocketMessageEditedEventPayload`                                | A message's content changed.                                                                  | Replace the content of the message matched by `id`; ignore an older `version`.                                                  |
+| `MessageDeleted`                | `SocketMessageDeletedEventPayload`                               | A message was deleted.                                                                        | Remove the message matched by `id`. With `replacedBy`, a failed message was replaced by its retry: drop it without a tombstone. |
+| `MessageStatus`                 | `SocketMessageStatusEventPayload`                                | Messages were `delivered` / `read` up to `upToSeq`, or `messageId` `failed`.                  | Update the status of those messages.                                                                                            |
+| `MessageReaction`               | `SocketMessageReactionEventPayload`                              | A message's reactions changed.                                                                | Replace its whole reaction bar; `[]` means none left.                                                                           |
+| `Typing`                        | `SocketTypingEventPayload`                                       | Someone is typing.                                                                            | Show "…is typing", hide it after `timeoutMs`.                                                                                   |
+| `ThreadCreated`                 | `IThread`                                                        | A thread the user is in was created.                                                          | Add it to the thread list.                                                                                                      |
+| `MemberAdded` / `MemberLeft`    | `SocketMemberAddedEventPayload` / `SocketMemberLeftEventPayload` | The user was added to or removed from a thread; other members get a `ThreadMessage` instead.  | Add the thread to, or drop it from, the thread list.                                                                            |
+| `ThreadTagsChanged`             | `SocketThreadTagsChangedEventPayload`                            | The user's own tags on a thread changed (e.g. snooze).                                        | Replace the tags you hold; `[]` means none.                                                                                     |
+| `InteractiveCallback`           | `SocketInteractiveCallbackEventPayload`                          | A participant pressed an interactive button.                                                  | —                                                                                                                               |
+| `VariableSet` / `VariableFlush` | `SocketVariablesEventPayload`                                    | Thread variables were set or removed. Names are kept as sent.                                 | The server does not say which thread: refetch the variables you show.                                                           |
+| `Error`                         | `{ code, message, details }`                                     | A server error, or a frame the SDK failed to parse or does not know (`code: -1`).             | For `code: -1`, see `details.cause`; `Unknown event:` means update the SDK.                                                     |
+
+`Ack` and `Ping` are reserved: the current server does not send them. An event
+this SDK does not know yet reaches `Error` subscribers as a parse failure
+(`code: -1`, `details.cause` starting with `Unknown event:`); update the SDK to
+receive it.
+
+```ts
+socket.onMessage(ChatsSocketMessage.MessageEdited, (data) => {
+	const edit = data as SocketMessageEditedEventPayload;
+	messages.replace(edit.id, edit.body);
+});
+```
+
 ## Options
 
 Everything besides the two configs is optional.
 
-| Option | Default | What it does |
-|---|---|---|
-| `socketConfig` | — | `createSocketConfig({ baseUrl, accessToken })`. `accessToken` is a string, a getter, or an async getter. |
-| `serviceConfig` | — | `createServiceConfig(...)`; used to turn socket payloads into SDK entities (`IMessage`, `IThread`). |
-| `reconnect` | on | `false` turns automatic reconnect off. `{ initialDelay, maxDelay }` tunes the backoff (ms). A delay that is not a positive number falls back to its default. |
-| `reconnect.initialDelay` | `1000` | Wait before the first retry after a drop. |
-| `reconnect.maxDelay` | `30000` | The wait doubles per failed attempt, up to this. |
-| `connectTimeout` | `10000` | An attempt the server has not accepted within this many ms fails (and is retried). Includes resolving the token getter. `0` or `Infinity` turns it off. |
-| `followBrowserNetwork` | `false` | React to the browser's `offline` / `online` events right away. See [below](#browser-offline--online). |
+| Option                   | Default | What it does                                                                                                                                                 |
+| ------------------------ | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `socketConfig`           | —       | `createSocketConfig({ baseUrl, accessToken })`. `accessToken` is a string, a getter, or an async getter.                                                     |
+| `serviceConfig`          | —       | `createServiceConfig(...)`; used to turn socket payloads into SDK entities (`ISocketMessage`, `IThread`).                                                    |
+| `reconnect`              | on      | `false` turns automatic reconnect off. `{ initialDelay, maxDelay }` tunes the backoff (ms). A delay that is not a positive number falls back to its default. |
+| `reconnect.initialDelay` | `1000`  | Wait before the first retry after a drop.                                                                                                                    |
+| `reconnect.maxDelay`     | `30000` | The wait doubles per failed attempt, up to this.                                                                                                             |
+| `connectTimeout`         | `10000` | An attempt the server has not accepted within this many ms fails (and is retried). Includes resolving the token getter. `0` or `Infinity` turns it off.      |
+| `followBrowserNetwork`   | `false` | React to the browser's `offline` / `online` events right away. See [below](#browser-offline--online).                                                        |
 
 ## Connection states
 
 `socket.connectionState` holds the current state; `onState(state, callback)`
 is called when the client enters it, with `{ previous }`.
 
-| State | Meaning |
-|---|---|
-| `idle` | Created, never connected. |
-| `connecting` | A socket is being opened. |
-| `connected` | The socket is open. (`connect()` still waits for the server to accept it.) |
-| `error` | The socket reported an error; `disconnected` usually follows. |
+| State          | Meaning                                                                      |
+| -------------- | ---------------------------------------------------------------------------- |
+| `idle`         | Created, never connected.                                                    |
+| `connecting`   | A socket is being opened.                                                    |
+| `connected`    | The socket is open. (`connect()` still waits for the server to accept it.)   |
+| `error`        | The socket reported an error; `disconnected` usually follows.                |
 | `disconnected` | No socket. A retry may be pending — check whether you called `disconnect()`. |
 
 ```ts
@@ -174,18 +211,19 @@ Native) the option has no effect.
 
 `connect()` and `reconnect()` reject with an `Error`:
 
-| Message | Cause |
-|---|---|
-| `failed to connect to socket` | The socket reported an error (server down, network, TLS…). |
-| `socket disconnected` | The socket closed before the server accepted it, or you called `disconnect()`. |
-| `socket connect timed out` | No `connectedEvent` within `connectTimeout`. |
-| `socket connect superseded` | Another `connect()` / `reconnect()` replaced this attempt. |
-| `browser went offline` | `followBrowserNetwork` saw the browser go offline. |
-| *(your getter's error)* | The `accessToken` getter threw or rejected. |
+| Message                       | Cause                                                                          |
+| ----------------------------- | ------------------------------------------------------------------------------ |
+| `failed to connect to socket` | The socket reported an error (server down, network, TLS…).                     |
+| `socket disconnected`         | The socket closed before the server accepted it, or you called `disconnect()`. |
+| `socket connect timed out`    | No `connectedEvent` within `connectTimeout`.                                   |
+| `socket connect superseded`   | Another `connect()` / `reconnect()` replaced this attempt.                     |
+| `browser went offline`        | `followBrowserNetwork` saw the browser go offline.                             |
+| _(your getter's error)_       | The `accessToken` getter threw or rejected.                                    |
 
 With reconnect on, a rejected call is not the end: the client keeps retrying.
-Server-side errors arrive as `ChatsSocketMessage.Error` messages;
-subscriber exceptions are logged, not reported there.
+Server-side errors arrive as `ChatsSocketMessage.Error` messages, as do frames
+the SDK fails to parse or does not know; subscriber exceptions are logged, not
+reported there.
 
 ## Upgrading from 0.0.19
 
