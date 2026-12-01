@@ -1,5 +1,12 @@
 # `@webitel/chat-web-sdk` Changlelog
 
+## [Unreleased]
+
+### Internals
+
+- REFACTOR `processSocketEventPayload` finds the event by the `ChatsSocketMessage` values (they are the camelCased payload keys) instead of an `if` per event and a `switch` to read its payload. An unknown event still throws, and reaches subscribers as an `Error` message
+- CHANGED the socket's wire payload type `EventPayload` is derived from `ChatsSocketClientEventPayloadMap`, overriding only the shapes that differ on the wire
+
 ## [0.0.23] - 2026-10-30
 
 ### New features
