@@ -1,5 +1,15 @@
 # `@webitel/chat-web-sdk` Changlelog
 
+## [Unreleased]
+
+### Fixes
+
+- FIX message history paging: `IThread.fetchMessageHistory()` / `messagesService.fetchMessageHistory` (`GET /v1/{threadId}/messages`) and `ILeftThread.fetchMessageHistory()` / `messagesService.fetchLeftThreadMessageHistory` (`GET /v1/threads/{threadId}/left_threads/messages`) send `cursorId` / `cursorBefore` / `cursorAround` as the gateway's dotted `cursor.id` / `cursor.before` / `cursor.around`. They went out as `cursor_id` / `cursor_before` / `cursor_around`, which the gateway ignores, so every page came back as the first one
+
+### Internals
+
+- TEST both history fetches send the cursor as dotted `cursor.*` params
+
 ## [0.0.24] - 2026-12-01
 
 ### Breaking changes
