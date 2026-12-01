@@ -22,17 +22,18 @@
           :messages="messages"
           :messages-loading="messagesLoading"
           :messages-error="messagesError"
+          :has-older="hasOlder"
           :send-error="sendError"
-          :is-sending="isSending"
-          :reactions="reactions"
-          :typing="Object.values(typing)"
+          :typing="typing"
           :action-error="actionError"
           @send="sendMessage"
           @typing="notifyTyping"
+          @load-older="loadOlder"
           @edit="editMessage"
           @delete="deleteMessage"
           @react="toggleReaction"
           @press="pressButton"
+          @discard="discardMessage"
         />
       </div>
       <MyMembershipEvents />
@@ -44,10 +45,7 @@
   setup
   lang="ts"
 >
-import {
-	ChatsSocketConnectionStatus,
-	ChatsSocketMessage,
-} from '@webitel/chat-web-sdk';
+import { ChatsSocketConnectionStatus } from '@webitel/chat-web-sdk';
 import { computed, onBeforeUnmount, ref } from 'vue';
 
 import AppHeader from './components/app-header.vue';
@@ -55,47 +53,33 @@ import ChatSidebar from './components/chat-sidebar.vue';
 import ChatWindow from './components/chat-window.vue';
 import ConnectForm from './components/connect-form.vue';
 import MyMembershipEvents from './components/my-membership-events.vue';
-import {
-	resetUpdatesCursor,
-	startUpdatesCursor,
-	useActiveChat,
-} from './composables/use-active-chat';
+import { useActiveChat } from './composables/use-active-chat';
 import { useSocket } from './composables/use-socket';
 
-const {
-	socketStatus,
-	connect,
-	disconnect,
-	onThreadMessage,
-	onMemberLeft,
-	onSocketEvent,
-	onReconnected,
-} = useSocket();
+const { socketStatus, connect, disconnect, onMemberLeft } = useSocket();
+// messages, edits, deletes, reactions, typing and catch-up are kept by the
+// SDK's thread timeline: the app only renders them and passes actions on
 const {
 	activeChat,
 	messages,
 	messagesLoading,
 	messagesError,
+	hasOlder,
 	sendError,
-	isSending,
+	actionError,
+	typing,
 	selectThread,
 	selectContact,
+	closeActiveChat,
 	clearActiveThread,
-	appendSocketMessage,
-	reactions,
-	typing,
-	applyMessageEdited,
-	applyMessageDeleted,
-	applyReaction,
-	applyTyping,
-	catchUp,
+	loadOlder,
 	sendMessage,
-	actionError,
 	notifyTyping,
 	editMessage,
 	deleteMessage,
 	toggleReaction,
 	pressButton,
+	discardMessage,
 } = useActiveChat();
 
 const connectError = ref<string | null>(null);
@@ -108,27 +92,9 @@ const isConnecting = computed(
 	() => socketStatus.value === ChatsSocketConnectionStatus.Connecting,
 );
 
-const stopMsgListener = onThreadMessage(appendSocketMessage);
 const stopMemberLeftListener = onMemberLeft((payload) => {
 	clearActiveThread(payload.threadId);
 });
-const stopLiveListeners = [
-	onSocketEvent(ChatsSocketMessage.MessageEdited, applyMessageEdited),
-	onSocketEvent(ChatsSocketMessage.MessageDeleted, applyMessageDeleted),
-	onSocketEvent(ChatsSocketMessage.MessageReaction, applyReaction),
-	onSocketEvent(ChatsSocketMessage.Typing, applyTyping),
-	// the first Connected starts the catch-up cursor; messages move it on
-	onSocketEvent(ChatsSocketMessage.Connected, ({ updatesCursor }) => {
-		startUpdatesCursor(updatesCursor);
-	}),
-	// missed events: ask what changed instead of re-reading everything
-	onSocketEvent(ChatsSocketMessage.Resync, ({ cursor }) => {
-		void catchUp(cursor);
-	}),
-	onReconnected(() => {
-		void catchUp();
-	}),
-];
 
 async function handleConnect(wsUrl: string, httpUrl: string, token: string) {
 	connectError.value = null;
@@ -140,16 +106,14 @@ async function handleConnect(wsUrl: string, httpUrl: string, token: string) {
 }
 
 async function handleDisconnect() {
+	// the open thread follows this client: stop before it goes
+	closeActiveChat();
 	await disconnect();
-	resetUpdatesCursor();
 }
 
 onBeforeUnmount(() => {
-	stopMsgListener();
 	stopMemberLeftListener();
-	stopLiveListeners.forEach((stop) => {
-		stop();
-	});
+	closeActiveChat();
 	disconnect();
 });
 </script>

@@ -67,15 +67,21 @@
           No messages yet. Send the first one!
         </div>
         <template v-else>
+          <button
+            v-if="hasOlder"
+            type="button"
+            class="load-older"
+            @click="$emit('loadOlder')"
+          >Load older messages</button>
           <MessageBubble
             v-for="msg in messages"
             :key="msg.id"
             :message="msg"
-            :reactions="reactions[msg.id]"
             @edit="$emit('edit', msg, $event)"
             @delete="$emit('delete', msg)"
             @react="$emit('react', msg, $event)"
             @press="(code, data) => $emit('press', msg, code, data)"
+            @discard="$emit('discard', msg)"
           />
         </template>
       </div>
@@ -93,7 +99,6 @@
       >{{ actionError }}</div>
 
       <MessageInput
-        :disabled="isSending"
         :error="sendError"
         @send="$emit('send', $event)"
         @typing="$emit('typing')"
@@ -106,10 +111,7 @@
   setup
   lang="ts"
 >
-import type {
-	IThread,
-	SocketMessageReactionAggregate,
-} from '@webitel/chat-web-sdk';
+import type { IThread } from '@webitel/chat-web-sdk';
 import { computed, nextTick, ref, watch } from 'vue';
 import type {
 	ChatMessage,
@@ -123,13 +125,13 @@ import ThreadVariables from './thread-variables.vue';
 
 const props = defineProps<{
 	activeChat: ChatTarget | null;
-	messages: ChatMessage[];
+	/** the open thread's timeline, oldest first */
+	messages: readonly ChatMessage[];
 	messagesLoading: boolean;
 	messagesError: string | null;
+	/** there may be history before the first message */
+	hasOlder: boolean;
 	sendError: string | null;
-	isSending: boolean;
-	/** live reaction bars by message id */
-	reactions: Record<string, SocketMessageReactionAggregate[]>;
 	/** names of who is typing */
 	typing: string[];
 	/** the last message action that failed */
@@ -141,6 +143,10 @@ defineEmits<{
 		params: ChatSendParams,
 	];
 	typing: [];
+	loadOlder: [];
+	discard: [
+		message: ChatMessage,
+	];
 	edit: [
 		message: ChatMessage,
 		body: string,
@@ -199,8 +205,9 @@ function scrollToBottom() {
 	el.scrollTop = el.scrollHeight;
 }
 
+// follow new messages, but not a page of older ones loading above
 watch(
-	() => props.messages.length,
+	() => props.messages[props.messages.length - 1]?.id,
 	() => nextTick(scrollToBottom),
 );
 
@@ -213,6 +220,17 @@ watch(
 </script>
 
 <style scoped>
+.load-older {
+  align-self: center;
+  border: 1px solid #e5e7eb;
+  background: #fff;
+  border-radius: 999px;
+  padding: 4px 12px;
+  font-size: 12px;
+  color: #374151;
+  cursor: pointer;
+}
+
 .action-error {
   padding: 4px 20px;
   font-size: 12px;

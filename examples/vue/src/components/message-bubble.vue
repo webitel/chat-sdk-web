@@ -7,7 +7,25 @@
         v-if="Number(message.editedAt) > 0"
         class="time"
       >edited</span>
-      <span class="actions">
+      <span
+        v-if="message.status === 'sending'"
+        class="time"
+      >sending…</span>
+      <span
+        v-else-if="message.status === 'failed'"
+        class="failed"
+      >
+        not sent ·
+        <button
+          type="button"
+          class="action"
+          @click="$emit('discard')"
+        >discard</button>
+      </span>
+      <span
+        v-if="canAct"
+        class="actions"
+      >
         <button
           v-for="emoji in quickReactions"
           :key="emoji"
@@ -31,7 +49,11 @@
       </span>
     </div>
     <div
-      v-if="message.body"
+      v-if="message.deleted"
+      class="body deleted"
+    >Message deleted</div>
+    <div
+      v-else-if="message.body"
       class="body"
     >{{ message.body }}</div>
     <div
@@ -114,11 +136,11 @@
       </div>
     </div>
     <div
-      v-if="reactions?.length"
+      v-if="message.reactions?.length"
       class="reactions"
     >
       <span
-        v-for="r in reactions"
+        v-for="r in message.reactions"
         :key="r.emoji"
         class="reaction"
         :class="{ mine: r.reactedByMe }"
@@ -131,14 +153,12 @@
   setup
   lang="ts"
 >
-import type { SocketMessageReactionAggregate } from '@webitel/chat-web-sdk';
 import { computed } from 'vue';
 
 import type { ChatMessage } from '../composables/use-active-chat';
 
 const props = defineProps<{
 	message: ChatMessage;
-	reactions?: SocketMessageReactionAggregate[];
 }>();
 
 const emit = defineEmits<{
@@ -153,6 +173,8 @@ const emit = defineEmits<{
 		buttonCode: string,
 		callbackData?: string,
 	];
+	/** drop a message whose send failed */
+	discard: [];
 }>();
 
 const quickReactions = [
@@ -202,8 +224,19 @@ function askDelete() {
 	if (window.confirm('Delete this message?')) emit('delete');
 }
 
-const senderName = computed(
-	() => props.message.sender?.contact?.username || 'Unknown',
+const senderName = computed(() => {
+	const contact = props.message.sender?.contact;
+	if (contact) return contact.name || contact.username || 'Unknown';
+	// a message this client is still sending has no sender yet
+	return props.message.sendId ? 'You' : 'Unknown';
+});
+
+/** a message not yet on the server, or deleted, has nothing to act on */
+const canAct = computed(
+	() =>
+		!props.message.deleted &&
+		props.message.status !== 'sending' &&
+		props.message.status !== 'failed',
 );
 
 const formattedTime = computed(() => {
@@ -225,6 +258,16 @@ function formatSize(bytes: number | string) {
 </script>
 
 <style scoped>
+.failed {
+  font-size: 11px;
+  color: #b91c1c;
+}
+
+.deleted {
+  font-style: italic;
+  color: #9ca3af;
+}
+
 .actions {
   margin-left: auto;
   display: none;

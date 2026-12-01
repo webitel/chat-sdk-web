@@ -86,6 +86,8 @@ Most events have a sending side in the REST API: `message.edit()`,
 `delete()`, `react()`, `markRead()`, `sendInteractiveCallback()`,
 `thread.sendTyping()`, `addTag()` and the rest. See [messages](messages.md)
 and [threads](threads.md); [updates](updates.md) is the catch-up.
+To have a thread's messages kept up to date from all of these, use the
+[thread timeline](timeline.md).
 
 `Ack` and `Ping` are reserved: the current server does not send them. An event
 this SDK does not know yet reaches `Error` subscribers as a parse failure

@@ -1,5 +1,8 @@
 # Updates (catching up)
 
+A [thread timeline](timeline.md) catches up by itself. Use `fetchUpdates`
+directly when you keep the state yourself.
+
 `POST /v1/updates` returns what changed across the caller's threads since a
 cursor. Use it instead of re-fetching every thread when the socket missed
 events: after `onReconnected`, on `Resync`, or when `Connected` reports an
