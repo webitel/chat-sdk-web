@@ -1,5 +1,6 @@
 import {
 	createThreadsService,
+	createUpdatesService,
 	type IContact,
 	type IMessage,
 	type ISocketMessage,
@@ -9,6 +10,7 @@ import {
 	type SocketMessageReactionAggregate,
 	type SocketMessageReactionEventPayload,
 	type SocketTypingEventPayload,
+	type UpdatesThreadChanges,
 } from '@webitel/chat-web-sdk';
 import { ref, shallowRef } from 'vue';
 
@@ -43,9 +45,32 @@ let historyRequest = 0;
 const typingTimers = new Map<string, ReturnType<typeof setTimeout>>();
 /** edit `version` applied per message id */
 const editVersions = new Map<string, number>();
+/** the last message action that failed (edit, delete, react, button) */
+const actionError = ref<string | null>(null);
+/** the caller's `fetchUpdates` cursor: from `Connected`, messages and catch-ups */
+let updatesCursor: string | undefined;
+/** typing is re-sent at most this often; the indicator lasts TYPING_TIMEOUT_MS */
+const TYPING_TIMEOUT_MS = 6000;
+const TYPING_RESEND_MS = 4000;
+let lastTypingSentAt = 0;
+
+export function trackUpdatesCursor(cursor: string | undefined) {
+	if (cursor) updatesCursor = cursor;
+}
+
+/**
+ * `Connected` carries the server's cursor *now*. After a drop it arrives
+ * before `onReconnected`, so taking it would skip what was missed: it only
+ * starts the cursor when there is none yet.
+ */
+export function startUpdatesCursor(cursor: string | undefined) {
+	if (!updatesCursor) trackUpdatesCursor(cursor);
+}
 
 function resetLiveState() {
 	historyRequest++;
+	actionError.value = null;
+	lastTypingSentAt = 0;
 	messagesLoading.value = false;
 	reactions.value = {};
 	typing.value = {};
@@ -113,6 +138,7 @@ export function useActiveChat() {
 			const result = await thread.fetchMessageHistory({});
 			if (request !== historyRequest) return;
 			messages.value = result.items ?? [];
+			void markActiveRead();
 		} catch (err) {
 			if (request !== historyRequest) return;
 			messagesError.value = err instanceof Error ? err.message : String(err);
@@ -132,6 +158,7 @@ export function useActiveChat() {
 	}
 
 	function appendSocketMessage(msg: ISocketMessage) {
+		trackUpdatesCursor(msg.updatesCursor);
 		const chat = activeChat.value;
 		if (!chat) return;
 		if (chat.kind === 'thread' && msg.threadId && msg.threadId !== chat.item.id)
@@ -142,6 +169,8 @@ export function useActiveChat() {
 			...messages.value,
 			msg,
 		];
+		// the user is looking at this thread: it is read
+		void markActiveRead();
 	}
 
 	function applyMessageEdited(edit: SocketMessageEditedEventPayload) {
@@ -188,11 +217,141 @@ export function useActiveChat() {
 		);
 	}
 
-	/** live events were dropped: re-read the open thread */
-	async function resync() {
+	/**
+	 * Live events were missed (a drop, or `Resync`): ask what changed since the
+	 * saved cursor and apply it to the open thread. Without a cursor, or when
+	 * the server says the cursor is too old, re-read the thread instead.
+	 */
+	async function catchUp(cursor = updatesCursor) {
+		const chat = activeChat.value;
+		if (!cursor) {
+			if (chat?.kind === 'thread') await loadHistory(chat.item);
+			return;
+		}
+		try {
+			const result = await createUpdatesService(
+				serviceConfig.value,
+			).fetchUpdates(cursor);
+			updatesCursor = result.cursor ?? updatesCursor;
+			if (chat?.kind !== 'thread') return;
+			if (result.resync) {
+				await loadHistory(chat.item);
+				return;
+			}
+			const changes = result.threads.find(
+				({ threadId }) => threadId === chat.item.id,
+			);
+			if (changes) applyThreadChanges(changes);
+		} catch {
+			if (chat?.kind === 'thread') await loadHistory(chat.item);
+		}
+	}
+
+	function applyThreadChanges(changes: UpdatesThreadChanges) {
+		const deleted = new Set([
+			...(changes.deletedMessageIds ?? []),
+			...(changes.deletedMessages ?? []).map(({ id }) => id),
+		]);
+		const updated = new Map(
+			changes.messages.map((msg) => [
+				msg.id,
+				msg,
+			]),
+		);
+		const kept = messages.value
+			.filter(({ id }) => !deleted.has(id))
+			.map((msg) => updated.get(msg.id) ?? msg);
+		const known = new Set(kept.map(({ id }) => id));
+		messages.value = [
+			...kept,
+			...changes.messages.filter(({ id }) => !known.has(id)),
+		];
+		void markActiveRead();
+	}
+
+	/** reads the open thread up to its last message */
+	async function markActiveRead() {
+		const chat = activeChat.value;
+		const last = messages.value[messages.value.length - 1];
+		if (chat?.kind !== 'thread' || !last) return;
+		try {
+			await chat.item.markRead({
+				id: last.id,
+			});
+		} catch {
+			// a read receipt is not worth an error banner
+		}
+	}
+
+	/** called on every keystroke; sends at most once per TYPING_RESEND_MS */
+	function notifyTyping() {
 		const chat = activeChat.value;
 		if (chat?.kind !== 'thread') return;
-		await loadHistory(chat.item);
+		const now = Date.now();
+		if (now - lastTypingSentAt < TYPING_RESEND_MS) return;
+		lastTypingSentAt = now;
+		void chat.item
+			.sendTyping({
+				timeoutMs: TYPING_TIMEOUT_MS,
+			})
+			.catch(() => {
+				// best-effort indicator
+			});
+	}
+
+	async function runAction(action: () => Promise<unknown>) {
+		actionError.value = null;
+		try {
+			await action();
+		} catch (err) {
+			actionError.value = err instanceof Error ? err.message : String(err);
+		}
+	}
+
+	function editMessage(msg: ChatMessage, body: string) {
+		return runAction(async () => {
+			const { editedAt } = await msg.edit(body);
+			// the other members get MessageEdited; show it here right away too
+			Object.assign(msg, {
+				body,
+				editedAt,
+			});
+		});
+	}
+
+	function deleteMessage(msg: ChatMessage) {
+		return runAction(async () => {
+			const { deletedIds = [], skipped = [] } = await msg.delete();
+			if (skipped.length) {
+				throw new Error(
+					`not deleted: ${skipped.map(({ reason }) => reason).join(', ')}`,
+				);
+			}
+			messages.value = messages.value.filter(
+				({ id }) => !deletedIds.includes(id),
+			);
+		});
+	}
+
+	/** the reaction bar comes back as MessageReaction; '' clears mine */
+	function toggleReaction(msg: ChatMessage, emoji: string) {
+		const mine = reactions.value[msg.id]?.find(
+			(reaction) => reaction.reactedByMe,
+		);
+		return runAction(() => msg.react(mine?.emoji === emoji ? '' : emoji));
+	}
+
+	function pressButton(
+		msg: ChatMessage,
+		buttonCode: string,
+		callbackData?: string,
+	) {
+		return runAction(() =>
+			msg.sendInteractiveCallback({
+				buttonCode,
+				callbackData,
+			}),
+		);
 	}
 
 	async function sendMessage(params: ChatSendParams) {
@@ -200,6 +359,8 @@ export function useActiveChat() {
 		if (!chat) return;
 		sendError.value = null;
 		isSending.value = true;
+		// the message ends the indicator; the next keystroke may send it again
+		lastTypingSentAt = 0;
 		try {
 			await chat.item.sendMessage(params);
 		} catch (err) {
@@ -226,7 +387,13 @@ export function useActiveChat() {
 		applyMessageDeleted,
 		applyReaction,
 		applyTyping,
-		resync,
+		catchUp,
 		sendMessage,
+		actionError,
+		notifyTyping,
+		editMessage,
+		deleteMessage,
+		toggleReaction,
+		pressButton,
 	};
 }

@@ -72,6 +72,10 @@
             :key="msg.id"
             :message="msg"
             :reactions="reactions[msg.id]"
+            @edit="$emit('edit', msg, $event)"
+            @delete="$emit('delete', msg)"
+            @react="$emit('react', msg, $event)"
+            @press="(code, data) => $emit('press', msg, code, data)"
           />
         </template>
       </div>
@@ -83,10 +87,16 @@
         {{ typing.join(', ') }} {{ typing.length === 1 ? 'is' : 'are' }} typing…
       </div>
 
+      <div
+        v-if="actionError"
+        class="action-error"
+      >{{ actionError }}</div>
+
       <MessageInput
         :disabled="isSending"
         :error="sendError"
         @send="$emit('send', $event)"
+        @typing="$emit('typing')"
       />
     </template>
   </main>
@@ -122,11 +132,30 @@ const props = defineProps<{
 	reactions: Record<string, SocketMessageReactionAggregate[]>;
 	/** names of who is typing */
 	typing: string[];
+	/** the last message action that failed */
+	actionError: string | null;
 }>();
 
 defineEmits<{
 	send: [
 		params: ChatSendParams,
+	];
+	typing: [];
+	edit: [
+		message: ChatMessage,
+		body: string,
+	];
+	delete: [
+		message: ChatMessage,
+	];
+	react: [
+		message: ChatMessage,
+		emoji: string,
+	];
+	press: [
+		message: ChatMessage,
+		buttonCode: string,
+		callbackData?: string,
 	];
 }>();
 
@@ -184,6 +213,12 @@ watch(
 </script>
 
 <style scoped>
+.action-error {
+  padding: 4px 20px;
+  font-size: 12px;
+  color: #b91c1c;
+}
+
 .typing {
   padding: 4px 20px;
   font-size: 12px;

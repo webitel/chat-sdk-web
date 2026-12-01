@@ -260,10 +260,11 @@ async function handleAdd() {
 				(form.value.role as ThreadMemberRole) ||
 				ThreadMemberRole.RoleUnspecified,
 		});
-		if (res.member) {
+		// the generated response types `contact` as optional; the server sends it
+		if (res.member?.contact) {
 			localMembers.value = [
 				...localMembers.value,
-				res.member,
+				res.member as ThreadMemberModel,
 			];
 		}
 		form.value = {

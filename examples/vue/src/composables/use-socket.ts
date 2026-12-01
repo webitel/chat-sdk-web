@@ -26,8 +26,14 @@ const socketStatus = ref<ChatsSocketConnectionStatus>(
 );
 const currentServiceConfig = shallowRef(makeServiceConfig('', ''));
 
+/** The part of `Connected` the demo reads: the caller's catch-up cursor. */
+export type SocketConnectedPayload = {
+	updatesCursor?: string;
+};
+
 /** Payload per socket event, as the SDK emits it (its `onMessage` hands out `unknown`). */
 export type SocketEventPayloads = {
+	[ChatsSocketMessage.Connected]: SocketConnectedPayload;
 	[ChatsSocketMessage.ThreadMessage]: ISocketMessage;
 	[ChatsSocketMessage.ThreadCreated]: IThread;
 	[ChatsSocketMessage.MemberAdded]: SocketMemberAddedEventPayload;
@@ -44,6 +50,7 @@ export type SocketEventPayloads = {
 type SocketEventName = keyof SocketEventPayloads;
 
 const socketEventNames: Record<SocketEventName, true> = {
+	[ChatsSocketMessage.Connected]: true,
 	[ChatsSocketMessage.ThreadMessage]: true,
 	[ChatsSocketMessage.ThreadCreated]: true,
 	[ChatsSocketMessage.MemberAdded]: true,
@@ -59,6 +66,7 @@ const socketEventNames: Record<SocketEventName, true> = {
 
 // survive reconnecting with another client: handlers live here, not on the client
 const handlers = new Map<SocketEventName, Set<(data: never) => void>>();
+const reconnectedHandlers = new Set<() => void>();
 
 export function useSocket() {
 	function attachHandlers(c: SocketClient) {
@@ -74,9 +82,16 @@ export function useSocket() {
 
 		for (const event of Object.keys(socketEventNames) as SocketEventName[]) {
 			c.onMessage(event, (data) => {
-				handlers.get(event)?.forEach((h) => h(data as never));
+				handlers.get(event)?.forEach((h) => {
+					h(data as never);
+				});
 			});
 		}
+		c.onReconnected(() => {
+			reconnectedHandlers.forEach((h) => {
+				h();
+			});
+		});
 	}
 
 	async function connect(
@@ -128,6 +143,12 @@ export function useSocket() {
 		return () => set.delete(cb);
 	}
 
+	/** after the socket is back from a drop: time to catch up */
+	function onReconnected(cb: () => void): () => void {
+		reconnectedHandlers.add(cb);
+		return () => reconnectedHandlers.delete(cb);
+	}
+
 	const onThreadMessage = (cb: (msg: ISocketMessage) => void) =>
 		onSocketEvent(ChatsSocketMessage.ThreadMessage, cb);
 
@@ -151,5 +172,6 @@ export function useSocket() {
 		onMemberAdded,
 		onMemberLeft,
 		onSocketEvent,
+		onReconnected,
 	};
 }

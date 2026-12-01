@@ -7,6 +7,28 @@
         v-if="Number(message.editedAt) > 0"
         class="time"
       >edited</span>
+      <span class="actions">
+        <button
+          v-for="emoji in quickReactions"
+          :key="emoji"
+          type="button"
+          class="action"
+          :title="`React ${emoji}`"
+          @click="$emit('react', emoji)"
+        >{{ emoji }}</button>
+        <button
+          type="button"
+          class="action"
+          title="Edit"
+          @click="askEdit"
+        >✎</button>
+        <button
+          type="button"
+          class="action"
+          title="Delete"
+          @click="askDelete"
+        >✕</button>
+      </span>
     </div>
     <div
       v-if="message.body"
@@ -74,6 +96,24 @@
       </ul>
     </div>
     <div
+      v-if="buttonRows.length"
+      class="buttons"
+    >
+      <div
+        v-for="(row, r) in buttonRows"
+        :key="r"
+        class="button-row"
+      >
+        <button
+          v-for="button in row"
+          :key="button.id"
+          type="button"
+          class="interactive-button"
+          @click="$emit('press', button.id, button.data)"
+        >{{ button.label }}</button>
+      </div>
+    </div>
+    <div
       v-if="reactions?.length"
       class="reactions"
     >
@@ -101,6 +141,67 @@ const props = defineProps<{
 	reactions?: SocketMessageReactionAggregate[];
 }>();
 
+const emit = defineEmits<{
+	edit: [
+		body: string,
+	];
+	delete: [];
+	react: [
+		emoji: string,
+	];
+	press: [
+		buttonCode: string,
+		callbackData?: string,
+	];
+}>();
+
+const quickReactions = [
+	'👍',
+	'❤️',
+	'😂',
+];
+
+/** the part of `interactive` the demo renders: callback buttons */
+type InteractiveMarkup = {
+	markup?: {
+		rows?: {
+			buttons?: {
+				id?: string;
+				label?: string;
+				callback?: {
+					data?: string;
+				};
+			}[];
+		}[];
+	};
+};
+
+const buttonRows = computed(() =>
+	(
+		(props.message.interactive as InteractiveMarkup | undefined)?.markup
+			?.rows ?? []
+	)
+		.map((row) =>
+			(row.buttons ?? [])
+				.filter((button) => button.id && button.callback)
+				.map((button) => ({
+					id: button.id as string,
+					label: button.label || button.id,
+					data: button.callback?.data,
+				})),
+		)
+		.filter((row) => row.length),
+);
+
+function askEdit() {
+	const body = window.prompt('Edit message', props.message.body ?? '');
+	if (body?.trim() && body !== props.message.body) emit('edit', body);
+}
+
+function askDelete() {
+	if (window.confirm('Delete this message?')) emit('delete');
+}
+
 const senderName = computed(
 	() => props.message.sender?.contact?.username || 'Unknown',
 );
@@ -124,6 +225,51 @@ function formatSize(bytes: number | string) {
 </script>
 
 <style scoped>
+.actions {
+  margin-left: auto;
+  display: none;
+  gap: 2px;
+}
+
+.bubble:hover .actions {
+  display: inline-flex;
+}
+
+.action {
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  font-size: 12px;
+  padding: 0 3px;
+  color: #6b7280;
+}
+
+.action:hover {
+  color: #111827;
+}
+
+.buttons {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.button-row {
+  display: flex;
+  gap: 4px;
+}
+
+.interactive-button {
+  flex: 1;
+  padding: 4px 10px;
+  border-radius: 8px;
+  border: 1px solid #bfdbfe;
+  background: #eff6ff;
+  color: #1d4ed8;
+  font-size: 13px;
+  cursor: pointer;
+}
+
 .reactions {
   display: flex;
   flex-wrap: wrap;

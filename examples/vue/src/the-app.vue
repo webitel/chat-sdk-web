@@ -26,7 +26,13 @@
           :is-sending="isSending"
           :reactions="reactions"
           :typing="Object.values(typing)"
+          :action-error="actionError"
           @send="sendMessage"
+          @typing="notifyTyping"
+          @edit="editMessage"
+          @delete="deleteMessage"
+          @react="toggleReaction"
+          @press="pressButton"
         />
       </div>
       <MyMembershipEvents />
@@ -49,7 +55,10 @@ import ChatSidebar from './components/chat-sidebar.vue';
 import ChatWindow from './components/chat-window.vue';
 import ConnectForm from './components/connect-form.vue';
 import MyMembershipEvents from './components/my-membership-events.vue';
-import { useActiveChat } from './composables/use-active-chat';
+import {
+	startUpdatesCursor,
+	useActiveChat,
+} from './composables/use-active-chat';
 import { useSocket } from './composables/use-socket';
 
 const {
@@ -59,6 +68,7 @@ const {
 	onThreadMessage,
 	onMemberLeft,
 	onSocketEvent,
+	onReconnected,
 } = useSocket();
 const {
 	activeChat,
@@ -77,8 +87,14 @@ const {
 	applyMessageDeleted,
 	applyReaction,
 	applyTyping,
-	resync,
+	catchUp,
 	sendMessage,
+	actionError,
+	notifyTyping,
+	editMessage,
+	deleteMessage,
+	toggleReaction,
+	pressButton,
 } = useActiveChat();
 
 const connectError = ref<string | null>(null);
@@ -100,8 +116,16 @@ const stopLiveListeners = [
 	onSocketEvent(ChatsSocketMessage.MessageDeleted, applyMessageDeleted),
 	onSocketEvent(ChatsSocketMessage.MessageReaction, applyReaction),
 	onSocketEvent(ChatsSocketMessage.Typing, applyTyping),
-	onSocketEvent(ChatsSocketMessage.Resync, () => {
-		void resync();
+	// the first Connected starts the catch-up cursor; messages move it on
+	onSocketEvent(ChatsSocketMessage.Connected, ({ updatesCursor }) => {
+		startUpdatesCursor(updatesCursor);
+	}),
+	// missed events: ask what changed instead of re-reading everything
+	onSocketEvent(ChatsSocketMessage.Resync, ({ cursor }) => {
+		void catchUp(cursor);
+	}),
+	onReconnected(() => {
+		void catchUp();
 	}),
 ];
 
@@ -121,7 +145,9 @@ async function handleDisconnect() {
 onBeforeUnmount(() => {
 	stopMsgListener();
 	stopMemberLeftListener();
-	stopLiveListeners.forEach((stop) => stop());
+	stopLiveListeners.forEach((stop) => {
+		stop();
+	});
 	disconnect();
 });
 </script>
