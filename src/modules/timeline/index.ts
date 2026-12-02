@@ -1,3 +1,10 @@
+export {
+	applyActionResult,
+	applyHistoryPage,
+	applySocketEvent,
+	applyUpdates,
+	createTimelineState,
+} from './state/threadTimelineState';
 export type {
 	ChatMessage,
 	ChatMessageDocument,
@@ -6,4 +13,10 @@ export type {
 	ChatMessageStatus,
 	ChatMessageType,
 } from './types/ChatMessage.types';
+export type {
+	ThreadMemberReadState,
+	ThreadTimelineState,
+	TimelineActionResult,
+	TimelineSocketEvent,
+} from './types/ThreadTimelineState.types';
 export { toChatMessage } from './utils/toChatMessage';
