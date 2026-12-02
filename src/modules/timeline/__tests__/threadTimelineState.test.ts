@@ -109,6 +109,22 @@ describe('history', () => {
 		).toBe(state);
 	});
 
+	it('keeps the shown object for the same content with its keys in another order', () => {
+		const state = withHistory(chat('m-1', 1));
+		const { id, ...rest } = chat('m-1', 1);
+		const reordered = {
+			...rest,
+			id,
+		} as ChatMessage;
+
+		expect(Object.keys(reordered)).not.toEqual(Object.keys(state.messages[0]));
+		expect(
+			applyHistoryPage(state, [
+				reordered,
+			]),
+		).toBe(state);
+	});
+
 	it('replace drops what the page does not have, but keeps unsent messages', () => {
 		const sending = applyActionResult(withHistory(chat('m-1', 1)), {
 			action: 'send',

@@ -14,6 +14,7 @@ import type {
 	ChatMessageReaction,
 	ChatMessageType,
 } from '../types/ChatMessage.types';
+import { omitUndefined } from './omitUndefined';
 import { toNumber } from './toNumber';
 
 /**
@@ -145,12 +146,6 @@ const fromRest = (message: MessageModel, threadId: string): ChatMessage => ({
 	deletedAt: toNumber(message.deletedAt),
 });
 
-/** Drops the keys left `undefined`, so equal messages compare equal. */
-const compact = (message: ChatMessage): ChatMessage =>
-	Object.fromEntries(
-		Object.entries(message).filter(([, value]) => value !== undefined),
-	) as unknown as ChatMessage;
-
 /**
  * A history (`IMessage`) or socket (`ISocketMessage`) message as one
  * `ChatMessage`. `threadId` fills in a message that does not carry its own.
@@ -163,7 +158,8 @@ export function toChatMessage(
 		threadId?: string;
 	} = {},
 ): ChatMessage {
-	return compact(
+	// no `undefined` keys: equal messages compare equal (`isEqual` counts keys)
+	return omitUndefined(
 		isSocketMessage(message)
 			? fromSocket(message, threadId)
 			: fromRest(message as MessageModel, threadId),

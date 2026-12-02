@@ -1,3 +1,5 @@
+import isEqual from 'lodash/isEqual';
+
 import { ChatsSocketMessage } from '../../socket/enums/ChatsSocketMessage.enum';
 import type { UpdatesThreadChanges } from '../../updates/types/Updates.types';
 import type {
@@ -10,6 +12,7 @@ import type {
 	TimelineActionResult,
 	TimelineSocketEvent,
 } from '../types/ThreadTimelineState.types';
+import { omitUndefined } from '../utils/omitUndefined';
 import { toChatMessage } from '../utils/toChatMessage';
 import { toNumber } from '../utils/toNumber';
 
@@ -24,14 +27,33 @@ const compareMessages = (a: ChatMessage, b: ChatMessage) => {
 	return a.createdAt - b.createdAt;
 };
 
-const sameMessage = (a: ChatMessage, b: ChatMessage) =>
-	JSON.stringify(a) === JSON.stringify(b);
+/**
+ * `previous` itself when `next` holds the same content, else `next` (without
+ * its `undefined` keys).
+ *
+ * Same object, not just same data: a row memoised on its message (React
+ * `memo`, Vue `v-memo`, a `===` check) re-renders only when it gets a new
+ * object, so an update that changes nothing hands back the object shown.
+ */
+const reuseIfUnchanged = (previous: ChatMessage, next: ChatMessage) => {
+	// a merge leaves keys `undefined` (`reactions: undefined`), and `isEqual`
+	// counts keys: without them, equal content compares equal
+	const compacted = omitUndefined(next);
+	return isEqual(previous, compacted) ? previous : compacted;
+};
 
-/** `next`, or `previous` itself when nothing changed: identity is kept */
-const keepIdentity = (previous: ChatMessage, next: ChatMessage) =>
-	sameMessage(previous, next) ? previous : next;
+/** an unsent message by the `sendId` it was sent with */
+const findPending = (state: ThreadTimelineState, sendId: string) =>
+	state.messages.find(
+		(message) => isPending(message) && message.sendId === sendId,
+	);
 
-const withMessages = (
+/**
+ * Puts `messages` on the state as they are: the caller has built the whole
+ * list. Returns `state` itself when every message is the object already
+ * shown, so a no-op is not a change. `upsertMessages` merges into the list.
+ */
+const setMessages = (
 	state: ThreadTimelineState,
 	messages: ChatMessage[],
 ): ThreadTimelineState =>
@@ -43,17 +65,18 @@ const withMessages = (
 				messages,
 			};
 
-/** a server copy of a message replaces what is shown, keeping what it lacks */
+/** a server copy of a message replaces what is shown, keeping what the copy lacks */
 const mergeServerMessage = (
 	existing: ChatMessage,
 	incoming: ChatMessage,
 ): ChatMessage => {
+	// the server has the message: it is no longer `sending` / `failed`
 	const { status: _status, ...rest } = existing;
 	// an edit applied earlier may be newer than the copy (history has no version)
 	if ((existing.version ?? 0) > (incoming.version ?? 0)) {
 		return existing.status ? rest : existing;
 	}
-	return keepIdentity(existing, {
+	return reuseIfUnchanged(existing, {
 		...rest,
 		...incoming,
 		// the socket's copy has no reaction bar: keep the one we have
@@ -63,7 +86,23 @@ const mergeServerMessage = (
 	});
 };
 
-/** adds or replaces messages by `id`; a server copy also replaces its unsent self by `sendId` */
+/** where `message` is shown: by `id`, or as the unsent message it confirms (same `sendId`) */
+const findShownIndex = (
+	messages: readonly ChatMessage[],
+	message: ChatMessage,
+) => {
+	const byId = messages.findIndex(({ id }) => id === message.id);
+	if (byId !== -1 || !message.sendId) return byId;
+	return messages.findIndex(
+		(shown) => isPending(shown) && shown.sendId === message.sendId,
+	);
+};
+
+/**
+ * Merges messages into the list (a history page, a socket message, catch-up,
+ * a send): one not shown yet is added, one shown is merged with its copy.
+ * Unlike `setMessages`, it never drops a message.
+ */
 const upsertMessages = (
 	state: ThreadTimelineState,
 	incoming: readonly ChatMessage[],
@@ -72,30 +111,25 @@ const upsertMessages = (
 	const messages = [
 		...state.messages,
 	];
+	// sorting is needed only when a message is added or its seq changed
 	let reorder = false;
 	for (const raw of incoming) {
-		const message = Object.fromEntries(
-			Object.entries(raw).filter(([, value]) => value !== undefined),
-		) as unknown as ChatMessage;
-		let index = messages.findIndex(({ id }) => id === message.id);
-		if (index === -1 && message.sendId) {
-			index = messages.findIndex(
-				(shown) => isPending(shown) && shown.sendId === message.sendId,
-			);
-		}
+		// an `undefined` key would erase the shown value in the merge
+		const message = omitUndefined(raw);
+		const index = findShownIndex(messages, message);
 		if (index === -1) {
 			messages.push(message);
 			reorder = true;
 			continue;
 		}
-		const merged = mergeServerMessage(messages[index], message);
-		if (merged !== messages[index]) {
-			reorder ||= merged.seq !== messages[index].seq;
-			messages[index] = merged;
-		}
+		const shown = messages[index];
+		const merged = mergeServerMessage(shown, message);
+		if (merged === shown) continue;
+		reorder ||= merged.seq !== shown.seq;
+		messages[index] = merged;
 	}
 	if (reorder) messages.sort(compareMessages);
-	return withMessages(state, messages);
+	return setMessages(state, messages);
 };
 
 const updateMessage = (
@@ -104,8 +138,10 @@ const updateMessage = (
 	update: (message: ChatMessage) => ChatMessage,
 ): ThreadTimelineState => {
 	const index = state.messages.findIndex(({ id }) => id === messageId);
+	// not an error: events and responses also come for messages outside the
+	// loaded pages (older history), or removed meanwhile; nothing to update
 	if (index === -1) return state;
-	const next = keepIdentity(
+	const next = reuseIfUnchanged(
 		state.messages[index],
 		update(state.messages[index]),
 	);
@@ -114,14 +150,14 @@ const updateMessage = (
 		...state.messages,
 	];
 	messages[index] = next;
-	return withMessages(state, messages);
+	return setMessages(state, messages);
 };
 
 const removeMessage = (
 	state: ThreadTimelineState,
 	messageId: string,
 ): ThreadTimelineState =>
-	withMessages(
+	setMessages(
 		state,
 		state.messages.filter(({ id }) => id !== messageId),
 	);
@@ -176,6 +212,10 @@ const applyEdit = (
 				},
 	);
 
+/** the later of two seqs; `undefined` while neither is known */
+const laterSeq = (a?: number, b?: number) =>
+	a === undefined ? b : b === undefined ? a : Math.max(a, b);
+
 const setReadState = (
 	state: ThreadTimelineState,
 	memberId: string,
@@ -184,11 +224,11 @@ const setReadState = (
 	const previous = state.readStates[memberId] ?? {};
 	// read positions only move forward
 	const next = {
-		readUpToSeq:
-			Math.max(previous.readUpToSeq ?? 0, update.readUpToSeq ?? 0) || undefined,
-		deliveredUpToSeq:
-			Math.max(previous.deliveredUpToSeq ?? 0, update.deliveredUpToSeq ?? 0) ||
-			undefined,
+		readUpToSeq: laterSeq(previous.readUpToSeq, update.readUpToSeq),
+		deliveredUpToSeq: laterSeq(
+			previous.deliveredUpToSeq,
+			update.deliveredUpToSeq,
+		),
 	};
 	if (
 		next.readUpToSeq === previous.readUpToSeq &&
@@ -276,7 +316,7 @@ export function applyHistoryPage(
 ): ThreadTimelineState {
 	const own = page.filter(({ threadId }) => threadId === state.threadId);
 	const base = replace
-		? withMessages(
+		? setMessages(
 				state,
 				state.messages.filter(
 					(message) =>
@@ -316,14 +356,12 @@ export function applySocketEvent(
 				// the event is the whole bar after the change
 				reactions: event.payload.reactions.map(
 					({ emoji, count, reactedByMe, reactorIds }) =>
-						Object.fromEntries(
-							Object.entries({
-								emoji,
-								count,
-								reactedByMe,
-								reactorIds,
-							}).filter(([, value]) => value !== undefined),
-						) as unknown as ChatMessageReaction,
+						omitUndefined<ChatMessageReaction>({
+							emoji,
+							count,
+							reactedByMe,
+							reactorIds,
+						}),
 				),
 			}));
 		case ChatsSocketMessage.MessageStatus: {
@@ -435,7 +473,7 @@ export function applyActionResult(
 		case 'sent': {
 			// the socket's copy may have arrived first: then the unsent one goes
 			if (state.messages.some(({ id }) => id === result.messageId)) {
-				return withMessages(
+				return setMessages(
 					state,
 					state.messages.filter(
 						(message) =>
@@ -443,9 +481,7 @@ export function applyActionResult(
 					),
 				);
 			}
-			const pending = state.messages.find(
-				(message) => isPending(message) && message.sendId === result.sendId,
-			);
+			const pending = findPending(state, result.sendId);
 			return pending
 				? updateMessage(state, pending.id, (message) => ({
 						...message,
@@ -455,9 +491,7 @@ export function applyActionResult(
 				: state;
 		}
 		case 'sendFailed': {
-			const pending = state.messages.find(
-				(message) => isPending(message) && message.sendId === result.sendId,
-			);
+			const pending = findPending(state, result.sendId);
 			return pending
 				? updateMessage(state, pending.id, (message) => ({
 						...message,
