@@ -10,7 +10,7 @@ const setup = () =>
 	});
 
 describe('fetchLeftThreadMessageHistory', () => {
-	it('reads GET /v1/threads/{threadId}/left_threads/messages with snake_case params', async () => {
+	it('reads GET /v1/threads/{threadId}/left_threads/messages with snake_case params and a dotted cursor', async () => {
 		const serviceConfig = setup();
 		const get = vi.spyOn(serviceConfig.axiosInstance, 'get').mockResolvedValue({
 			data: {
@@ -20,13 +20,23 @@ describe('fetchLeftThreadMessageHistory', () => {
 
 		await fetchLeftThreadMessageHistory(serviceConfig, 't-1', {
 			size: 30,
+			senderIds: [
+				's-1',
+			],
 			cursorId: 'abc',
+			cursorBefore: true,
+			cursorAround: false,
 		});
 
 		expect(get).toHaveBeenCalledWith('/v1/threads/t-1/left_threads/messages', {
 			params: {
 				size: 30,
-				cursor_id: 'abc',
+				sender_ids: [
+					's-1',
+				],
+				'cursor.id': 'abc',
+				'cursor.before': true,
+				'cursor.around': false,
 			},
 		});
 	});

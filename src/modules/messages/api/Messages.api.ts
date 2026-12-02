@@ -39,6 +39,24 @@ interface IMessagesApiService {
 	) => Promise<MessageSendDocumentRawResponse>;
 }
 
+/**
+ * History query params: the cursor is a nested proto message, which the
+ * gateway reads as dotted names (`cursor.id`, not `cursor_id`).
+ */
+const toHistoryQueryParams = ({
+	cursorId,
+	cursorBefore,
+	cursorAround,
+	...params
+}: MessageHistorySearchParams) => ({
+	...(applyTransform(params, [
+		camelToSnake(),
+	]) as Record<string, unknown>),
+	'cursor.id': cursorId,
+	'cursor.before': cursorBefore,
+	'cursor.around': cursorAround,
+});
+
 export const getMessagesService = ({
 	axiosInstance,
 }: ServiceConfig): IMessagesApiService => {
@@ -46,12 +64,8 @@ export const getMessagesService = ({
 		threadId: string,
 		params: MessageHistorySearchParams = {},
 	): Promise<MessageHistorySearchRawResponse> {
-		const transformedParams = applyTransform(params, [
-			camelToSnake(),
-		]);
-
 		const response = await axiosInstance.get(`/v1/${threadId}/messages`, {
-			params: transformedParams,
+			params: toHistoryQueryParams(params),
 		});
 		return applyTransform(response.data, [
 			snakeToCamel(),
@@ -67,14 +81,10 @@ export const getMessagesService = ({
 		threadId: string,
 		params: MessageHistorySearchParams = {},
 	): Promise<MessageHistorySearchRawResponse> {
-		const transformedParams = applyTransform(params, [
-			camelToSnake(),
-		]);
-
 		const response = await axiosInstance.get(
 			`/v1/threads/${threadId}/left_threads/messages`,
 			{
-				params: transformedParams,
+				params: toHistoryQueryParams(params),
 			},
 		);
 		return applyTransform(response.data, [

@@ -33,12 +33,14 @@
 
 - FIX docs and type comments named the updates endpoint `GET /v1/updates`; it is `POST /v1/updates`
 - FIX `IMessage.markRead()` (also on `ISocketMessage`) marks the thread read up to the message instead of throwing `Method not implemented`. It rejects when the message has no `threadId`
+- FIX message history paging: `IThread.fetchMessageHistory()` / `messagesService.fetchMessageHistory` (`GET /v1/{threadId}/messages`) and `ILeftThread.fetchMessageHistory()` / `messagesService.fetchLeftThreadMessageHistory` (`GET /v1/threads/{threadId}/left_threads/messages`) send `cursorId` / `cursorBefore` / `cursorAround` as the gateway's dotted `cursor.id` / `cursor.before` / `cursor.around`. They went out as `cursor_id` / `cursor_before` / `cursor_around`, which the gateway ignores, so every page came back as the first one
 
 ### Internals
 
 - CHANGED endpoints added from here on convert keys only between camelCase and snake_case (`camelToSnakeKeys` / `snakeToCamelKeys` in `src/modules/shared`): ids and other strings in arrays stay as sent. Existing endpoints keep the api-services defaults
 - `examples/vue`: edit, delete and react from a message's hover menu, interactive callback buttons, typing sent while composing (at most every 4s), the open thread marked read, and `fetchUpdates` on `Resync` / `onReconnected` instead of reloading history. Also fixes the example's type errors when adding a member
 - DOCS `docs/socket.md` points at the sending-side methods
+- TEST both history fetches send the cursor as dotted `cursor.*` params
 - TEST search sends dotted cursor params and wraps hits as messages with their metadata as sent; revisions come back oldest first, `[]` for a message that never changed
 - TEST previews (give, remove, upgrade to an `IThreadMember`, reject an upgrade without a member) and member permissions (fetch; update as query params with no body) hit their endpoints
 - TEST creating a thread (and rejecting a response without one), counters, unread summary, CRM contact and bot handover hit their endpoints; a created thread keeps its variables as sent

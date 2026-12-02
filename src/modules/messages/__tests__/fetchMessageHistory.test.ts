@@ -79,3 +79,43 @@ describe('fetchMessageHistory', () => {
 		});
 	});
 });
+
+describe('getMessagesService().getMessageHistory', () => {
+	it('reads GET /v1/{threadId}/messages with snake_case params and a dotted cursor', async () => {
+		const { getMessagesService: getRealMessagesService } =
+			await vi.importActual<typeof import('../api/Messages.api')>(
+				'../api/Messages.api',
+			);
+		const config = createServiceConfig({
+			baseUrl: 'https://example.test',
+			accessToken: 'token',
+		});
+		const get = vi.spyOn(config.axiosInstance, 'get').mockResolvedValue({
+			data: {
+				items: [],
+			},
+		});
+
+		await getRealMessagesService(config).getMessageHistory('thread-1', {
+			size: 50,
+			senderIds: [
+				's-1',
+			],
+			cursorId: 'abc',
+			cursorBefore: false,
+			cursorAround: true,
+		});
+
+		expect(get).toHaveBeenCalledWith('/v1/thread-1/messages', {
+			params: {
+				size: 50,
+				sender_ids: [
+					's-1',
+				],
+				'cursor.id': 'abc',
+				'cursor.before': false,
+				'cursor.around': true,
+			},
+		});
+	});
+});
