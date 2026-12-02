@@ -11,12 +11,7 @@ import type {
 	TimelineSocketEvent,
 } from '../types/ThreadTimelineState.types';
 import { toChatMessage } from '../utils/toChatMessage';
-
-const toNumber = (value: unknown): number | undefined => {
-	if (value === undefined || value === null || value === '') return undefined;
-	const n = Number(value);
-	return Number.isFinite(n) ? n : undefined;
-};
+import { toNumber } from '../utils/toNumber';
 
 const isPending = (message: ChatMessage) =>
 	message.status === 'sending' || message.status === 'failed';
