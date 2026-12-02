@@ -186,7 +186,7 @@ export function useActiveChat() {
 			),
 		);
 
-	const discardMessage = (msg: ChatMessage) => timeline?.discard(msg.id);
+	const discardMessage = (msg: ChatMessage) => timeline?.discardUnsent(msg.id);
 
 	const loadOlder = () => timeline?.loadOlder();
 

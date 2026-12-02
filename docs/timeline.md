@@ -60,7 +60,7 @@ It also carries what the timeline maintains:
 | `load()` | the newest page, replacing what is shown (unsent messages stay) |
 | `loadOlder()` | the page before the oldest message; nothing when `hasOlder` is false |
 | `send(params)` | shown at once as `sending`, swapped for the server's message by `sendId`, or marked `failed` (the promise rejects) |
-| `discard(id)` | removes an unsent (`sending` / `failed`) message |
+| `discardUnsent(id)` | removes an unsent (`sending` / `failed`) message; a sent one stays |
 | `edit(id, body)` / `delete(id)` / `react(id, emoji)` | through the API; the result shows from the response, even if the socket never echoes the caller's own action. `react(id, '')` clears |
 | `markRead()` | reads the thread up to its newest message; sent once per newest message |
 | `catchUp(cursor?)` | `fetchUpdates` from the last cursor seen, merged in; a full reload when the server says `resync`. Runs by itself on `Resync` and after the socket reconnects |
