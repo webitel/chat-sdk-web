@@ -1,34 +1,25 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
-
-import { createServiceConfig } from '../../configs';
+import { describe, expect, it, vi } from 'vitest';
+import {
+	mockAxios,
+	testServiceConfig,
+} from '../../shared/__tests__/helpers/restTestUtils';
 import { createThread } from '../classes/Thread.class';
 import { createThreadsService } from '../threadsService';
 import type { ThreadModel } from '../types/Thread.types';
 
-const serviceConfig = createServiceConfig({
-	baseUrl: 'https://example.test',
-	accessToken: 'token',
-});
+const serviceConfig = testServiceConfig();
 const service = createThreadsService(serviceConfig);
-
-afterEach(() => {
-	vi.restoreAllMocks();
-});
 
 describe('thread management', () => {
 	it('creates a direct thread and returns it as an IThread', async () => {
-		const post = vi
-			.spyOn(serviceConfig.axiosInstance, 'post')
-			.mockResolvedValue({
-				data: {
-					thread: {
-						id: 't-new',
-						variables: {
-							customer_name: 'Ann',
-						},
-					},
+		const post = mockAxios(serviceConfig, 'post', {
+			thread: {
+				id: 't-new',
+				variables: {
+					customer_name: 'Ann',
 				},
-			});
+			},
+		});
 
 		const thread = await service.createThread({
 			direct: {
@@ -55,9 +46,7 @@ describe('thread management', () => {
 	});
 
 	it('rejects when the created thread comes back without an id', async () => {
-		vi.spyOn(serviceConfig.axiosInstance, 'post').mockResolvedValue({
-			data: {},
-		});
+		mockAxios(serviceConfig, 'post');
 
 		await expect(
 			service.createThread({
@@ -112,16 +101,10 @@ describe('thread management', () => {
 	});
 
 	it('a thread sets its CRM contact and moves between bot and operator', async () => {
-		const put = vi.spyOn(serviceConfig.axiosInstance, 'put').mockResolvedValue({
-			data: {
-				crm_contact_id: 'crm-1',
-			},
+		const put = mockAxios(serviceConfig, 'put', {
+			crm_contact_id: 'crm-1',
 		});
-		const post = vi
-			.spyOn(serviceConfig.axiosInstance, 'post')
-			.mockResolvedValue({
-				data: {},
-			});
+		const post = mockAxios(serviceConfig, 'post');
 		const thread = createThread(
 			{
 				id: 't-1',

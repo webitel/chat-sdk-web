@@ -11,7 +11,6 @@ beforeEach(() => {
 
 afterEach(() => {
 	vi.unstubAllGlobals();
-	vi.restoreAllMocks();
 });
 
 const goOffline = () => browserWindow.dispatchEvent(new Event('offline'));

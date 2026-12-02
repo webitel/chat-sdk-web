@@ -1,17 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
-
-import { createServiceConfig } from '../../../../configs';
+import { testServiceConfig } from '../../../../shared/__tests__/helpers/restTestUtils';
 import { findLeftThread } from '../utils/findLeftThread';
 import { searchLeft } from '../utils/searchLeft';
 
-const setup = () =>
-	createServiceConfig({
-		baseUrl: 'https://example.test',
-		accessToken: 'token',
-	});
-
 const mockPages = (
-	serviceConfig: ReturnType<typeof setup>,
+	serviceConfig: ReturnType<typeof testServiceConfig>,
 	pages: {
 		ids: string[];
 		next: boolean;
@@ -54,7 +47,7 @@ const threePages = [
 
 describe('searchLeft', () => {
 	it('reads GET /v1/threads/left and returns next and the threads', async () => {
-		const serviceConfig = setup();
+		const serviceConfig = testServiceConfig();
 		const get = mockPages(serviceConfig, [
 			{
 				ids: [
@@ -84,7 +77,7 @@ describe('searchLeft', () => {
 	});
 
 	it('keeps the queue the caller received the thread through', async () => {
-		const serviceConfig = setup();
+		const serviceConfig = testServiceConfig();
 		vi.spyOn(serviceConfig.axiosInstance, 'get').mockResolvedValueOnce({
 			data: {
 				items: [
@@ -109,7 +102,7 @@ describe('searchLeft', () => {
 	});
 
 	it('returns threads that can read history but cannot act', async () => {
-		const serviceConfig = setup();
+		const serviceConfig = testServiceConfig();
 		mockPages(serviceConfig, [
 			{
 				ids: [
@@ -135,7 +128,7 @@ describe('searchLeft', () => {
 
 describe('findLeftThread', () => {
 	it('pages until it finds the thread', async () => {
-		const serviceConfig = setup();
+		const serviceConfig = testServiceConfig();
 		const get = mockPages(serviceConfig, threePages);
 
 		const thread = await findLeftThread(serviceConfig)('t-3');
@@ -159,7 +152,7 @@ describe('findLeftThread', () => {
 	});
 
 	it('returns null once the pages run out', async () => {
-		const serviceConfig = setup();
+		const serviceConfig = testServiceConfig();
 		const get = mockPages(serviceConfig, threePages);
 
 		const thread = await findLeftThread(serviceConfig)('t-9');
@@ -169,7 +162,7 @@ describe('findLeftThread', () => {
 	});
 
 	it('stops on an empty page even when the backend still says next', async () => {
-		const serviceConfig = setup();
+		const serviceConfig = testServiceConfig();
 		const get = mockPages(serviceConfig, [
 			{
 				ids: [],

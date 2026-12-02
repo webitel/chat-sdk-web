@@ -1,13 +1,12 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
-
-import { createServiceConfig } from '../../configs';
+import { describe, expect, it } from 'vitest';
+import {
+	mockAxios,
+	testServiceConfig,
+} from '../../shared/__tests__/helpers/restTestUtils';
 import { createThread } from '../classes/Thread.class';
 import type { ThreadModel } from '../types/Thread.types';
 
-const serviceConfig = createServiceConfig({
-	baseUrl: 'https://example.test',
-	accessToken: 'token',
-});
+const serviceConfig = testServiceConfig();
 
 const thread = createThread(
 	{
@@ -18,17 +17,9 @@ const thread = createThread(
 	},
 );
 
-afterEach(() => {
-	vi.restoreAllMocks();
-});
-
 describe('thread typing and read', () => {
 	it('sendTyping posts to its own thread', async () => {
-		const post = vi
-			.spyOn(serviceConfig.axiosInstance, 'post')
-			.mockResolvedValue({
-				data: {},
-			});
+		const post = mockAxios(serviceConfig, 'post');
 
 		await thread.sendTyping({
 			timeoutMs: 3000,
@@ -40,11 +31,7 @@ describe('thread typing and read', () => {
 	});
 
 	it('markRead reads its own thread up to a seq or a message', async () => {
-		const post = vi
-			.spyOn(serviceConfig.axiosInstance, 'post')
-			.mockResolvedValue({
-				data: {},
-			});
+		const post = mockAxios(serviceConfig, 'post');
 
 		await thread.markRead({
 			upToSeq: '10',

@@ -1,36 +1,29 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
-
-import { createServiceConfig } from '../../configs';
+import { describe, expect, it } from 'vitest';
+import {
+	mockAxios,
+	testServiceConfig,
+} from '../../shared/__tests__/helpers/restTestUtils';
 import { createMessage } from '../classes/Message.class';
 import { createMessagesService } from '../messagesService';
 import type { MessageModel } from '../types/Message.types';
 
-const serviceConfig = createServiceConfig({
-	baseUrl: 'https://example.test',
-	accessToken: 'token',
-});
+const serviceConfig = testServiceConfig();
 const service = createMessagesService(serviceConfig);
-
-afterEach(() => {
-	vi.restoreAllMocks();
-});
 
 describe('message search', () => {
 	it('searches with GET /v1/messages/search, cursor as dotted params', async () => {
-		const get = vi.spyOn(serviceConfig.axiosInstance, 'get').mockResolvedValue({
-			data: {
-				items: [
-					{
-						id: 'm-1',
-						thread_id: 't-1',
-						metadata: {
-							order_id: '42',
-						},
+		const get = mockAxios(serviceConfig, 'get', {
+			items: [
+				{
+					id: 'm-1',
+					thread_id: 't-1',
+					metadata: {
+						order_id: '42',
 					},
-				],
-				next_cursor: {
-					id: 'm-0',
 				},
+			],
+			next_cursor: {
+				id: 'm-0',
 			},
 		});
 
@@ -79,9 +72,7 @@ describe('message search', () => {
 	});
 
 	it('returns no items when nothing matches', async () => {
-		vi.spyOn(serviceConfig.axiosInstance, 'get').mockResolvedValue({
-			data: {},
-		});
+		mockAxios(serviceConfig, 'get');
 
 		const result = await service.searchMessages();
 
@@ -91,23 +82,21 @@ describe('message search', () => {
 
 describe('message revisions', () => {
 	it('a message fetches its revisions, oldest first', async () => {
-		const get = vi.spyOn(serviceConfig.axiosInstance, 'get').mockResolvedValue({
-			data: {
-				items: [
-					{
-						version: 1,
-						action: 'MESSAGE_REVISION_ACTION_CREATED',
-						body: 'helo',
-						changed_at: '1700000000000',
-					},
-					{
-						version: 2,
-						action: 'MESSAGE_REVISION_ACTION_EDITED',
-						body: 'hello',
-						changed_at: '1700000001000',
-					},
-				],
-			},
+		const get = mockAxios(serviceConfig, 'get', {
+			items: [
+				{
+					version: 1,
+					action: 'MESSAGE_REVISION_ACTION_CREATED',
+					body: 'helo',
+					changed_at: '1700000000000',
+				},
+				{
+					version: 2,
+					action: 'MESSAGE_REVISION_ACTION_EDITED',
+					body: 'hello',
+					changed_at: '1700000001000',
+				},
+			],
 		});
 		const message = createMessage(
 			{
@@ -138,9 +127,7 @@ describe('message revisions', () => {
 	});
 
 	it('reads a message that never changed as no revisions', async () => {
-		vi.spyOn(serviceConfig.axiosInstance, 'get').mockResolvedValue({
-			data: {},
-		});
+		mockAxios(serviceConfig, 'get');
 
 		await expect(service.fetchMessageRevisions('m-1')).resolves.toEqual([]);
 	});

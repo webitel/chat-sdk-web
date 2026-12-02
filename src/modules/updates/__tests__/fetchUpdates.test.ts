@@ -1,61 +1,52 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
-
-import { createServiceConfig } from '../../configs';
+import { describe, expect, it } from 'vitest';
+import {
+	mockAxios,
+	testServiceConfig,
+} from '../../shared/__tests__/helpers/restTestUtils';
 import { createUpdatesService } from '../updatesService';
 
-const serviceConfig = createServiceConfig({
-	baseUrl: 'https://example.test',
-	accessToken: 'token',
-});
-
-afterEach(() => {
-	vi.restoreAllMocks();
-});
+const serviceConfig = testServiceConfig();
 
 describe('fetchUpdates', () => {
 	it('posts the cursor to /v1/updates and returns SDK threads and messages', async () => {
-		const post = vi
-			.spyOn(serviceConfig.axiosInstance, 'post')
-			.mockResolvedValue({
-				data: {
-					cursor: 'c-2',
-					resync: false,
-					threads: [
+		const post = mockAxios(serviceConfig, 'post', {
+			cursor: 'c-2',
+			resync: false,
+			threads: [
+				{
+					thread_id: 't-1',
+					unread_count: '3',
+					tags: {
+						items: [
+							'vip_customer',
+						],
+					},
+					deleted_message_ids: [
+						'm_old',
+					],
+					dialog: {
+						id: 't-1',
+						variables: {
+							customer_name: {
+								value: 'Ann',
+							},
+						},
+					},
+					messages: [
 						{
-							thread_id: 't-1',
-							unread_count: '3',
-							tags: {
-								items: [
-									'vip_customer',
-								],
-							},
-							deleted_message_ids: [
-								'm_old',
-							],
-							dialog: {
-								id: 't-1',
-								variables: {
-									customer_name: {
-										value: 'Ann',
-									},
-								},
-							},
-							messages: [
-								{
-									id: 'm-2',
-									seq: '7',
-									metadata: {
-										order_id: '42',
-									},
-								},
-							],
-							top_message: {
-								id: 'm-2',
+							id: 'm-2',
+							seq: '7',
+							metadata: {
+								order_id: '42',
 							},
 						},
 					],
+					top_message: {
+						id: 'm-2',
+					},
 				},
-			});
+			],
+		});
 
 		const result =
 			await createUpdatesService(serviceConfig).fetchUpdates('c-1');
@@ -97,16 +88,14 @@ describe('fetchUpdates', () => {
 	});
 
 	it('reads missing lists as empty and leaves dialog unset', async () => {
-		vi.spyOn(serviceConfig.axiosInstance, 'post').mockResolvedValue({
-			data: {
-				cursor: 'c-1',
-				resync: true,
-				threads: [
-					{
-						thread_id: 't-1',
-					},
-				],
-			},
+		mockAxios(serviceConfig, 'post', {
+			cursor: 'c-1',
+			resync: true,
+			threads: [
+				{
+					thread_id: 't-1',
+				},
+			],
 		});
 
 		const result = await createUpdatesService(serviceConfig).fetchUpdates();
@@ -117,10 +106,8 @@ describe('fetchUpdates', () => {
 	});
 
 	it('returns no threads when the response has none', async () => {
-		vi.spyOn(serviceConfig.axiosInstance, 'post').mockResolvedValue({
-			data: {
-				cursor: 'c-1',
-			},
+		mockAxios(serviceConfig, 'post', {
+			cursor: 'c-1',
 		});
 
 		const result =

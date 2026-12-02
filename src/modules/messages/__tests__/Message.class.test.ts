@@ -1,23 +1,18 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
-
-import { createServiceConfig } from '../../configs';
+import { describe, expect, it } from 'vitest';
+import {
+	mockAxios,
+	testServiceConfig,
+} from '../../shared/__tests__/helpers/restTestUtils';
 import { createMessage } from '../classes/Message.class';
 import type { MessageModel } from '../types/Message.types';
 
-const serviceConfig = createServiceConfig({
-	baseUrl: 'https://example.test',
-	accessToken: 'token',
-});
+const serviceConfig = testServiceConfig();
 
 const rawMessage = {
 	id: 'msg-raw-1',
 } as MessageModel;
 
 describe('createMessage', () => {
-	afterEach(() => {
-		vi.restoreAllMocks();
-	});
-
 	it('exposes message fields and serviceConfig from the model + constructor', () => {
 		const message = createMessage(rawMessage, {
 			serviceConfig,
@@ -31,16 +26,8 @@ describe('createMessage', () => {
 		const message = createMessage(rawMessage, {
 			serviceConfig,
 		});
-		const patch = vi
-			.spyOn(serviceConfig.axiosInstance, 'patch')
-			.mockResolvedValue({
-				data: {},
-			});
-		const post = vi
-			.spyOn(serviceConfig.axiosInstance, 'post')
-			.mockResolvedValue({
-				data: {},
-			});
+		const patch = mockAxios(serviceConfig, 'patch');
+		const post = mockAxios(serviceConfig, 'post');
 
 		await message.edit('new body');
 		await message.delete();
@@ -69,11 +56,7 @@ describe('createMessage', () => {
 				serviceConfig,
 			},
 		);
-		const post = vi
-			.spyOn(serviceConfig.axiosInstance, 'post')
-			.mockResolvedValue({
-				data: {},
-			});
+		const post = mockAxios(serviceConfig, 'post');
 
 		await message.markRead();
 
@@ -96,11 +79,7 @@ describe('createMessage', () => {
 		const message = createMessage(rawMessage, {
 			serviceConfig,
 		});
-		const post = vi
-			.spyOn(serviceConfig.axiosInstance, 'post')
-			.mockResolvedValue({
-				data: {},
-			});
+		const post = mockAxios(serviceConfig, 'post');
 
 		await message.sendInteractiveCallback({
 			buttonCode: 'yes',

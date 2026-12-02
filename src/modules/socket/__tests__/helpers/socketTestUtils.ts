@@ -39,7 +39,6 @@ export function setupSocketTestEnvironment() {
 	});
 
 	afterEach(() => {
-		vi.restoreAllMocks();
 		vi.unstubAllGlobals();
 		vi.useRealTimers();
 	});

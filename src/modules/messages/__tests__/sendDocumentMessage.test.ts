@@ -1,6 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-
-import { createServiceConfig } from '../../configs';
+import { testServiceConfig } from '../../shared/__tests__/helpers/restTestUtils';
 import { getMessagesService } from '../api/Messages.api';
 import type {
 	MessageSendDocumentParams,
@@ -15,10 +14,7 @@ vi.mock('../api/Messages.api', () => ({
 const mockUploadFiles = vi.fn();
 const mockSendDocumentMessageApi = vi.fn();
 
-const serviceConfig = createServiceConfig({
-	baseUrl: 'https://example.test',
-	accessToken: 'token',
-});
+const serviceConfig = testServiceConfig();
 
 beforeEach(() => {
 	vi.mocked(getMessagesService).mockReturnValue({

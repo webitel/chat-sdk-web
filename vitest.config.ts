@@ -8,6 +8,8 @@ export default defineConfig({
 	},
 	test: {
 		environment: 'node',
+		// spies made with vi.spyOn are restored before each test
+		restoreMocks: true,
 		include: [
 			'src/**/__tests__/**/*.test.ts',
 		],

@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { createServiceConfig } from '../../configs';
 import { createMessagesService, type IMessagesService } from '../../messages';
 import { MessageAttachmentType } from '../../messages/enums/MessageAttachmentType.enum';
+import { testServiceConfig } from '../../shared/__tests__/helpers/restTestUtils';
 import { createContact } from '../classes/Contact.class';
 import type { ContactModel } from '../types/Contact.types';
 
@@ -14,10 +14,7 @@ const mockSendTextMessage = vi.fn();
 const mockSendDocumentMessage = vi.fn();
 const mockSendImageMessage = vi.fn();
 
-const serviceConfig = createServiceConfig({
-	baseUrl: 'https://example.test',
-	accessToken: 'token',
-});
+const serviceConfig = testServiceConfig();
 
 const rawContact = {
 	sub: 'contact-sub',

@@ -1,15 +1,14 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
-
-import { createServiceConfig } from '../../../../configs';
+import { describe, expect, it, vi } from 'vitest';
+import {
+	mockAxios,
+	testServiceConfig,
+} from '../../../../shared/__tests__/helpers/restTestUtils';
 import { createThread } from '../../../classes/Thread.class';
 import { createThreadsService } from '../../../threadsService';
 import type { ThreadModel } from '../../../types/Thread.types';
 import type { ThreadMemberModel } from '../types/ThreadMember.types';
 
-const serviceConfig = createServiceConfig({
-	baseUrl: 'https://example.test',
-	accessToken: 'token',
-});
+const serviceConfig = testServiceConfig();
 
 const thread = createThread(
 	{
@@ -33,10 +32,6 @@ const contact = {
 	sub: 's-2',
 	iss: 'i-2',
 };
-
-afterEach(() => {
-	vi.restoreAllMocks();
-});
 
 describe('thread previews', () => {
 	it('gives, removes and upgrades a preview', async () => {
@@ -106,9 +101,7 @@ describe('thread previews', () => {
 			},
 		},
 	])('rejects an upgrade that returns no member with a contact: %j', async (data) => {
-		vi.spyOn(serviceConfig.axiosInstance, 'post').mockResolvedValue({
-			data,
-		});
+		mockAxios(serviceConfig, 'post', data);
 
 		await expect(
 			createThreadsService(serviceConfig).upgradePreviewToFullMember('t-1', {
@@ -120,12 +113,10 @@ describe('thread previews', () => {
 
 describe('member permissions', () => {
 	it('a member fetches its permissions', async () => {
-		const get = vi.spyOn(serviceConfig.axiosInstance, 'get').mockResolvedValue({
-			data: {
-				permissions: {
-					member_id: 'mem-1',
-					can_send_messages: true,
-				},
+		const get = mockAxios(serviceConfig, 'get', {
+			permissions: {
+				member_id: 'mem-1',
+				can_send_messages: true,
 			},
 		});
 
@@ -141,15 +132,11 @@ describe('member permissions', () => {
 	});
 
 	it('a member updates its permissions with query params and no body', async () => {
-		const patch = vi
-			.spyOn(serviceConfig.axiosInstance, 'patch')
-			.mockResolvedValue({
-				data: {
-					permissions: {
-						can_delete_messages: false,
-					},
-				},
-			});
+		const patch = mockAxios(serviceConfig, 'patch', {
+			permissions: {
+				can_delete_messages: false,
+			},
+		});
 
 		const permissions = await thread.members[0].updatePermissions({
 			canDeleteMessages: false,
@@ -170,9 +157,7 @@ describe('member permissions', () => {
 	});
 
 	it('reads missing permissions as none', async () => {
-		vi.spyOn(serviceConfig.axiosInstance, 'get').mockResolvedValue({
-			data: {},
-		});
+		mockAxios(serviceConfig, 'get');
 
 		await expect(
 			createThreadsService(serviceConfig).fetchMemberPermissions(
