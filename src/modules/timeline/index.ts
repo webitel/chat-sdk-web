@@ -5,6 +5,13 @@ export {
 	type ThreadTimelineSnapshot,
 } from './createThreadTimeline';
 export {
+	createThreadTyping,
+	type IThreadTyping,
+	type ThreadTypingMember,
+	type ThreadTypingOptions,
+	type ThreadTypingSnapshot,
+} from './createThreadTyping';
+export {
 	applyActionResult,
 	applyHistoryPage,
 	applySocketEvent,

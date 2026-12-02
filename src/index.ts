@@ -134,12 +134,17 @@ export {
 	type ChatMessageStatus,
 	type ChatMessageType,
 	createThreadTimeline, // one thread's messages kept up to date (ADR 6)
+	createThreadTyping, // who is typing in a thread, and a throttled notifyTyping
 	createTimelineState,
 	type IThreadTimeline,
+	type IThreadTyping,
 	type ThreadMemberReadState,
 	type ThreadTimelineOptions,
 	type ThreadTimelineSnapshot,
 	type ThreadTimelineState,
+	type ThreadTypingMember,
+	type ThreadTypingOptions,
+	type ThreadTypingSnapshot,
 	type TimelineActionResult,
 	type TimelineSocketEvent,
 	toChatMessage,
