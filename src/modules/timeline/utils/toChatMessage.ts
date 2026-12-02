@@ -14,6 +14,7 @@ import type {
 	ChatMessageReaction,
 	ChatMessageType,
 } from '../types/ChatMessage.types';
+import { toNumber } from './toNumber';
 
 /**
  * REST `HistoryMessage.type` is an `int32` with no enum in the proto;
@@ -27,13 +28,6 @@ const restMessageTypes: Record<number, ChatMessageType> = {
 	5: 'interactive',
 	6: 'location',
 	7: 'contact',
-};
-
-/** int64 strings (REST) and numbers (socket) alike; missing or garbage → undefined */
-const toNumber = (value: unknown): number | undefined => {
-	if (value === undefined || value === null || value === '') return undefined;
-	const n = Number(value);
-	return Number.isFinite(n) ? n : undefined;
 };
 
 type RawMember = MessageModel['sender'];
