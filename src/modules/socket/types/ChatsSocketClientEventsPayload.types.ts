@@ -28,6 +28,7 @@ export interface ISocketMessage
 			| 'markRead'
 			| 'sendInteractiveCallback'
 			| 'forward'
+			| 'fetchRevisions'
 		> {}
 
 export type SocketMemberAddedEventPayload = {

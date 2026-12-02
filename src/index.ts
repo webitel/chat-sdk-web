@@ -40,6 +40,9 @@ export {
 	type MessagePeer,
 	type MessageReadParams,
 	type MessageReadTarget,
+	type MessageRevision,
+	MessageRevisionAction, // enum: CREATED / EDITED / DELETED revisions
+	type MessageSearchParams,
 	type MessageSendContactParams,
 	type MessageSendInteractiveParams,
 	type MessageSendInternalNoteParams,

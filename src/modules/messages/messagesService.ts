@@ -10,6 +10,8 @@ import type {
 	MessageInteractiveCallbackParams,
 	MessageInteractiveCallbackResponse,
 	MessageReadParams,
+	MessageRevision,
+	MessageSearchParams,
 	MessageSendContactRequest,
 	MessageSendDocumentParams,
 	MessageSendDocumentRawResponse,
@@ -29,8 +31,10 @@ import { deleteMessages } from './utils/deleteMessages';
 import { editMessage } from './utils/editMessage';
 import { fetchLeftThreadMessageHistory } from './utils/fetchLeftThreadMessageHistory';
 import { fetchMessageHistory } from './utils/fetchMessageHistory';
+import { fetchMessageRevisions } from './utils/fetchMessageRevisions';
 import { forwardMessages } from './utils/forwardMessages';
 import { markRead } from './utils/markRead';
+import { searchMessages } from './utils/searchMessages';
 import { sendContactMessage } from './utils/sendContactMessage';
 import { sendDocumentMessage } from './utils/sendDocumentMessage';
 import { sendImageMessage } from './utils/sendImageMessage';
@@ -93,6 +97,11 @@ export interface IMessagesService {
 	forwardMessages: (
 		params: MessageForwardRequest,
 	) => Promise<MessageForwardResponse>;
+	/** Full-text search: one thread with `threadId`, else every thread of the caller. */
+	searchMessages: (
+		params?: MessageSearchParams,
+	) => Promise<MessageHistorySearchResult>;
+	fetchMessageRevisions: (messageId: string) => Promise<MessageRevision[]>;
 }
 
 export function createMessagesService(config: ServiceConfig): IMessagesService {
@@ -135,5 +144,9 @@ export function createMessagesService(config: ServiceConfig): IMessagesService {
 			sendInternalNote(config, params),
 		forwardMessages: (params: MessageForwardRequest) =>
 			forwardMessages(config, params),
+		searchMessages: (params?: MessageSearchParams) =>
+			searchMessages(config, params),
+		fetchMessageRevisions: (messageId: string) =>
+			fetchMessageRevisions(config, messageId),
 	};
 }

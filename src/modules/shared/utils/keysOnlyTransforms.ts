@@ -20,10 +20,24 @@ interface KeysOnlyOptions {
 	stopPaths?: string[];
 }
 
+interface CamelToSnakeKeysOptions extends KeysOnlyOptions {
+	/**
+	 * Keys whose array values are field names to convert as well, e.g.
+	 * `['fields']` for a projection the caller writes in camelCase.
+	 */
+	convertArrayValues?: string[];
+}
+
 /** Request body / params: camelCase keys → snake_case keys. */
-export const camelToSnakeKeys = ({ stopPaths }: KeysOnlyOptions = {}) =>
+export const camelToSnakeKeys = ({
+	stopPaths,
+	convertArrayValues,
+}: CamelToSnakeKeysOptions = {}) =>
 	camelToSnake({
 		...keysOnly,
+		...(convertArrayValues && {
+			convertArrayValues,
+		}),
 		stopPaths,
 	});
 
