@@ -1,11 +1,17 @@
 import type { ServiceConfig } from '../../configs';
 import { createMessagesService, type IMessagesService } from '../../messages';
 import type {
+	MessagePeer,
+	MessageSendContactParams,
+	MessageSendInteractiveParams,
+	MessageSendLocationParams,
 	MessageSendOptions,
 	MessageSendParams,
+	MessageSendRawResponse,
 	MessageSendResponse,
 } from '../../messages/types/Message.types';
 import { routeMessageSend } from '../../messages/utils/routeMessageSend';
+import { createPeerSenders } from '../../messages/utils/sendToPeer';
 import type { ContactModel, IContact } from '../types/Contact.types';
 
 class Contact implements IContact {
@@ -35,17 +41,41 @@ class Contact implements IContact {
 		params: MessageSendParams,
 		options: MessageSendOptions = {},
 	): Promise<MessageSendResponse> {
-		return routeMessageSend(
-			this.messagesService,
-			{
-				contact: {
-					sub: this.sub,
-					iss: this.iss,
-				},
+		return routeMessageSend(this.messagesService, this.peer, params, options);
+	}
+
+	async sendContact(
+		params: MessageSendContactParams,
+		options?: MessageSendOptions,
+	): Promise<MessageSendRawResponse> {
+		return this.peerSenders.sendContact(params, options);
+	}
+
+	async sendLocation(
+		params: MessageSendLocationParams,
+		options?: MessageSendOptions,
+	): Promise<MessageSendRawResponse> {
+		return this.peerSenders.sendLocation(params, options);
+	}
+
+	async sendInteractive(
+		params: MessageSendInteractiveParams,
+		options?: MessageSendOptions,
+	): Promise<MessageSendRawResponse> {
+		return this.peerSenders.sendInteractive(params, options);
+	}
+
+	private get peerSenders() {
+		return createPeerSenders(this.messagesService, this.peer);
+	}
+
+	private get peer(): MessagePeer {
+		return {
+			contact: {
+				sub: this.sub,
+				iss: this.iss,
 			},
-			params,
-			options,
-		);
+		};
 	}
 
 	get serviceConfig(): ServiceConfig {

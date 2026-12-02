@@ -108,6 +108,6 @@ export interface SocketMessageModel {
 	};
 	/** per-thread sequence number */
 	seq?: number;
-	/** the recipient's `GET /v1/updates` cursor after this message */
+	/** the recipient's `POST /v1/updates` (`fetchUpdates`) cursor after this message */
 	updatesCursor?: string;
 }

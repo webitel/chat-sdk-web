@@ -27,9 +27,30 @@ export {
 	createMessagesService, // fetch + instantiate messages (service wrapper)
 	type IMessage, // Message class
 	MessageAttachmentType, // enum for message attachment kinds
+	type MessageDeleteResponse,
+	type MessageEditParams,
+	type MessageEditResponse,
+	type MessageForwardRequest,
+	type MessageForwardResponse,
 	type MessageHistorySearchParams,
 	type MessageHistorySearchResult,
+	type MessageInteractiveCallbackParams,
+	type MessageInteractiveCallbackResponse,
 	type MessageModel, // Message backend response type
+	type MessagePeer,
+	type MessageReadParams,
+	type MessageReadTarget,
+	type MessageRevision,
+	MessageRevisionAction, // enum: CREATED / EDITED / DELETED revisions
+	type MessageSearchParams,
+	type MessageSendContactParams,
+	type MessageSendInteractiveParams,
+	type MessageSendInternalNoteParams,
+	type MessageSendLocationParams,
+	type MessageSendRawResponse,
+	type MessageSendTypingParams,
+	type MessageSetReactionParams,
+	type MessageSetReactionResponse,
 } from './modules/messages';
 export {
 	type ChatsSocketClientOptions,
@@ -67,21 +88,43 @@ export {
 	type LeftThreadSearchParams, // query of the left threads list
 	type LeftThreadSearchResult, // page of left threads
 	type ThreadAddMemberParams,
+	type ThreadCountersParams,
+	type ThreadCountersResult,
+	type ThreadCreateParams,
 	type ThreadFlushVariablesParams,
+	type ThreadGivePreviewParams,
+	type ThreadGivePreviewResponse,
 	type ThreadMemberModel,
+	type ThreadMemberPermissions,
+	type ThreadMemberPermissionsUpdate,
 	ThreadMemberRole, // enum for thread member roles
 	type ThreadModel, // Thread backend response type
+	type ThreadPreviewModel,
+	type ThreadRemoveFromPreviewParams,
 	type ThreadRemoveMemberParams,
 	type ThreadSearchParams,
 	type ThreadSearchResult,
 	type ThreadSearchVariablesParams,
 	type ThreadSearchVariablesResponse,
+	type ThreadSetCrmContactResponse,
 	type ThreadSetVariablesParams,
 	ThreadTag, // enum for tags the backend gives meaning to (snoozed)
+	type ThreadTagModel,
+	type ThreadTagSearchParams,
+	type ThreadTagSearchResult,
 	type ThreadTransferParams,
+	type ThreadUnreadSummary,
+	type ThreadUpgradePreviewParams,
 	type ThreadVariablesModel,
 	type ThreadVariablesResponse,
 } from './modules/threads';
+
+export {
+	createUpdatesService, // catch-up: what changed since a cursor
+	type IUpdatesService,
+	type UpdatesResult,
+	type UpdatesThreadChanges,
+} from './modules/updates';
 
 // custom-elements:
 

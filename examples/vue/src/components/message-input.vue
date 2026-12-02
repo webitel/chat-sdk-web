@@ -78,7 +78,7 @@
         rows="1"
         :disabled="disabled"
         @keydown="onKeydown"
-        @input="autoResize"
+        @input="onInput"
       />
 
       <button
@@ -128,7 +128,14 @@ const emit = defineEmits<{
 	send: [
 		params: ChatSendParams,
 	];
+	/** on every keystroke; the parent throttles what it sends */
+	typing: [];
 }>();
+
+function onInput() {
+	autoResize();
+	if (text.value.trim()) emit('typing');
+}
 
 const text = ref('');
 const textareaEl = ref<HTMLTextAreaElement | null>(null);

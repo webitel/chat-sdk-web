@@ -1,0 +1,125 @@
+# Messages
+
+Messages come from history (`thread.fetchMessageHistory()`, `IMessage`) and
+from the socket (`ChatsSocketMessage.ThreadMessage`, `ISocketMessage`). Both
+carry the actions below; the service methods take ids instead.
+
+```ts
+import { createMessagesService } from '@webitel/chat-web-sdk';
+
+const messagesService = createMessagesService(serviceConfig);
+```
+
+## Edit, delete, react, read
+
+| Message method | Service method | Endpoint | Others receive |
+| --- | --- | --- | --- |
+| `message.edit(body)` | `editMessage(id, { body })` | `PATCH /v1/messages/{id}` | `MessageEdited` |
+| `message.delete()` | `deleteMessages(ids)` | `POST /v1/messages/delete` | `MessageDeleted` |
+| `message.react(emoji, { sendId? })` | `setReaction(id, { emoji, sendId? })` | `POST /v1/messages/{id}/reaction` | `MessageReaction` |
+| `message.markRead()` | `markRead(threadId, { id } \| { upToSeq })` | `POST /v1/threads/{threadId}/read` | `MessageStatus` (`read`) |
+
+- **Edit** replaces the `body`, which must not be empty. Only the sender or an
+  authorized user may edit. The response carries the new `version` and
+  `editedAt`.
+- **Delete** works on the caller's own messages in an active chat. It is
+  best-effort: `deleteMessages` returns `deletedIds` and `skipped` (each with a
+  `reason`), and does not fail the whole call for one message.
+- **React** sets the caller's one reaction per message. `''` clears it; a
+  different emoji replaces it; the same emoji again changes nothing. The
+  response's `action` says which happened (`SET`, `REMOVED`, `UNCHANGED`).
+  `sendId` comes back on the `MessageReaction` event so an optimistic UI can
+  match it.
+- **Read** marks the thread read up to the message, inclusive. `upToSeq` wins
+  over `id` when both are set. The read position only moves forward, so
+  reading an older message changes nothing. `message.markRead()` needs the
+  message's `threadId`, which history and socket messages both carry.
+
+```ts
+socket.onMessage(ChatsSocketMessage.ThreadMessage, (data) => {
+	const message = data as ISocketMessage;
+	void message.markRead();
+});
+
+const { skipped } = await messagesService.deleteMessages([
+	'm-1',
+	'm-2',
+]);
+```
+
+Request and response keys are converted between camelCase and snake_case;
+values are not: ids and emoji arrive and leave as they are.
+
+## Typing and reading a thread
+
+| Thread method | Service method | Endpoint | Others receive |
+| --- | --- | --- | --- |
+| `thread.sendTyping({ previewText?, timeoutMs? })` | `sendTyping(threadId, params?)` | `POST /v1/threads/{id}/typing` | `Typing` |
+| `thread.markRead({ id } \| { upToSeq })` | `markRead(threadId, params)` | `POST /v1/threads/{id}/read` | `MessageStatus` (`read`) |
+
+- **Typing** is real-time only: never stored, never pushed. The indicator
+  stays for `timeoutMs` (server default about 6s, at most 30s), so call it
+  again while the user keeps typing, not on every keystroke. `previewText` is a
+  live draft (at most 1024 bytes) shown only where the preview feature is on;
+  `''` clears a shown preview.
+- **Read** up to `upToSeq` when you know the last seq on screen, or up to a
+  message `id`. The gateway's older `POST /v1/messages/{id}/read` does the
+  same and is not wrapped.
+
+## Interactive buttons
+
+`message.sendInteractiveCallback({ buttonCode, callbackData? })` reports that
+the user pressed a button of an interactive message
+(`POST /v1/messages/interactive/{id}/callback`). The response echoes the
+button, `reactedAt` and `reactedBy`; the other members receive
+`InteractiveCallback`.
+
+```ts
+await message.sendInteractiveCallback({
+	buttonCode: 'confirm',
+	callbackData: 'order-42',
+});
+```
+
+## Contact cards, locations, interactive messages, notes, forwarding
+
+`sendMessage` covers text and files. The other kinds have their own methods
+on every peer (`IThread`, `IContact`), with the same `{ sendId? }` options;
+the peer is the target.
+
+| Peer method | Service method | Endpoint |
+| --- | --- | --- |
+| `peer.sendContact({ name?, phoneNumber?, email? })` | `sendContactMessage({ to, … })` | `POST /v1/messages/contact` |
+| `peer.sendLocation({ latitude, longitude, name?, address? })` | `sendLocationMessage({ to, … })` | `POST /v1/messages/location` |
+| `peer.sendInteractive({ body?, interactive })` | `sendInteractiveMessage({ to, … })` | `POST /v1/messages/interactive` |
+| `thread.sendInternalNote({ body, replyToMessageId? })` | `sendInternalNote({ to, … })` | `POST /v1/messages/internal` |
+| `message.forward(to, { sendId?, sendAs? })` | `forwardMessages({ messageIds, to })` | `POST /v1/messages/forward` |
+
+- An **internal note** is visible to Webitel users only: it is never delivered
+  to the client or to an external messenger.
+- **Forwarding** copies the messages into a direct chat with `to`, each
+  stamped with its original author; the source chat is untouched. It is
+  best-effort: the response lists the new `ids`, the target `threadId`, and
+  `skipped` sources.
+- `metadata` on a send is your own key/value data and is sent as given: its
+  keys are not converted to snake_case.
+
+## Search and edit history
+
+| Method | Service method | Endpoint |
+| --- | --- | --- |
+| — | `searchMessages({ q, threadId?, senderIds?, types?, cursorId?, cursorBefore?, size? })` | `GET /v1/messages/search` |
+| `message.fetchRevisions()` | `fetchMessageRevisions(messageId)` | `GET /v1/messages/{id}/revisions` |
+
+- **Search** matches `q` case-insensitively anywhere in a message body: in one
+  thread with `threadId`, otherwise in every thread the caller is in. Hits are
+  `IMessage` and carry their `threadId`, so you can open that thread and jump
+  to the hit by passing its id as the history cursor. Page with `nextCursor` /
+  `prevCursor` from the response. The SDK sends `cursorId` / `cursorBefore` /
+  `cursorAround` as the gateway's `cursor.id` / `cursor.before` /
+  `cursor.around`.
+- **Revisions** list a message's edits and deletion, oldest first: `version`
+  1 is the original, `action` is a `MessageRevisionAction` (`CREATED`,
+  `EDITED`, `DELETED`), and `body` is the text after that change. For a
+  deletion, `body` is the text the message still had. Any member of the
+  thread can read them; a message that never changed has none.

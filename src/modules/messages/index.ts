@@ -1,3 +1,4 @@
+export { WebitelImApiGatewayV1MessageRevisionAction as MessageRevisionAction } from '@webitel/api-services/gen/models';
 export { createMessage } from './classes/Message.class';
 export { MessageAttachmentType } from './enums/MessageAttachmentType.enum';
 export {
@@ -6,7 +7,27 @@ export {
 } from './messagesService';
 export type {
 	IMessage,
+	MessageDeleteResponse,
+	MessageEditParams,
+	MessageEditResponse,
+	MessageForwardRequest,
+	MessageForwardResponse,
 	MessageHistorySearchParams,
 	MessageHistorySearchResult,
+	MessageInteractiveCallbackParams,
+	MessageInteractiveCallbackResponse,
 	MessageModel,
+	MessagePeer,
+	MessageReadParams,
+	MessageReadTarget,
+	MessageRevision,
+	MessageSearchParams,
+	MessageSendContactParams,
+	MessageSendInteractiveParams,
+	MessageSendInternalNoteParams,
+	MessageSendLocationParams,
+	MessageSendRawResponse,
+	MessageSendTypingParams,
+	MessageSetReactionParams,
+	MessageSetReactionResponse,
 } from './types/Message.types';

@@ -6,6 +6,14 @@ import type {
 	ThreadMemberModel,
 	ThreadRemoveMemberResponse,
 } from '../types/ThreadMember.types';
+import type {
+	ThreadMemberPermissions,
+	ThreadMemberPermissionsUpdate,
+} from '../types/ThreadMemberAccess.types';
+import {
+	fetchMemberPermissions,
+	updateMemberPermissions,
+} from '../utils/memberAccess';
 import { removeMember } from '../utils/removeMember';
 
 class ThreadMember implements IThreadMember {
@@ -39,6 +47,20 @@ class ThreadMember implements IThreadMember {
 		return removeMember(this._serviceConfig)(this.threadId, {
 			id: this.id,
 		});
+	}
+
+	async fetchPermissions(): Promise<ThreadMemberPermissions> {
+		return fetchMemberPermissions(this._serviceConfig)(this.threadId, this.id);
+	}
+
+	async updatePermissions(
+		update: ThreadMemberPermissionsUpdate,
+	): Promise<ThreadMemberPermissions> {
+		return updateMemberPermissions(this._serviceConfig)(
+			this.threadId,
+			this.id,
+			update,
+		);
 	}
 
 	get threadId(): ThreadModel['id'] {

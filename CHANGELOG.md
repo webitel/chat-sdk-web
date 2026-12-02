@@ -2,13 +2,53 @@
 
 ## [Unreleased]
 
+### New features
+
+- ADDED `IMessage.edit(body)`, `delete()` and `react(emoji, { sendId? })`, and the service methods `messagesService.editMessage`, `deleteMessages` and `setReaction` — `PATCH /v1/messages/{id}`, `POST /v1/messages/delete` (best-effort: returns `deletedIds` and `skipped`) and `POST /v1/messages/{id}/reaction` (`''` clears the reaction). Socket messages (`ISocketMessage`) carry the same methods
+- ADDED `messagesService.markRead(threadId, { id } | { upToSeq })` — `POST /v1/threads/{threadId}/read`
+- ADDED `IThread.sendTyping({ previewText?, timeoutMs? })` / `messagesService.sendTyping(threadId, params?)` — `POST /v1/threads/{id}/typing`; real-time only, the indicator lasts `timeoutMs`
+- ADDED `IThread.markRead({ id } | { upToSeq })` — reads the thread up to a message or a seq
+- ADDED `IMessage.sendInteractiveCallback({ buttonCode, callbackData? })` / `messagesService.sendInteractiveCallback(messageId, params)` — `POST /v1/messages/interactive/{id}/callback`, a press on an interactive message's button; also on `ISocketMessage`
+- ADDED `sendContact`, `sendLocation` and `sendInteractive` on `IThread` and `IContact` (`IMessageSender`), and `IThread.sendInternalNote` — contact cards, locations, interactive messages (buttons, lists, CTA) and notes for Webitel users only; service methods `messagesService.sendContactMessage`, `sendLocationMessage`, `sendInteractiveMessage`, `sendInternalNote`. A send's `metadata` keys are sent as given
+- ADDED `IMessage.forward(to, { sendId?, sendAs? })` / `messagesService.forwardMessages({ messageIds, to })` — `POST /v1/messages/forward`, copies into a direct chat with `to`; best-effort, see `skipped`. Also on `ISocketMessage`
+- ADDED `createUpdatesService(config).fetchUpdates(cursor?)` — `POST /v1/updates`, what changed across the caller's threads since a cursor: `{ cursor, resync, threads }`, with each changed thread as an `IThread` (`dialog`) and its messages as `IMessage`. The catch-up for `onReconnected`, `Resync` and a newer `Connected.updatesCursor`; see `docs/updates.md`
+- ADDED `IUpdatesService`, `UpdatesResult`, `UpdatesThreadChanges` types — re-exported from the package root
+- ADDED `IThread.addTag(tag)` / `removeTag(tag)` and `threadsService.addTag`, `removeTag`, `removeTagById(tagId)`, `searchTags({ page?, size? })` — `POST /v1/threads/{id}/tags`, `DELETE /v1/threads/{id}/tags/{tag}`, `DELETE /v1/tags/{id}`, `GET /v1/tags`. Tags are the caller's own; names are sent and returned as they are
+- ADDED `IThread.snooze()` / `unsnooze()` — until now only on `threadsService`
+- ADDED `ThreadTagModel`, `ThreadTagSearchParams`, `ThreadTagSearchResult` types — re-exported from the package root; `docs/threads.md`
+- ADDED `threadsService.createThread({ direct: { member } })` — `POST /v1/threads`, returns the new thread as an `IThread`
+- ADDED `threadsService.fetchCounters({ types? })` and `fetchUnreadSummary()` — `GET /v1/threads/counters` (`all` / `active` / `snoozed`, each `{ total, unreadChats }`) and `GET /v1/threads/unread`
+- ADDED `IThread.setCrmContact(crmContactId)`, `takeOverFromBot()`, `handBackToBot()` and the matching `threadsService` methods — `PUT /v1/threads/{id}/crm_contact` (`''` clears), `POST /v1/threads/{id}/bot/takeover` / `bot/handback`
+- ADDED `ThreadCreateParams`, `ThreadCountersParams`, `ThreadCountersResult`, `ThreadUnreadSummary`, `ThreadSetCrmContactResponse` types — re-exported from the package root
+- ADDED `IThread.givePreview({ contact, durationMs? })`, `removeFromPreview({ contact })` and `upgradePreviewToFullMember({ contact, role? })` (returns the new `IThreadMember`), and the matching `threadsService` methods — `POST /v1/threads/{id}/preview`, `/preview/remove`, `/preview/upgrade`: time-limited read access for a contact who is not a member
+- ADDED `IThreadMember.fetchPermissions()` / `updatePermissions(flags)` and `threadsService.fetchMemberPermissions` / `updateMemberPermissions` — `GET` / `PATCH /v1/threads/{id}/members/{memberId}/permissions`
+- ADDED `ThreadGivePreviewParams`, `ThreadGivePreviewResponse`, `ThreadPreviewModel`, `ThreadRemoveFromPreviewParams`, `ThreadUpgradePreviewParams`, `ThreadMemberPermissions`, `ThreadMemberPermissionsUpdate` types — re-exported from the package root
+- ADDED `messagesService.searchMessages({ q, threadId?, … })` — `GET /v1/messages/search`, full-text search in one thread or in all of the caller's; hits are `IMessage` with their `threadId`. Cursor params go out as the gateway's dotted `cursor.id` / `cursor.before` / `cursor.around`
+- ADDED `IMessage.fetchRevisions()` / `messagesService.fetchMessageRevisions(messageId)` — `GET /v1/messages/{id}/revisions`, the edit and delete history, oldest first; also on `ISocketMessage`
+- ADDED `MessageSearchParams`, `MessageRevision` types and the `MessageRevisionAction` enum — re-exported from the package root
+- ADDED `MessageEditParams`, `MessageEditResponse`, `MessageDeleteResponse`, `MessageSetReactionParams`, `MessageSetReactionResponse`, `MessageReadParams`, `MessageReadTarget`, `MessageSendTypingParams`, `MessageInteractiveCallbackParams`, `MessageInteractiveCallbackResponse`, `MessagePeer`, `MessageSendContactParams`, `MessageSendLocationParams`, `MessageSendInteractiveParams`, `MessageSendInternalNoteParams`, `MessageSendRawResponse`, `MessageForwardRequest`, `MessageForwardResponse` types — re-exported from the package root
+- ADDED `docs/messages.md`
+
 ### Fixes
 
+- FIX docs and type comments named the updates endpoint `GET /v1/updates`; it is `POST /v1/updates`
+- FIX `IMessage.markRead()` (also on `ISocketMessage`) marks the thread read up to the message instead of throwing `Method not implemented`. It rejects when the message has no `threadId`
 - FIX message history paging: `IThread.fetchMessageHistory()` / `messagesService.fetchMessageHistory` (`GET /v1/{threadId}/messages`) and `ILeftThread.fetchMessageHistory()` / `messagesService.fetchLeftThreadMessageHistory` (`GET /v1/threads/{threadId}/left_threads/messages`) send `cursorId` / `cursorBefore` / `cursorAround` as the gateway's dotted `cursor.id` / `cursor.before` / `cursor.around`. They went out as `cursor_id` / `cursor_before` / `cursor_around`, which the gateway ignores, so every page came back as the first one
 
 ### Internals
 
+- CHANGED endpoints added from here on convert keys only between camelCase and snake_case (`camelToSnakeKeys` / `snakeToCamelKeys` in `src/modules/shared`): ids and other strings in arrays stay as sent. Existing endpoints keep the api-services defaults
+- `examples/vue`: edit, delete and react from a message's hover menu, interactive callback buttons, typing sent while composing (at most every 4s), the open thread marked read, and `fetchUpdates` on `Resync` / `onReconnected` instead of reloading history. Also fixes the example's type errors when adding a member
+- DOCS `docs/socket.md` points at the sending-side methods
 - TEST both history fetches send the cursor as dotted `cursor.*` params
+- TEST search sends dotted cursor params and wraps hits as messages with their metadata as sent; revisions come back oldest first, `[]` for a message that never changed
+- TEST previews (give, remove, upgrade to an `IThreadMember`, reject an upgrade without a member) and member permissions (fetch; update as query params with no body) hit their endpoints
+- TEST creating a thread (and rejecting a response without one), counters, unread summary, CRM contact and bot handover hit their endpoints; a created thread keeps its variables as sent
+- TEST tags: add, remove by name (URL-encoded) and by id, and search hit their endpoints with tag names as sent; a thread snoozes and tags itself
+- TEST `fetchUpdates` posts the cursor, wraps threads and messages (messages get the thread's `threadId`), keeps tag names, variables and message metadata as sent, and reads missing lists as empty
+- TEST contact, location, interactive, internal note and forward hit their endpoints from the service, from a thread and a contact as the peer, and from a message; `metadata` keys stay as given
+- TEST typing, thread read and interactive callbacks hit their endpoints with snake_case bodies, from the service and from `Thread` / `Message`
+- TEST edit, delete, react and read hit their endpoints with snake_case bodies, keep ids as sent and camelCase the responses; the `Message` methods act on their own id and thread
 
 ## [0.0.24] - 2026-12-01
 

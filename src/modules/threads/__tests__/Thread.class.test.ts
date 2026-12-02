@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { createServiceConfig } from '../../configs';
-import { createMessagesService } from '../../messages';
+import { createMessagesService, type IMessagesService } from '../../messages';
 import { MessageAttachmentType } from '../../messages/enums/MessageAttachmentType.enum';
 import { createThread } from '../classes/Thread.class';
 import type { ThreadModel } from '../types/Thread.types';
@@ -31,7 +31,7 @@ beforeEach(() => {
 		sendTextMessage: mockSendTextMessage,
 		sendDocumentMessage: mockSendDocumentMessage,
 		sendImageMessage: mockSendImageMessage,
-	});
+	} as Partial<IMessagesService> as IMessagesService);
 	mockFetchMessageHistory.mockReset();
 	mockSendTextMessage.mockReset();
 	mockSendDocumentMessage.mockReset();
