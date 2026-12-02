@@ -1,4 +1,3 @@
-import { MessageAttachmentType } from '../messages/enums/MessageAttachmentType.enum';
 import { createMessagesService } from '../messages/messagesService';
 import type { MessageSendParams } from '../messages/types/Message.types';
 import type {
@@ -15,12 +14,12 @@ import {
 	applyUpdates,
 	createTimelineState,
 } from './state/threadTimelineState';
-import type { ChatMessage } from './types/ChatMessage.types';
 import type {
 	ThreadTimelineState,
 	TimelineSocketEvent,
 } from './types/ThreadTimelineState.types';
 import { toChatMessage } from './utils/toChatMessage';
+import { toPendingMessage } from './utils/toPendingMessage';
 
 /** What a timeline renders: the thread's state, and whether history is loading. */
 export interface ThreadTimelineSnapshot extends ThreadTimelineState {
@@ -56,8 +55,8 @@ export interface IThreadTimeline {
 	 * message when confirmed, or `failed`; the promise rejects on failure.
 	 */
 	send: (params: MessageSendParams) => Promise<void>;
-	/** Removes an unsent (`sending` / `failed`) message from the timeline. */
-	discard: (messageId: string) => void;
+	/** Removes an unsent (`sending` / `failed`) message; a sent one stays. */
+	discardUnsent: (messageId: string) => void;
 	edit: (messageId: string, body: string) => Promise<void>;
 	delete: (messageId: string) => Promise<void>;
 	/** `''` clears the caller's reaction. */
@@ -213,8 +212,8 @@ export function createThreadTimeline({
 			return;
 		}
 		try {
+			// disposed meanwhile: setState and load() below do nothing
 			const result = await updatesService.fetchUpdates(cursor);
-			if (disposed) return;
 			trackCursor(result.cursor);
 			if (result.resync) {
 				await load();
@@ -232,26 +231,13 @@ export function createThreadTimeline({
 	const send = async (params: MessageSendParams) => {
 		if (disposed) return;
 		const sendId = nextSendId();
-		const files = params.attachments?.type;
-		const pending: ChatMessage & {
-			sendId: string;
-		} = {
-			id: sendId,
-			sendId,
-			threadId: thread.id,
-			type:
-				files === MessageAttachmentType.Images
-					? 'image'
-					: files
-						? 'document'
-						: 'text',
-			body: params.body ?? '',
-			createdAt: Date.now(),
-		};
 		setState(
 			applyActionResult(state, {
 				action: 'send',
-				message: pending,
+				message: toPendingMessage(params, {
+					threadId: thread.id,
+					sendId,
+				}),
 			}),
 		);
 		try {
@@ -278,7 +264,7 @@ export function createThreadTimeline({
 		}
 	};
 
-	const discard = (messageId: string) => {
+	const discardUnsent = (messageId: string) => {
 		setState({
 			...state,
 			messages: state.messages.filter(
@@ -347,23 +333,27 @@ export function createThreadTimeline({
 		}
 	};
 
-	const unsubscribes: ChatsSocketUnsubscribe[] = [
-		...timelineEvents.map((name) =>
-			socket.onMessage(name, (payload) => {
-				const event = {
+	const onTimelineEvent =
+		(name: TimelineSocketEvent['name']) => (payload: unknown) => {
+			trackCursor(
+				(
+					payload as {
+						updatesCursor?: string;
+					}
+				).updatesCursor,
+			);
+			setState(
+				applySocketEvent(state, {
 					name,
 					payload,
-				} as TimelineSocketEvent;
-				trackCursor(
-					(
-						payload as {
-							updatesCursor?: string;
-						}
-					).updatesCursor,
-				);
-				setState(applySocketEvent(state, event));
-			}),
-		),
+				} as TimelineSocketEvent),
+			);
+		};
+
+	const unsubscribes: ChatsSocketUnsubscribe[] = timelineEvents.map((name) =>
+		socket.onMessage(name, onTimelineEvent(name)),
+	);
+	unsubscribes.push(
 		// Connected carries the cursor *now*: after a drop it arrives before
 		// onReconnected, so it only starts the cursor when there is none
 		socket.onMessage(ChatsSocketMessage.Connected, (payload) => {
@@ -389,7 +379,7 @@ export function createThreadTimeline({
 		socket.onReconnected(() => {
 			void catchUp();
 		}),
-	];
+	);
 
 	return {
 		getSnapshot: () => snapshot,
@@ -402,7 +392,7 @@ export function createThreadTimeline({
 		load,
 		loadOlder,
 		send,
-		discard,
+		discardUnsent,
 		edit,
 		delete: remove,
 		react,
