@@ -37,6 +37,8 @@
 ### Internals
 
 - CHANGED endpoints added from here on convert keys only between camelCase and snake_case (`camelToSnakeKeys` / `snakeToCamelKeys` in `src/modules/shared`): ids and other strings in arrays stay as sent. Existing endpoints keep the api-services defaults
+- `examples/vue`: edit, delete and react from a message's hover menu, interactive callback buttons, typing sent while composing (at most every 4s), the open thread marked read, and `fetchUpdates` on `Resync` / `onReconnected` instead of reloading history. Also fixes the example's type errors when adding a member
+- DOCS `docs/socket.md` points at the sending-side methods
 - TEST search sends dotted cursor params and wraps hits as messages with their metadata as sent; revisions come back oldest first, `[]` for a message that never changed
 - TEST previews (give, remove, upgrade to an `IThreadMember`, reject an upgrade without a member) and member permissions (fetch; update as query params with no body) hit their endpoints
 - TEST creating a thread (and rejecting a response without one), counters, unread summary, CRM contact and bot handover hit their endpoints; a created thread keeps its variables as sent

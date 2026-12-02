@@ -82,6 +82,11 @@ fields are camelCased; each payload type is exported from the package root.
 | `VariableSet` / `VariableFlush` | `SocketVariablesEventPayload`                                    | Thread variables were set or removed. Names are kept as sent.                                 | The server does not say which thread: refetch the variables you show.                                                                     |
 | `Error`                         | `{ code, message, details }`                                     | A server error, or a frame the SDK failed to parse or does not know (`code: -1`).             | For `code: -1`, see `details.cause`; `Unknown event:` means update the SDK.                                                               |
 
+Most events have a sending side in the REST API: `message.edit()`,
+`delete()`, `react()`, `markRead()`, `sendInteractiveCallback()`,
+`thread.sendTyping()`, `addTag()` and the rest. See [messages](messages.md)
+and [threads](threads.md); [updates](updates.md) is the catch-up.
+
 `Ack` and `Ping` are reserved: the current server does not send them. An event
 this SDK does not know yet reaches `Error` subscribers as a parse failure
 (`code: -1`, `details.cause` starting with `Unknown event:`); update the SDK to

@@ -158,11 +158,11 @@
   lang="ts"
 >
 import {
+	createContactsService,
 	type IContact,
 	type IThread,
 	type ThreadMemberModel,
 	ThreadMemberRole,
-	createContactsService,
 } from '@webitel/chat-web-sdk';
 import { ref, watch } from 'vue';
 import { useSocket } from '../composables/use-socket';
@@ -260,10 +260,15 @@ async function handleAdd() {
 				(form.value.role as ThreadMemberRole) ||
 				ThreadMemberRole.RoleUnspecified,
 		});
-		if (res.member) {
+		if (res.member?.id) {
 			localMembers.value = [
 				...localMembers.value,
-				res.member,
+				{
+					...res.member,
+					// the generated response types `contact` as optional: fall back to
+					// the contact just added
+					contact: res.member.contact ?? contact,
+				} as ThreadMemberModel,
 			];
 		}
 		form.value = {
