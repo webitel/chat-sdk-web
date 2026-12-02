@@ -1,4 +1,10 @@
 export {
+	createThreadTimeline,
+	type IThreadTimeline,
+	type ThreadTimelineOptions,
+	type ThreadTimelineSnapshot,
+} from './createThreadTimeline';
+export {
 	applyActionResult,
 	applyHistoryPage,
 	applySocketEvent,

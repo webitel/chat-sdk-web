@@ -133,8 +133,12 @@ export {
 	type ChatMessageReaction,
 	type ChatMessageStatus,
 	type ChatMessageType,
+	createThreadTimeline, // one thread's messages kept up to date (ADR 6)
 	createTimelineState,
+	type IThreadTimeline,
 	type ThreadMemberReadState,
+	type ThreadTimelineOptions,
+	type ThreadTimelineSnapshot,
 	type ThreadTimelineState,
 	type TimelineActionResult,
 	type TimelineSocketEvent,

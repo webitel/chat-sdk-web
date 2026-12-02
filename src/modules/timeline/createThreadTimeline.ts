@@ -1,0 +1,418 @@
+import { MessageAttachmentType } from '../messages/enums/MessageAttachmentType.enum';
+import { createMessagesService } from '../messages/messagesService';
+import type { MessageSendParams } from '../messages/types/Message.types';
+import type {
+	ChatsSocketUnsubscribe,
+	IChatsSocketClient,
+} from '../socket/classes/ChatsSocketClient';
+import { ChatsSocketMessage } from '../socket/enums/ChatsSocketMessage.enum';
+import type { IThread } from '../threads/types/Thread.types';
+import { createUpdatesService } from '../updates/updatesService';
+import {
+	applyActionResult,
+	applyHistoryPage,
+	applySocketEvent,
+	applyUpdates,
+	createTimelineState,
+} from './state/threadTimelineState';
+import type { ChatMessage } from './types/ChatMessage.types';
+import type {
+	ThreadTimelineState,
+	TimelineSocketEvent,
+} from './types/ThreadTimelineState.types';
+import { toChatMessage } from './utils/toChatMessage';
+
+/** What a timeline renders: the thread's state, and whether history is loading. */
+export interface ThreadTimelineSnapshot extends ThreadTimelineState {
+	/** a history page is being loaded */
+	readonly loading: boolean;
+	/** the last history load that failed, until the next one succeeds */
+	readonly error?: string;
+}
+
+export interface ThreadTimelineOptions {
+	/** the thread to follow; only what the timeline needs from an `IThread` */
+	thread: Pick<
+		IThread,
+		'id' | 'serviceConfig' | 'fetchMessageHistory' | 'sendMessage' | 'markRead'
+	>;
+	/** a connected (or connecting) socket client */
+	socket: Pick<IChatsSocketClient, 'onMessage' | 'onReconnected'>;
+	/** history page size; default 50 */
+	pageSize?: number;
+}
+
+export interface IThreadTimeline {
+	/** The current snapshot; a new object only after something changed. */
+	getSnapshot: () => ThreadTimelineSnapshot;
+	/** Called after every change; returns an unsubscribe. */
+	subscribe: (listener: () => void) => () => void;
+	/** Loads the newest page, replacing what is shown (unsent messages stay). */
+	load: () => Promise<void>;
+	/** Loads the page before the oldest message shown; nothing when `hasOlder` is false. */
+	loadOlder: () => Promise<void>;
+	/**
+	 * Sends a message. It shows at once as `sending`, becomes the server's
+	 * message when confirmed, or `failed`; the promise rejects on failure.
+	 */
+	send: (params: MessageSendParams) => Promise<void>;
+	/** Removes an unsent (`sending` / `failed`) message from the timeline. */
+	discard: (messageId: string) => void;
+	edit: (messageId: string, body: string) => Promise<void>;
+	delete: (messageId: string) => Promise<void>;
+	/** `''` clears the caller's reaction. */
+	react: (messageId: string, emoji: string) => Promise<void>;
+	/** Reads the thread up to its newest message; does nothing if already sent for it. */
+	markRead: () => Promise<void>;
+	/**
+	 * What changed since the last cursor seen, merged in; reloads when the
+	 * server says the cursor is too old. Runs by itself on `Resync` and after
+	 * the socket reconnects.
+	 */
+	catchUp: (cursor?: string) => Promise<void>;
+	/** Stops listening to the socket; later calls change nothing. */
+	dispose: () => void;
+}
+
+const DEFAULT_PAGE_SIZE = 50;
+
+/** the event names the timeline's state follows */
+const timelineEvents = [
+	ChatsSocketMessage.ThreadMessage,
+	ChatsSocketMessage.MessageEdited,
+	ChatsSocketMessage.MessageDeleted,
+	ChatsSocketMessage.MessageReaction,
+	ChatsSocketMessage.MessageStatus,
+] as const;
+
+let sendCounter = 0;
+const nextSendId = () => {
+	sendCounter += 1;
+	return `local-${Date.now().toString(36)}-${sendCounter}`;
+};
+
+const errorMessage = (err: unknown) =>
+	err instanceof Error ? err.message : String(err);
+
+/**
+ * One thread's messages kept up to date: history, the socket's events, the
+ * caller's own actions, and catching up after missed events (ADR 6).
+ *
+ * The snapshot follows the external-store contract (`getSnapshot` /
+ * `subscribe`), so it plugs into React's `useSyncExternalStore`, a Vue
+ * `shallowRef` or a Svelte store. Call `load()` to start, `dispose()` when the
+ * thread closes.
+ */
+export function createThreadTimeline({
+	thread,
+	socket,
+	pageSize = DEFAULT_PAGE_SIZE,
+}: ThreadTimelineOptions): IThreadTimeline {
+	const messagesService = createMessagesService(thread.serviceConfig);
+	const updatesService = createUpdatesService(thread.serviceConfig);
+	const listeners = new Set<() => void>();
+
+	let state: ThreadTimelineState = createTimelineState(thread.id);
+	let loading = false;
+	let error: string | undefined;
+	let snapshot: ThreadTimelineSnapshot = {
+		...state,
+		loading,
+	};
+	let disposed = false;
+	/** the caller's catch-up cursor: from history and every event that carries one */
+	let updatesCursor: string | undefined;
+	/** a newer load makes an older one stale */
+	let loadRequest = 0;
+	let lastReadId: string | undefined;
+
+	const publish = () => {
+		const next: ThreadTimelineSnapshot = {
+			...state,
+			loading,
+			...(error !== undefined && {
+				error,
+			}),
+		};
+		snapshot = next;
+		for (const listener of listeners) listener();
+	};
+
+	const setState = (next: ThreadTimelineState) => {
+		if (disposed || next === state) return;
+		state = next;
+		publish();
+	};
+
+	const setLoading = (nextLoading: boolean, nextError?: string) => {
+		if (disposed) return;
+		if (nextLoading === loading && nextError === error) return;
+		loading = nextLoading;
+		error = nextError;
+		publish();
+	};
+
+	const trackCursor = (cursor: string | undefined) => {
+		if (cursor) updatesCursor = cursor;
+	};
+
+	const fetchPage = async (older: boolean) => {
+		const oldest = state.messages.find(({ seq }) => seq !== undefined);
+		const result = await thread.fetchMessageHistory({
+			size: pageSize,
+			...(older &&
+				oldest && {
+					// false: messages older than the cursor
+					cursorId: oldest.id,
+					cursorBefore: false,
+				}),
+		});
+		trackCursor(result.updatesCursor);
+		const items = (result.items ?? []).map((message) =>
+			toChatMessage(message, {
+				threadId: thread.id,
+			}),
+		);
+		return {
+			items,
+			hasOlder: Boolean(result.nextCursor?.id) || items.length >= pageSize,
+		};
+	};
+
+	const loadPage = async (older: boolean) => {
+		if (disposed) return;
+		const request = ++loadRequest;
+		setLoading(true, undefined);
+		try {
+			const { items, hasOlder } = await fetchPage(older);
+			if (request !== loadRequest) return;
+			setState(
+				applyHistoryPage(state, items, {
+					replace: !older,
+					hasOlder,
+				}),
+			);
+			setLoading(false, undefined);
+		} catch (err) {
+			if (request !== loadRequest) return;
+			setLoading(false, errorMessage(err));
+		}
+	};
+
+	const load = () => loadPage(false);
+
+	const loadOlder = async () => {
+		if (!state.hasOlder || !state.messages.length) return;
+		await loadPage(true);
+	};
+
+	const catchUp = async (cursor = updatesCursor) => {
+		if (disposed) return;
+		if (!cursor) {
+			await load();
+			return;
+		}
+		try {
+			const result = await updatesService.fetchUpdates(cursor);
+			if (disposed) return;
+			trackCursor(result.cursor);
+			if (result.resync) {
+				await load();
+				return;
+			}
+			let next = state;
+			for (const changes of result.threads) next = applyUpdates(next, changes);
+			setState(next);
+		} catch {
+			// the cursor may be unusable: start over from the newest page
+			await load();
+		}
+	};
+
+	const send = async (params: MessageSendParams) => {
+		if (disposed) return;
+		const sendId = nextSendId();
+		const files = params.attachments?.type;
+		const pending: ChatMessage & {
+			sendId: string;
+		} = {
+			id: sendId,
+			sendId,
+			threadId: thread.id,
+			type:
+				files === MessageAttachmentType.Images
+					? 'image'
+					: files
+						? 'document'
+						: 'text',
+			body: params.body ?? '',
+			createdAt: Date.now(),
+		};
+		setState(
+			applyActionResult(state, {
+				action: 'send',
+				message: pending,
+			}),
+		);
+		try {
+			const response = await thread.sendMessage(params, {
+				sendId,
+			});
+			if (response?.id) {
+				setState(
+					applyActionResult(state, {
+						action: 'sent',
+						sendId,
+						messageId: response.id,
+					}),
+				);
+			}
+		} catch (err) {
+			setState(
+				applyActionResult(state, {
+					action: 'sendFailed',
+					sendId,
+				}),
+			);
+			throw err;
+		}
+	};
+
+	const discard = (messageId: string) => {
+		setState({
+			...state,
+			messages: state.messages.filter(
+				(message) =>
+					message.id !== messageId ||
+					!(message.status === 'sending' || message.status === 'failed'),
+			),
+		});
+	};
+
+	const edit = async (messageId: string, body: string) => {
+		const response = await messagesService.editMessage(messageId, {
+			body,
+		});
+		setState(
+			applyActionResult(state, {
+				action: 'edit',
+				messageId,
+				body,
+				response,
+			}),
+		);
+	};
+
+	const remove = async (messageId: string) => {
+		const response = await messagesService.deleteMessages([
+			messageId,
+		]);
+		setState(
+			applyActionResult(state, {
+				action: 'delete',
+				messageId,
+				response,
+			}),
+		);
+	};
+
+	const react = async (messageId: string, emoji: string) => {
+		const response = await messagesService.setReaction(messageId, {
+			emoji,
+		});
+		setState(
+			applyActionResult(state, {
+				action: 'react',
+				messageId,
+				response,
+			}),
+		);
+	};
+
+	const markRead = async () => {
+		const newest = [
+			...state.messages,
+		]
+			.reverse()
+			.find(({ seq }) => seq !== undefined);
+		if (disposed || !newest || newest.id === lastReadId) return;
+		lastReadId = newest.id;
+		try {
+			await thread.markRead({
+				id: newest.id,
+			});
+		} catch (err) {
+			lastReadId = undefined;
+			throw err;
+		}
+	};
+
+	const unsubscribes: ChatsSocketUnsubscribe[] = [
+		...timelineEvents.map((name) =>
+			socket.onMessage(name, (payload) => {
+				const event = {
+					name,
+					payload,
+				} as TimelineSocketEvent;
+				trackCursor(
+					(
+						payload as {
+							updatesCursor?: string;
+						}
+					).updatesCursor,
+				);
+				setState(applySocketEvent(state, event));
+			}),
+		),
+		// Connected carries the cursor *now*: after a drop it arrives before
+		// onReconnected, so it only starts the cursor when there is none
+		socket.onMessage(ChatsSocketMessage.Connected, (payload) => {
+			if (!updatesCursor) {
+				trackCursor(
+					(
+						payload as {
+							updatesCursor?: string;
+						}
+					).updatesCursor,
+				);
+			}
+		}),
+		socket.onMessage(ChatsSocketMessage.Resync, (payload) => {
+			void catchUp(
+				(
+					payload as {
+						cursor?: string;
+					}
+				).cursor ?? updatesCursor,
+			);
+		}),
+		socket.onReconnected(() => {
+			void catchUp();
+		}),
+	];
+
+	return {
+		getSnapshot: () => snapshot,
+		subscribe: (listener) => {
+			listeners.add(listener);
+			return () => {
+				listeners.delete(listener);
+			};
+		},
+		load,
+		loadOlder,
+		send,
+		discard,
+		edit,
+		delete: remove,
+		react,
+		markRead,
+		catchUp,
+		dispose: () => {
+			if (disposed) return;
+			disposed = true;
+			for (const unsubscribe of unsubscribes) unsubscribe();
+			listeners.clear();
+		},
+	};
+}
