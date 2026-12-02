@@ -20,6 +20,9 @@
 - ADDED `threadsService.fetchCounters({ types? })` and `fetchUnreadSummary()` — `GET /v1/threads/counters` (`all` / `active` / `snoozed`, each `{ total, unreadChats }`) and `GET /v1/threads/unread`
 - ADDED `IThread.setCrmContact(crmContactId)`, `takeOverFromBot()`, `handBackToBot()` and the matching `threadsService` methods — `PUT /v1/threads/{id}/crm_contact` (`''` clears), `POST /v1/threads/{id}/bot/takeover` / `bot/handback`
 - ADDED `ThreadCreateParams`, `ThreadCountersParams`, `ThreadCountersResult`, `ThreadUnreadSummary`, `ThreadSetCrmContactResponse` types — re-exported from the package root
+- ADDED `IThread.givePreview({ contact, durationMs? })`, `removeFromPreview({ contact })` and `upgradePreviewToFullMember({ contact, role? })` (returns the new `IThreadMember`), and the matching `threadsService` methods — `POST /v1/threads/{id}/preview`, `/preview/remove`, `/preview/upgrade`: time-limited read access for a contact who is not a member
+- ADDED `IThreadMember.fetchPermissions()` / `updatePermissions(flags)` and `threadsService.fetchMemberPermissions` / `updateMemberPermissions` — `GET` / `PATCH /v1/threads/{id}/members/{memberId}/permissions`
+- ADDED `ThreadGivePreviewParams`, `ThreadGivePreviewResponse`, `ThreadPreviewModel`, `ThreadRemoveFromPreviewParams`, `ThreadUpgradePreviewParams`, `ThreadMemberPermissions`, `ThreadMemberPermissionsUpdate` types — re-exported from the package root
 - ADDED `MessageEditParams`, `MessageEditResponse`, `MessageDeleteResponse`, `MessageSetReactionParams`, `MessageSetReactionResponse`, `MessageReadParams`, `MessageReadTarget`, `MessageSendTypingParams`, `MessageInteractiveCallbackParams`, `MessageInteractiveCallbackResponse`, `MessagePeer`, `MessageSendContactParams`, `MessageSendLocationParams`, `MessageSendInteractiveParams`, `MessageSendInternalNoteParams`, `MessageSendRawResponse`, `MessageForwardRequest`, `MessageForwardResponse` types — re-exported from the package root
 - ADDED `docs/messages.md`
 
@@ -31,6 +34,7 @@
 ### Internals
 
 - CHANGED endpoints added from here on convert keys only between camelCase and snake_case (`camelToSnakeKeys` / `snakeToCamelKeys` in `src/modules/shared`): ids and other strings in arrays stay as sent. Existing endpoints keep the api-services defaults
+- TEST previews (give, remove, upgrade to an `IThreadMember`, reject an upgrade without a member) and member permissions (fetch; update as query params with no body) hit their endpoints
 - TEST creating a thread (and rejecting a response without one), counters, unread summary, CRM contact and bot handover hit their endpoints; a created thread keeps its variables as sent
 - TEST tags: add, remove by name (URL-encoded) and by id, and search hit their endpoints with tag names as sent; a thread snoozes and tags itself
 - TEST `fetchUpdates` posts the cursor, wraps threads and messages (messages get the thread's `threadId`), keeps tag names, variables and message metadata as sent, and reads missing lists as empty

@@ -6,6 +6,20 @@ import {
 	type LeftThreadSearchResult,
 	searchLeft,
 } from './modules/left';
+import {
+	fetchMemberPermissions,
+	givePreview,
+	type IThreadMember,
+	removeFromPreview,
+	type ThreadGivePreviewParams,
+	type ThreadGivePreviewResponse,
+	type ThreadMemberPermissions,
+	type ThreadMemberPermissionsUpdate,
+	type ThreadRemoveFromPreviewParams,
+	type ThreadUpgradePreviewParams,
+	updateMemberPermissions,
+	upgradePreviewToFullMember,
+} from './modules/members';
 import { addMember } from './modules/members/utils/addMember';
 import { removeMember } from './modules/members/utils/removeMember';
 import { transfer } from './modules/members/utils/transfer';
@@ -109,6 +123,27 @@ interface IThreadsService {
 	) => Promise<ThreadSetCrmContactResponse>;
 	takeOverFromBot: (threadId: string) => Promise<void>;
 	handBackToBot: (threadId: string) => Promise<void>;
+	givePreview: (
+		threadId: string,
+		params: ThreadGivePreviewParams,
+	) => Promise<ThreadGivePreviewResponse>;
+	removeFromPreview: (
+		threadId: string,
+		params: ThreadRemoveFromPreviewParams,
+	) => Promise<void>;
+	upgradePreviewToFullMember: (
+		threadId: string,
+		params: ThreadUpgradePreviewParams,
+	) => Promise<IThreadMember>;
+	fetchMemberPermissions: (
+		threadId: string,
+		memberId: string,
+	) => Promise<ThreadMemberPermissions>;
+	updateMemberPermissions: (
+		threadId: string,
+		memberId: string,
+		update: ThreadMemberPermissionsUpdate,
+	) => Promise<ThreadMemberPermissions>;
 }
 
 export function createThreadsService(config: ServiceConfig): IThreadsService {
@@ -146,5 +181,22 @@ export function createThreadsService(config: ServiceConfig): IThreadsService {
 			setCrmContact(config, threadId, crmContactId),
 		takeOverFromBot: (threadId: string) => takeOverFromBot(config, threadId),
 		handBackToBot: (threadId: string) => handBackToBot(config, threadId),
+		givePreview: (threadId: string, params: ThreadGivePreviewParams) =>
+			givePreview(config)(threadId, params),
+		removeFromPreview: (
+			threadId: string,
+			params: ThreadRemoveFromPreviewParams,
+		) => removeFromPreview(config)(threadId, params),
+		upgradePreviewToFullMember: (
+			threadId: string,
+			params: ThreadUpgradePreviewParams,
+		) => upgradePreviewToFullMember(config)(threadId, params),
+		fetchMemberPermissions: (threadId: string, memberId: string) =>
+			fetchMemberPermissions(config)(threadId, memberId),
+		updateMemberPermissions: (
+			threadId: string,
+			memberId: string,
+			update: ThreadMemberPermissionsUpdate,
+		) => updateMemberPermissions(config)(threadId, memberId, update),
 	};
 }

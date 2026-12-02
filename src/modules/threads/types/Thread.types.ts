@@ -25,6 +25,12 @@ import type {
 	ThreadTransferParams,
 	ThreadTransferResponse,
 } from '../modules/members/types/ThreadMember.types';
+import type {
+	ThreadGivePreviewParams,
+	ThreadGivePreviewResponse,
+	ThreadRemoveFromPreviewParams,
+	ThreadUpgradePreviewParams,
+} from '../modules/members/types/ThreadMemberAccess.types';
 import type { ThreadTagModel } from '../modules/tags/types/ThreadTag.types';
 import type {
 	ThreadFlushVariablesParams,
@@ -103,6 +109,19 @@ interface IThread
 	takeOverFromBot: () => Promise<void>;
 	/** Hands the conversation back to the bot; the operator stays a member. */
 	handBackToBot: () => Promise<void>;
+
+	/**
+	 * Gives `contact` read access for `durationMs` without making it a member;
+	 * extends a preview that is still active.
+	 */
+	givePreview: (
+		params: ThreadGivePreviewParams,
+	) => Promise<ThreadGivePreviewResponse>;
+	removeFromPreview: (params: ThreadRemoveFromPreviewParams) => Promise<void>;
+	/** Revokes the preview and adds the contact as a member, atomically. */
+	upgradePreviewToFullMember: (
+		params: ThreadUpgradePreviewParams,
+	) => Promise<IThreadMember>;
 }
 
 type ThreadSearchParams = ThreadManagementSearchParams;

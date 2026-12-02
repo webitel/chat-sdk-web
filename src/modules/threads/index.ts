@@ -5,7 +5,16 @@ export {
 	type LeftThreadSearchParams,
 	type LeftThreadSearchResult,
 } from './modules/left';
-export { ThreadMemberRole } from './modules/members';
+export {
+	type ThreadGivePreviewParams,
+	type ThreadGivePreviewResponse,
+	type ThreadMemberPermissions,
+	type ThreadMemberPermissionsUpdate,
+	ThreadMemberRole,
+	type ThreadPreviewModel,
+	type ThreadRemoveFromPreviewParams,
+	type ThreadUpgradePreviewParams,
+} from './modules/members';
 export {
 	ThreadTag,
 	type ThreadTagModel,

@@ -89,9 +89,15 @@ export {
 	type ThreadCountersResult,
 	type ThreadCreateParams,
 	type ThreadFlushVariablesParams,
+	type ThreadGivePreviewParams,
+	type ThreadGivePreviewResponse,
 	type ThreadMemberModel,
+	type ThreadMemberPermissions,
+	type ThreadMemberPermissionsUpdate,
 	ThreadMemberRole, // enum for thread member roles
 	type ThreadModel, // Thread backend response type
+	type ThreadPreviewModel,
+	type ThreadRemoveFromPreviewParams,
 	type ThreadRemoveMemberParams,
 	type ThreadSearchParams,
 	type ThreadSearchResult,
@@ -105,6 +111,7 @@ export {
 	type ThreadTagSearchResult,
 	type ThreadTransferParams,
 	type ThreadUnreadSummary,
+	type ThreadUpgradePreviewParams,
 	type ThreadVariablesModel,
 	type ThreadVariablesResponse,
 } from './modules/threads';

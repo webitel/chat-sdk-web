@@ -60,3 +60,26 @@ the caller's other sessions as `ThreadTagsChanged` with the full current set.
 - **Bot handover**: `takeOverFromBot` hands the conversation from the
   thread's bot to the operator; `handBackToBot` returns it, and the operator
   stays in the thread.
+
+## Previews and member permissions
+
+A **preview** gives a contact read access to a thread for a while without
+making it a member.
+
+| Method | Service method | Endpoint |
+| --- | --- | --- |
+| `thread.givePreview({ contact, durationMs? })` | `givePreview(threadId, params)` | `POST /v1/threads/{id}/preview` |
+| `thread.removeFromPreview({ contact })` | `removeFromPreview(threadId, params)` | `POST /v1/threads/{id}/preview/remove` |
+| `thread.upgradePreviewToFullMember({ contact, role? })` → `IThreadMember` | `upgradePreviewToFullMember(threadId, params)` | `POST /v1/threads/{id}/preview/upgrade` |
+| `member.fetchPermissions()` | `fetchMemberPermissions(threadId, memberId)` | `GET /v1/threads/{id}/members/{memberId}/permissions` |
+| `member.updatePermissions({ canSendMessages?, … })` | `updateMemberPermissions(threadId, memberId, update)` | `PATCH /v1/threads/{id}/members/{memberId}/permissions` |
+
+- `durationMs` counts from now and is an int64 string. Giving a preview that
+  is still active extends it. The response's `preview` has `expiresAt`.
+- **Upgrade** revokes the preview and adds the contact as a member in one step
+  (`role` defaults on the server), returning the new member.
+- **Permissions** are flags: `canSendMessages`, `canAddMembers`,
+  `canRemoveMembers`, `canChangeMembersPermissions`, `canChangeThreadInfo`,
+  `canDeleteMessages`. `updatePermissions` changes only the flags you pass
+  and returns the member's permissions after the change. The gateway takes
+  them as query parameters; the SDK sends them that way.
