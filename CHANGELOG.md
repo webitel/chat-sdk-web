@@ -27,6 +27,7 @@
 - ADDED `IMessage.fetchRevisions()` / `messagesService.fetchMessageRevisions(messageId)` — `GET /v1/messages/{id}/revisions`, the edit and delete history, oldest first; also on `ISocketMessage`
 - ADDED `MessageSearchParams`, `MessageRevision` types and the `MessageRevisionAction` enum — re-exported from the package root
 - ADDED `onMessage`, `onState` and `onReconnected` return a function that removes the subscriber (they returned nothing); `ChatsSocketUnsubscribe` and `IChatsSocketClient` types — re-exported from the package root
+- ADDED `ChatMessage` and `toChatMessage(message, { threadId? })` — one read-only shape for a history (`IMessage`) or socket (`ISocketMessage`) message: times and `seq` as numbers, `type` as a string (REST codes mapped, `unknown` otherwise), `sender` as a peer, plus `reactions`, `deleted` and a client-side `status` (ADR 6)
 - ADDED `MessageEditParams`, `MessageEditResponse`, `MessageDeleteResponse`, `MessageSetReactionParams`, `MessageSetReactionResponse`, `MessageReadParams`, `MessageReadTarget`, `MessageSendTypingParams`, `MessageInteractiveCallbackParams`, `MessageInteractiveCallbackResponse`, `MessagePeer`, `MessageSendContactParams`, `MessageSendLocationParams`, `MessageSendInteractiveParams`, `MessageSendInternalNoteParams`, `MessageSendRawResponse`, `MessageForwardRequest`, `MessageForwardResponse` types — re-exported from the package root
 - ADDED `docs/messages.md`
 
@@ -42,6 +43,7 @@
 - `examples/vue`: edit, delete and react from a message's hover menu, interactive callback buttons, typing sent while composing (at most every 4s), the open thread marked read, and `fetchUpdates` on `Resync` / `onReconnected` instead of reloading history. Also fixes the example's type errors when adding a member
 - DOCS `docs/socket.md` points at the sending-side methods
 - TEST both history fetches send the cursor as dotted `cursor.*` params
+- TEST the same message from history and from the socket becomes the same `ChatMessage`; REST type codes, attachments, reactions and deletion map; a missing `threadId` is filled in
 - TEST an unsubscribed `onMessage` / `onState` / `onReconnected` subscriber is not called again, and the others still are
 - TEST search sends dotted cursor params and wraps hits as messages with their metadata as sent; revisions come back oldest first, `[]` for a message that never changed
 - TEST previews (give, remove, upgrade to an `IThreadMember`, reject an upgrade without a member) and member permissions (fetch; update as query params with no body) hit their endpoints

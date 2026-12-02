@@ -1,0 +1,205 @@
+import { describe, expect, it } from 'vitest';
+
+import type { MessageModel } from '../../messages/types/Message.types';
+import type { SocketMessageModel } from '../../socket/types/models/SocketMessageModel.types';
+import { toChatMessage } from '../utils/toChatMessage';
+
+const peer = {
+	id: 'mem-1',
+	contact: {
+		sub: 's-1',
+		iss: 'i-1',
+		name: 'Ann',
+	},
+	role: 'ROLE_MEMBER' as const,
+};
+
+const socketMessage: SocketMessageModel = {
+	id: 'm-1',
+	sendId: undefined,
+	threadId: 't-1',
+	sender: peer,
+	createdAt: 1700000000000,
+	editedAt: 1700000001000,
+	body: 'hello',
+	type: 'text',
+	seq: 7,
+	metadata: {
+		order_id: '42',
+	},
+};
+
+const restMessage = {
+	id: 'm-1',
+	threadId: 't-1',
+	sender: {
+		...peer,
+		contact: {
+			...peer.contact,
+			createdAt: '1',
+		},
+		permissions: {
+			canSendMessages: true,
+		},
+	},
+	createdAt: '1700000000000',
+	editedAt: '1700000001000',
+	body: 'hello',
+	type: 1,
+	seq: '7',
+	metadata: {
+		order_id: '42',
+	},
+} as MessageModel;
+
+describe('toChatMessage', () => {
+	it('gives the same message from history and from the socket', () => {
+		const expected = {
+			id: 'm-1',
+			threadId: 't-1',
+			seq: 7,
+			type: 'text',
+			body: 'hello',
+			sender: {
+				id: 'mem-1',
+				contact: {
+					sub: 's-1',
+					iss: 'i-1',
+					name: 'Ann',
+				},
+				role: 'ROLE_MEMBER',
+			},
+			createdAt: 1700000000000,
+			editedAt: 1700000001000,
+			metadata: {
+				order_id: '42',
+			},
+		};
+
+		expect(toChatMessage(socketMessage)).toEqual(expected);
+		expect(toChatMessage(restMessage)).toEqual(expected);
+	});
+
+	it.each([
+		[
+			1,
+			'text',
+		],
+		[
+			2,
+			'document',
+		],
+		[
+			3,
+			'image',
+		],
+		[
+			4,
+			'system',
+		],
+		[
+			5,
+			'interactive',
+		],
+		[
+			6,
+			'location',
+		],
+		[
+			7,
+			'contact',
+		],
+		[
+			0,
+			'unknown',
+		],
+		[
+			42,
+			'unknown',
+		],
+	])('maps the REST type code %i to %s', (code, type) => {
+		expect(
+			toChatMessage({
+				...restMessage,
+				type: code,
+			}).type,
+		).toBe(type);
+	});
+
+	it('fills in the thread for a message that does not carry it', () => {
+		const message = toChatMessage(
+			{
+				id: 'm-2',
+				body: 'hi',
+				type: 1,
+			} as MessageModel,
+			{
+				threadId: 't-9',
+			},
+		);
+
+		expect(message.threadId).toBe('t-9');
+		expect(message.createdAt).toBe(0);
+	});
+
+	it('turns REST attachments, reactions and deletion into the shared shape', () => {
+		const message = toChatMessage({
+			...restMessage,
+			type: 2,
+			documents: [
+				{
+					fileId: 'f-1',
+					name: 'a.pdf',
+					mime: 'application/pdf',
+					size: '2048',
+					url: 'https://files/a.pdf',
+				},
+			],
+			reactions: [
+				{
+					emoji: '👍',
+					count: 2,
+					reactedByMe: true,
+					lastReactedAt: '1700000002000',
+				},
+			],
+			deleted: true,
+			deletedAt: '1700000003000',
+		} as MessageModel);
+
+		expect(message.documents).toEqual([
+			{
+				id: 'f-1',
+				name: 'a.pdf',
+				mime: 'application/pdf',
+				size: 2048,
+				url: 'https://files/a.pdf',
+			},
+		]);
+		expect(message.reactions).toEqual([
+			{
+				emoji: '👍',
+				count: 2,
+				reactedByMe: true,
+			},
+		]);
+		expect(message.deleted).toBe(true);
+		expect(message.deletedAt).toBe(1700000003000);
+	});
+
+	it('leaves out what the message does not have', () => {
+		const message = toChatMessage({
+			id: 'm-3',
+			threadId: 't-1',
+			type: 1,
+		} as MessageModel);
+
+		expect(Object.keys(message).sort()).toEqual([
+			'body',
+			'createdAt',
+			'id',
+			'threadId',
+			'type',
+		]);
+	});
+});
