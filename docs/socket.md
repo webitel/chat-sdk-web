@@ -228,6 +228,18 @@ Listeners are added on `connect()` / `reconnect()` and removed on
 `disconnect()`. Where there is no browser `window` (Node, SSR, workers, React
 Native) the option has no effect.
 
+## Unsubscribing
+
+`onMessage`, `onState` and `onReconnected` return a function that removes
+that subscriber. Call it when the part of your app that subscribed goes away;
+calling it twice does nothing.
+
+```ts
+const stop = socket.onMessage(ChatsSocketMessage.Typing, showTyping);
+// later
+stop();
+```
+
 ## Errors
 
 `connect()` and `reconnect()` reject with an `Error`:

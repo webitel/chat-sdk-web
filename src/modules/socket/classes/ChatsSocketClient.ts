@@ -26,16 +26,24 @@ export interface IChatsSocketClient {
 	connect: () => Promise<void>;
 	disconnect: () => void;
 	reconnect: () => Promise<void>;
+	/** Returns a function that removes this subscriber. */
 	onMessage: (
 		event: ChatsSocketMessage,
 		callback: IChatsSocketClientEventSubscriber,
-	) => void;
+	) => ChatsSocketUnsubscribe;
+	/** Returns a function that removes this subscriber. */
 	onState: (
 		state: ChatsSocketConnectionStatus,
 		callback: IChatsSocketClientStateSubscriber,
-	) => void;
-	onReconnected: (callback: IChatsSocketClientReconnectedSubscriber) => void;
+	) => ChatsSocketUnsubscribe;
+	/** Returns a function that removes this subscriber. */
+	onReconnected: (
+		callback: IChatsSocketClientReconnectedSubscriber,
+	) => ChatsSocketUnsubscribe;
 }
+
+/** Removes the subscriber it was returned for; calling it again does nothing. */
+export type ChatsSocketUnsubscribe = () => void;
 
 export type IChatsSocketClientEventSubscriber = (
 	data: unknown, // todo
@@ -354,15 +362,21 @@ class ChatsSocketClient implements IChatsSocketClient {
 	onMessage(
 		event: ChatsSocketMessage,
 		callback: IChatsSocketClientEventSubscriber,
-	): void {
+	): ChatsSocketUnsubscribe {
 		this.emitter.on(event, callback);
+		return () => {
+			this.emitter.off(event, callback);
+		};
 	}
 
 	onState(
 		state: ChatsSocketConnectionStatus,
 		callback: IChatsSocketClientStateSubscriber,
-	): void {
+	): ChatsSocketUnsubscribe {
 		this.stateEmitter.on(state, callback);
+		return () => {
+			this.stateEmitter.off(state, callback);
+		};
 	}
 
 	/**
@@ -371,13 +385,19 @@ class ChatsSocketClient implements IChatsSocketClient {
 	 * while the socket was down was not pushed: this is the moment to catch up.
 	 * A subscriber that throws is logged and does not affect the others.
 	 */
-	onReconnected(callback: IChatsSocketClientReconnectedSubscriber): void {
+	onReconnected(
+		callback: IChatsSocketClientReconnectedSubscriber,
+	): ChatsSocketUnsubscribe {
 		// isolated per subscriber: one app's bug must not cancel another's catch-up
-		this.reconnectedEmitter.on('reconnected', (payload) => {
+		const handler = (payload: ChatsSocketReconnectedPayload) => {
 			notifySafely(() => {
 				callback(payload);
 			});
-		});
+		};
+		this.reconnectedEmitter.on('reconnected', handler);
+		return () => {
+			this.reconnectedEmitter.off('reconnected', handler);
+		};
 	}
 }
 
