@@ -10,6 +10,92 @@ import { createThreadsService } from '@webitel/chat-web-sdk';
 const threadsService = createThreadsService(serviceConfig);
 ```
 
+- [Listing and fetching](#listing-and-fetching)
+- [Members and transfer](#members-and-transfer)
+- [Variables](#variables)
+- [Threads the caller left](#threads-the-caller-left)
+- [Tags](#tags)
+- [Creating threads, counters, CRM contact, bot handover](#creating-threads-counters-crm-contact-bot-handover)
+- [Previews and member permissions](#previews-and-member-permissions)
+
+Sending and history are on the thread too: see [messages](messages.md).
+
+## Listing and fetching
+
+```ts
+const { items, next } = await threadsService.fetchThreads({
+	page: 1,
+	size: 30,
+	unread: true,
+});
+
+const thread = await threadsService.fetchThread(threadId);
+```
+
+| `fetchThreads` param | |
+| --- | --- |
+| `page`, `size`, `sort` | paging; `next` in the response says there is another page |
+| `q` | search text |
+| `types` | `DIRECT` / `GROUP` / `CHANNEL` |
+| `ids`, `contactIds` | only these threads, or threads with these contacts |
+| `unread` | only threads with unread messages |
+| `tags`, `excludeTags` | the caller's [tags](#tags), e.g. `excludeTags: [ThreadTag.Snoozed]` for the main tab |
+| `fields` | return only these fields |
+
+Items are `IThread`, with `members` as `IThreadMember`. New threads arrive on
+the socket as `ThreadCreated`, already an `IThread`; `MemberAdded` /
+`MemberLeft` tell you when the caller joins or leaves one.
+
+## Members and transfer
+
+| Method | Service method | Endpoint |
+| --- | --- | --- |
+| `thread.addMember({ contact, role })` | `addMember(threadId, params)` | `POST /v1/threads/{id}/members` |
+| `thread.removeMember({ id })` / `member.removeFromThread()` | `removeMember(threadId, params)` | `DELETE /v1/threads/{id}/members/{memberId}` |
+| `thread.transfer({ contact, role })` | `transfer(threadId, params)` | `POST /v1/threads/{id}/transfer` |
+
+- `contact` is the IM contact to add (`{ sub, iss }`), `role` a
+  `ThreadMemberRole`.
+- **Transfer** adds the contact and removes the caller in one operation:
+  hand the conversation to a colleague.
+- The other members receive a `ThreadMessage` about the change; the added or
+  removed member receives `MemberAdded` / `MemberLeft`.
+
+## Variables
+
+Thread variables are key/value data attached to a thread, for example by a
+flow or bot.
+
+| Method | Service method | Endpoint |
+| --- | --- | --- |
+| `thread.locateVariables()` | `locateVariables(threadId)` | `GET /v1/threads/{id}/variables` |
+| `thread.setVariables({ variables: [{ key, value }] })` | `setVariables(threadId, params)` | `POST /v1/threads/{id}/variables` |
+| `thread.flushVariables({ keys })` | `flushVariables(threadId, params)` | `DELETE /v1/threads/{id}/variables/flush` |
+| — | `searchVariables({ threadIds?, page?, size? })` | `GET /v1/variables` |
+
+- `setVariables` overwrites keys that exist and adds the rest; `flushVariables`
+  removes the given keys. Both return the thread's variables after the change.
+- Names and values are sent and returned as they are, not case-converted.
+- Changes reach the socket as `VariableSet` / `VariableFlush`, which do not
+  say which thread: refetch the variables you show.
+
+## Threads the caller left
+
+A thread the caller left is an `ILeftThread`: its data and
+`fetchMessageHistory()`, nothing that changes it.
+
+```ts
+const { items, next } = await threadsService.searchLeft({ page: 1, size: 30 });
+
+// one thread by id; null when the caller never left it
+const left = await threadsService.findLeftThread(threadId);
+```
+
+`findLeftThread` pages through `searchLeft` until it finds the thread: the
+gateway has no single-thread call for left threads. `queue` is the queue the
+caller received the thread through, when the backend knows it.
+`createLeftThread(raw, { serviceConfig })` wraps raw data you already have.
+
 ## Tags
 
 Tags are the caller's own: other members do not see them. Each change reaches

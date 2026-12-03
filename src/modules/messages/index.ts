@@ -7,6 +7,7 @@ export {
 } from './messagesService';
 export type {
 	IMessage,
+	IMessageSender,
 	MessageDeleteResponse,
 	MessageEditParams,
 	MessageEditResponse,
@@ -26,7 +27,10 @@ export type {
 	MessageSendInteractiveParams,
 	MessageSendInternalNoteParams,
 	MessageSendLocationParams,
+	MessageSendOptions,
+	MessageSendParams,
 	MessageSendRawResponse,
+	MessageSendResponse,
 	MessageSendTypingParams,
 	MessageSetReactionParams,
 	MessageSetReactionResponse,

@@ -23,9 +23,9 @@ export {
 } from './modules/contacts';
 
 export {
-	// type MessageSendTextParams,
 	createMessagesService, // fetch + instantiate messages (service wrapper)
 	type IMessage, // Message class
+	type IMessageSender, // what IThread and IContact share for sending
 	MessageAttachmentType, // enum for message attachment kinds
 	type MessageDeleteResponse,
 	type MessageEditParams,
@@ -47,7 +47,10 @@ export {
 	type MessageSendInteractiveParams,
 	type MessageSendInternalNoteParams,
 	type MessageSendLocationParams,
+	type MessageSendOptions, // { sendId? } of sendMessage and the other sends
+	type MessageSendParams, // sendMessage: body and attachments
 	type MessageSendRawResponse,
+	type MessageSendResponse,
 	type MessageSendTypingParams,
 	type MessageSetReactionParams,
 	type MessageSetReactionResponse,

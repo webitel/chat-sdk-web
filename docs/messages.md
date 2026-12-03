@@ -14,6 +14,77 @@ import { createMessagesService } from '@webitel/chat-web-sdk';
 const messagesService = createMessagesService(serviceConfig);
 ```
 
+- [Sending](#sending)
+- [History](#history)
+- [Edit, delete, react, read](#edit-delete-react-read)
+- [Typing and reading a thread](#typing-and-reading-a-thread)
+- [Interactive buttons](#interactive-buttons)
+- [Contact cards, locations, interactive messages, notes, forwarding](#contact-cards-locations-interactive-messages-notes-forwarding)
+- [Search and edit history](#search-and-edit-history)
+
+## Sending
+
+`sendMessage(params, { sendId? })` is on every peer (`IThread`, `IContact`).
+A message has an optional text `body` and at most one kind of
+`attachments`:
+
+```ts
+import { MessageAttachmentType } from '@webitel/chat-web-sdk';
+
+await thread.sendMessage({ body: 'Hello' });
+
+await thread.sendMessage({
+	body: 'The contract', // caption, optional
+	attachments: {
+		type: MessageAttachmentType.Documents, // or MessageAttachmentType.Images
+		files: input.files[0], // a File or File[]
+	},
+});
+```
+
+- Files are uploaded to storage first, then sent as one message. Images go
+  out as a document message too: the gateway has no image endpoint (ADR 5).
+  An empty `files` rejects before anything is sent.
+- **`sendId`** is your own id for the send. The server's `ThreadMessage`
+  echo carries it back, so you can replace an optimistic "sending…" bubble
+  with the real message. The [timeline](timeline.md) does this for you.
+- The response carries the new message's `id`. The message itself arrives on
+  the socket as `ThreadMessage`, for the sender too.
+- Other kinds (contact cards, locations, interactive, internal notes) have
+  their own methods: see [below](#contact-cards-locations-interactive-messages-notes-forwarding).
+
+## History
+
+`thread.fetchMessageHistory(params?)` (or
+`messagesService.fetchMessageHistory(threadId, params?)`) returns a page of
+`IMessage`, with cursors to page on.
+
+```ts
+// the newest page
+const page = await thread.fetchMessageHistory({ size: 50 });
+
+// the page before it: older than the oldest message shown
+const older = await thread.fetchMessageHistory({
+	size: 50,
+	cursorId: oldestShown.id,
+	cursorBefore: false,
+});
+```
+
+| Param | |
+| --- | --- |
+| `size` | messages per page |
+| `cursorId` | the message to page from; omit for the newest page |
+| `cursorBefore` | `false`: messages older than the cursor; `true`: newer |
+| `cursorAround` | `size` messages centred on the cursor, ignoring `cursorBefore`: open a search hit in context |
+| `ids`, `senderIds`, `types` | filters |
+
+The response has `items` (order them by `seq` to show them); `nextCursor` /
+`prevCursor`, to continue from the page's oldest / newest message; and
+`updatesCursor`, the cursor to
+[catch up](updates.md) from. A thread the caller has left
+(`ILeftThread`) has the same `fetchMessageHistory`.
+
 ## Edit, delete, react, read
 
 | Message method | Service method | Endpoint | Others receive |

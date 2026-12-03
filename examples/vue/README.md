@@ -1,26 +1,47 @@
 # Chat Web SDK - Vue example
 
-This is a small, clean Vue 3 app that demonstrates how to connect to Webitel IM websocket events using this SDK:
+A Vue 3 chat client built on this SDK:
 
-- `createSocketConfig(...)`
-- `createChatsSocketClient(...)`
-- event subscription via `client.onMessage(...)`
+- **Connect form**: gateway URLs and token, `createSocketConfig` /
+  `createServiceConfig`, `createChatsSocketClient` with reconnect and
+  connection state (`src/composables/use-socket.ts`).
+- **Threads, contacts and account** panels from their services.
+- **Open thread** on `createThreadTimeline` and `createThreadTyping`: history
+  with "load older", optimistic send (a failed one can be discarded), edit,
+  delete, react, mark read, typing indicator
+  (`src/composables/use-active-chat.ts`).
+- **Members and variables** of the open thread, through the entity methods.
+- The caller's own `MemberAdded` / `MemberLeft` events.
 
 ## Prerequisites
 
-1. A running Webitel IM websocket endpoint you can connect to.
+- A Webitel IM gateway: its HTTP API and WebSocket URLs, and an access token.
+- The SDK built from this repository. The example uses features that may not
+  be published yet, so link the local build rather than installing `latest`:
+
+```bash
+# in the repository root
+npm install
+npm run build
+```
+
+```bash
+# in examples/vue
+npm install
+npm link ../..
+```
 
 ## Configure
 
-Create `.env` based on `.env.example` and set at least `VITE_WS_BASE_URL`.
+Copy `.env.example` to `.env` and set `VITE_HTTP_BASE_URL`,
+`VITE_WS_BASE_URL` and, optionally, `VITE_WS_ACCESS_TOKEN`. They only fill the
+connect form; you can type the values there instead.
 
 ## Run
 
-From `chat-web-sdk/examples/vue`:
-
 ```bash
-npm install
 npm run dev
 ```
 
-Then open the URL shown in the terminal. Use the UI to connect and inspect incoming socket events.
+Open the URL Vite prints. After changing the SDK, run `npm run build` in the
+repository root again (or `npm run build:watch` there while you work).
