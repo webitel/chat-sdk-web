@@ -56,6 +56,7 @@ export {
 	type MessageSetReactionResponse,
 } from './modules/messages';
 export {
+	type ChatsSocketAckTarget, // what socket.ack() confirms
 	type ChatsSocketClientOptions,
 	ChatsSocketConnectionStatus,
 	ChatsSocketMessage, // enum for socket message types

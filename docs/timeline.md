@@ -66,6 +66,10 @@ It also carries what the timeline maintains:
 | `catchUp(cursor?)` | `fetchUpdates` from the last cursor seen, merged in; a full reload when the server says `resync`. Runs by itself on `Resync` and after the socket reconnects |
 | `dispose()` | stops listening to the socket; later events change nothing |
 
+After each load and catch-up the timeline acks the newest message as
+delivered (`socket.ack`); live messages the socket acks itself
+([socket](socket.md#delivery-acknowledgements)).
+
 The timeline takes its catch-up cursor from history and from every event's
 `updatesCursor`. It takes `Connected`'s cursor only when it has none yet:
 after a drop, `Connected` arrives before `onReconnected`, and its cursor would

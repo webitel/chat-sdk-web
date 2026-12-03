@@ -36,7 +36,7 @@ export interface ThreadTimelineOptions {
 		'id' | 'serviceConfig' | 'fetchMessageHistory' | 'sendMessage' | 'markRead'
 	>;
 	/** a connected (or connecting) socket client */
-	socket: Pick<IChatsSocketClient, 'onMessage' | 'onReconnected'>;
+	socket: Pick<IChatsSocketClient, 'onMessage' | 'onReconnected' | 'ack'>;
 	/** history page size; default 50 */
 	pageSize?: number;
 }
@@ -124,6 +124,8 @@ export function createThreadTimeline({
 	/** a newer load makes an older one stale */
 	let loadRequest = 0;
 	let lastReadId: string | undefined;
+	/** the newest `seq` acked as delivered; live messages the socket acks itself */
+	let ackedSeq = 0;
 
 	const publish = () => {
 		const next: ThreadTimelineSnapshot = {
@@ -178,6 +180,31 @@ export function createThreadTimeline({
 		};
 	};
 
+	const newestSent = () =>
+		[
+			...state.messages,
+		]
+			.reverse()
+			.find(({ seq }) => seq !== undefined);
+
+	/**
+	 * Fetched messages were not acked by the socket: confirm delivery up to the
+	 * newest one. Tried again on the next load, catch-up or connect while the
+	 * socket is not accepted yet.
+	 */
+	const ackFetched = () => {
+		const seq = newestSent()?.seq;
+		if (disposed || seq === undefined || seq <= ackedSeq) return;
+		if (
+			socket.ack({
+				threadId: thread.id,
+				seq,
+			})
+		) {
+			ackedSeq = seq;
+		}
+	};
+
 	const loadPage = async (older: boolean) => {
 		if (disposed) return;
 		const request = ++loadRequest;
@@ -191,6 +218,7 @@ export function createThreadTimeline({
 					hasOlder,
 				}),
 			);
+			ackFetched();
 			setLoading(false, undefined);
 		} catch (err) {
 			if (request !== loadRequest) return;
@@ -222,6 +250,7 @@ export function createThreadTimeline({
 			let next = state;
 			for (const changes of result.threads) next = applyUpdates(next, changes);
 			setState(next);
+			ackFetched();
 		} catch {
 			// the cursor may be unusable: start over from the newest page
 			await load();
@@ -316,11 +345,7 @@ export function createThreadTimeline({
 	};
 
 	const markRead = async () => {
-		const newest = [
-			...state.messages,
-		]
-			.reverse()
-			.find(({ seq }) => seq !== undefined);
+		const newest = newestSent();
 		if (disposed || !newest || newest.id === lastReadId) return;
 		lastReadId = newest.id;
 		try {
@@ -366,6 +391,8 @@ export function createThreadTimeline({
 					).updatesCursor,
 				);
 			}
+			// a page loaded before the server accepted the socket is acked now
+			ackFetched();
 		}),
 		socket.onMessage(ChatsSocketMessage.Resync, (payload) => {
 			void catchUp(
