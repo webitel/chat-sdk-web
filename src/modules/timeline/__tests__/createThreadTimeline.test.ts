@@ -41,11 +41,19 @@ const setup = (history: MessageModel[] = []) => {
 		id: 'm-server',
 	}));
 	const markRead = vi.fn(async () => {});
+	const sendLocation = vi.fn(async () => ({
+		id: 'm-location',
+	}));
+	const sendContact = vi.fn(async () => ({
+		id: 'm-contact',
+	}));
 	const thread = {
 		id: 't-1',
 		serviceConfig,
 		fetchMessageHistory,
 		sendMessage,
+		sendLocation,
+		sendContact,
 		markRead,
 	} as unknown as ThreadTimelineOptions['thread'];
 	const timeline = createThreadTimeline({
@@ -58,6 +66,7 @@ const setup = (history: MessageModel[] = []) => {
 		timeline,
 		fetchMessageHistory,
 		sendMessage,
+		sendLocation,
 		markRead,
 	};
 };
@@ -237,6 +246,120 @@ describe('createThreadTimeline', () => {
 		expect(ids(timeline)).toEqual([
 			'm-1',
 		]);
+	});
+
+	it('shows a reply with the message it quotes, and sends the reply', async () => {
+		const { timeline, sendMessage } = setup([
+			restMessage('m-1', 1),
+		]);
+		await timeline.load();
+
+		await timeline.send({
+			body: 'yes',
+			replyToMessageId: 'm-1',
+		});
+
+		expect(sendMessage).toHaveBeenCalledWith(
+			{
+				body: 'yes',
+				replyToMessageId: 'm-1',
+			},
+			expect.anything(),
+		);
+		expect(timeline.getSnapshot().messages[1].replyTo).toMatchObject({
+			messageId: 'm-1',
+			body: 'body m-1',
+		});
+	});
+
+	it('sends a location at once, like a message', async () => {
+		const { timeline, sendLocation } = setup();
+		let resolveSend: (value: { id: string }) => void = () => {};
+		sendLocation.mockImplementationOnce(
+			() =>
+				new Promise((resolve) => {
+					resolveSend = resolve;
+				}),
+		);
+
+		const sending = timeline.sendLocation({
+			latitude: 50.45,
+			longitude: 30.52,
+		});
+		expect(timeline.getSnapshot().messages[0]).toMatchObject({
+			type: 'location',
+			status: 'sending',
+		});
+		resolveSend({
+			id: 'm-location',
+		});
+		await sending;
+
+		expect(timeline.getSnapshot().messages[0]).toMatchObject({
+			id: 'm-location',
+			status: 'sent',
+		});
+	});
+
+	it('retries a send the server never got, as it was', async () => {
+		const { timeline, sendMessage } = setup();
+		sendMessage.mockRejectedValueOnce(new Error('offline'));
+		await expect(
+			timeline.send({
+				body: 'hi',
+			}),
+		).rejects.toThrow('offline');
+		const [failed] = timeline.getSnapshot().messages;
+
+		await timeline.retry(failed.id);
+
+		expect(sendMessage).toHaveBeenCalledTimes(2);
+		expect(sendMessage).toHaveBeenLastCalledWith(
+			{
+				body: 'hi',
+			},
+			expect.anything(),
+		);
+		expect(ids(timeline)).toEqual([
+			'm-server',
+		]);
+	});
+
+	it('retries a message the server could not deliver with retryOf, and keeps it until replaced', async () => {
+		const { timeline, sendMessage, socket } = setup([
+			restMessage('m-1', 1),
+		]);
+		await timeline.load();
+		socket.emit(ChatsSocketMessage.MessageStatus, {
+			threadId: 't-1',
+			messageId: 'm-1',
+			status: 'failed',
+			member: peer(),
+		});
+		expect(timeline.getSnapshot().messages[0].status).toBe('failed');
+
+		timeline.discardUnsent('m-1');
+		expect(ids(timeline)).toEqual([
+			'm-1',
+		]);
+
+		await timeline.retry('m-1');
+		expect(sendMessage).toHaveBeenCalledWith(
+			{
+				body: 'body m-1',
+				retryOf: 'm-1',
+			},
+			expect.anything(),
+		);
+		socket.emit(ChatsSocketMessage.MessageDeleted, {
+			id: 'm-1',
+			threadId: 't-1',
+			replacedBy: 'm-server',
+		});
+		expect(ids(timeline)).toEqual([
+			'm-server',
+		]);
+		await expect(timeline.retry('m-server')).rejects.toThrow('has not failed');
 	});
 
 	it('edits, deletes and reacts through the API and shows the result', async () => {

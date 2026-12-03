@@ -117,6 +117,28 @@ describe('createThread', () => {
 		expect(mockSendImageMessage).not.toHaveBeenCalled();
 	});
 
+	it('passes a reply and a retry to whichever send it routes to', async () => {
+		const thread = createThread(rawThread, {
+			serviceConfig,
+		});
+
+		await thread.sendMessage({
+			body: 'yes',
+			replyToMessageId: 'm-0',
+			retryOf: 'm-failed',
+		});
+
+		expect(mockSendTextMessage).toHaveBeenCalledWith({
+			body: 'yes',
+			sendId: undefined,
+			to: {
+				threadId: 'thread-abc',
+			},
+			replyToMessageId: 'm-0',
+			retryOf: 'm-failed',
+		});
+	});
+
 	it('routes image attachments (+ caption) to sendImageMessage', async () => {
 		const thread = createThread(rawThread, {
 			serviceConfig,

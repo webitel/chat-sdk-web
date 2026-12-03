@@ -44,6 +44,7 @@ export {
 	MessageRevisionAction, // enum: CREATED / EDITED / DELETED revisions
 	type MessageSearchParams,
 	type MessageSendContactParams,
+	type MessageSendFiles, // files to upload, or already uploaded ones by reference
 	type MessageSendInteractiveParams,
 	type MessageSendInternalNoteParams,
 	type MessageSendLocationParams,
@@ -54,6 +55,7 @@ export {
 	type MessageSendTypingParams,
 	type MessageSetReactionParams,
 	type MessageSetReactionResponse,
+	type MessageUploadedFile, // a file already in storage, sent by its id
 } from './modules/messages';
 export {
 	type ChatsSocketAckTarget, // what socket.ack() confirms

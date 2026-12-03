@@ -24,6 +24,7 @@ export type {
 	MessageRevision,
 	MessageSearchParams,
 	MessageSendContactParams,
+	MessageSendFiles,
 	MessageSendInteractiveParams,
 	MessageSendInternalNoteParams,
 	MessageSendLocationParams,
@@ -34,4 +35,5 @@ export type {
 	MessageSendTypingParams,
 	MessageSetReactionParams,
 	MessageSetReactionResponse,
+	MessageUploadedFile,
 } from './types/Message.types';
