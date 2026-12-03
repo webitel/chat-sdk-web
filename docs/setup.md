@@ -2,6 +2,7 @@
 
 What every other guide assumes: the two configs, how entities and services
 relate, what the data looks like, and how failures surface.
+Which parts to use for your app: [overview](overview.md).
 
 - [Configs](#configs)
 - [Entities and services](#entities-and-services)

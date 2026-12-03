@@ -67,6 +67,7 @@ await socket.disconnect();
 
 | Guide | Covers |
 | --- | --- |
+| [Overview: what to use when](https://github.com/webitel/chat-sdk-web/blob/main/docs/overview.md) | **start here**: how the parts fit, which to pick for a chat UI, your own store, a badge, scripts; tools that overlap compared |
 | [Setup and conventions](https://github.com/webitel/chat-sdk-web/blob/main/docs/setup.md) | configs and tokens, entities vs services, data shapes, paging, errors, account and contacts |
 | [Socket](https://github.com/webitel/chat-sdk-web/blob/main/docs/socket.md) | events, reconnecting, connection states, catching up, tokens, offline / online, errors |
 | [Thread timeline](https://github.com/webitel/chat-sdk-web/blob/main/docs/timeline.md) | `createThreadTimeline`, `createThreadTyping`, use in React / Vue, the pure update functions for your own store |
