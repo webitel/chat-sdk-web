@@ -133,6 +133,7 @@ export {
 	applyHistoryPage,
 	applySocketEvent,
 	applyUpdates,
+	type ChatMemberChange, // who joined or left, from a membership system message
 	type ChatMessage, // one message shape for history and socket messages (ADR 6)
 	type ChatMessageDocument,
 	type ChatMessageImage,
@@ -140,6 +141,8 @@ export {
 	type ChatMessageReaction,
 	type ChatMessageStatus,
 	type ChatMessageType,
+	type ChatSystemMember,
+	ChatSystemMessageType, // system.type of membership messages: member_added, …
 	createThreadTimeline, // one thread's messages kept up to date (ADR 6)
 	createThreadTyping, // who is typing in a thread, and a throttled notifyTyping
 	createTimelineState,
@@ -155,6 +158,7 @@ export {
 	type TimelineActionResult,
 	type TimelineSocketEvent,
 	toChatMessage,
+	toMemberChange, // the membership change a system message records
 } from './modules/timeline';
 
 export {

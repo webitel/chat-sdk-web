@@ -44,6 +44,7 @@
 - ADDED `timeline.retry(id)` for a `failed` message: one the server never got is sent again as it was, files included; one the server could not deliver is sent with `retryOf`, files by reference, and replaced by the server (`replacedBy`)
 - CHANGED `timeline.discardUnsent(id)` removes only messages the server never got (no `seq`); a message the server could not deliver stays, to retry
 
+- ADDED `toMemberChange(message)` and `ChatSystemMessageType` — reads the `system` message im-thread-service writes for a join, leave or transfer (`member_added`, `member_removed`, `transferred`) as `{ type, member, from? }` with member ids, to render "Ann joined" from the thread's members. `ChatMemberChange` / `ChatSystemMember` types re-exported from the package root
 ### Fixes
 
 - FIX `ChatMessage` documents and images from history carry the storage file id (`fileId`), as the socket does; they carried the gateway's document id, so the same file had different ids on the two wires
@@ -82,6 +83,7 @@
 
 - TEST the socket acks a `ThreadMessage` by envelope id after its subscribers, not other events, frames without an id, with `ackDelivery: false` or after a subscriber disconnected; `ack()` frames and `false` without an accepted socket; the timeline acks fetched history and catch-up once, and retries on `Connected`
 - DOCS `docs/socket.md` "Delivery acknowledgements"; ADR 7
+- TEST `toMemberChange` reads joins, leaves and transfers from wire and camelCased metadata keys, and ignores other messages
 - TEST replies and retries reach every send; files by reference are not uploaded; the timeline shows replies, locations and contact cards at once, retries a never-sent message as it was and a server-failed one with `retryOf` (kept until `replacedBy`), and `discardUnsent` keeps a message the server has
 - TEST REST `editedAt` by revisions (never changed, deleted only, edited then deleted), socket `editedAt` of `0`; `interactiveReply` from `reactedMetadata`, the event and the caller's response (the event's `reactedBy` survives a later response); `replyTo` sender from both wires
 ### Breaking changes
