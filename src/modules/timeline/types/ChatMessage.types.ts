@@ -5,12 +5,14 @@ import type { SocketPeerModel } from '../../socket/types/models/SocketPeerModel.
 export type ChatMessageType = SocketMessageType | 'unknown';
 
 /**
- * Only for messages this client sent: `sending` until the server confirms it,
- * `failed` when the send was rejected. Messages from the server have none.
+ * `sending` until the server confirms a message this client sent; `failed`
+ * when the send was rejected, or when the server could not deliver the
+ * message to a member. Other messages have none.
  */
 export type ChatMessageStatus = 'sending' | 'sent' | 'failed';
 
 export interface ChatMessageImage {
+	/** the storage file id */
 	readonly id?: string;
 	readonly name?: string;
 	readonly mime?: string;
@@ -18,6 +20,7 @@ export interface ChatMessageImage {
 }
 
 export interface ChatMessageDocument {
+	/** the storage file id */
 	readonly id?: string;
 	readonly name?: string;
 	readonly mime?: string;
