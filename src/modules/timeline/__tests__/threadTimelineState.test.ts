@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
 import { ChatsSocketMessage } from '../../socket/enums/ChatsSocketMessage.enum';
-import type { SocketMessageModel } from '../../socket/types/models/SocketMessageModel.types';
 import type { UpdatesThreadChanges } from '../../updates/types/Updates.types';
 import {
 	applyActionResult,
@@ -11,14 +10,7 @@ import {
 	createTimelineState,
 } from '../state/threadTimelineState';
 import type { ChatMessage } from '../types/ChatMessage.types';
-
-const peer = {
-	id: 'mem-1',
-	contact: {
-		sub: 's-1',
-	},
-	role: 'ROLE_MEMBER' as const,
-};
+import { peer, socketMessage } from './helpers/fixtures';
 
 const chat = (id: string, seq: number, extra: Partial<ChatMessage> = {}) =>
 	({
@@ -36,22 +28,6 @@ const pending = (sendId: string, extra: Partial<ChatMessage> = {}) => ({
 	...chat(sendId, 0, extra),
 	seq: undefined,
 	sendId,
-});
-
-const socketMessage = (
-	id: string,
-	seq: number,
-	extra: Partial<SocketMessageModel> = {},
-): SocketMessageModel => ({
-	id,
-	sendId: undefined,
-	threadId: 't-1',
-	sender: peer,
-	createdAt: seq * 1000,
-	body: `body ${id}`,
-	type: 'text',
-	seq,
-	...extra,
 });
 
 const withHistory = (...messages: ChatMessage[]) =>
@@ -193,7 +169,7 @@ describe('socket events', () => {
 			payload: {
 				id: 'm-1',
 				threadId: 't-1',
-				editedBy: peer,
+				editedBy: peer(),
 				body,
 				type: 'text' as const,
 				version,
@@ -217,7 +193,7 @@ describe('socket events', () => {
 			payload: {
 				id: 'm-1',
 				threadId: 't-1',
-				deletedBy: peer,
+				deletedBy: peer(),
 				createdAt: 1000,
 				deletedAt: 5000,
 			},
@@ -237,7 +213,7 @@ describe('socket events', () => {
 				payload: {
 					id: 'm-1',
 					threadId: 't-1',
-					deletedBy: peer,
+					deletedBy: peer(),
 					createdAt: 1000,
 					deletedAt: 5000,
 					replacedBy: 'm-2',
@@ -293,7 +269,7 @@ describe('socket events', () => {
 			payload: {
 				threadId: 't-1',
 				status: name,
-				member: peer,
+				member: peer(),
 				occurredAt: 1,
 				...extra,
 			},
@@ -349,7 +325,7 @@ describe('own actions', () => {
 			payload: {
 				id: 'm-1',
 				threadId: 't-1',
-				editedBy: peer,
+				editedBy: peer(),
 				body: 'older',
 				type: 'text',
 				version: 1,

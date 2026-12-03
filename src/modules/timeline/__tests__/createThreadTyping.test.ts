@@ -1,38 +1,15 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import type { IChatsSocketClientEventSubscriber } from '../../socket/classes/ChatsSocketClient';
+import { createFakeSocketClient } from '../../socket/__tests__/helpers/fakeSocketClient';
 import { ChatsSocketMessage } from '../../socket/enums/ChatsSocketMessage.enum';
 import {
 	createThreadTyping,
 	type ThreadTypingOptions,
 } from '../createThreadTyping';
-
-const peer = (id: string) => ({
-	id,
-	contact: {
-		name: id,
-	},
-	role: 'ROLE_MEMBER' as const,
-});
+import { peer } from './helpers/fixtures';
 
 const setup = () => {
-	const handlers = new Map<string, Set<IChatsSocketClientEventSubscriber>>();
-	const socket = {
-		onMessage: (
-			name: ChatsSocketMessage,
-			cb: IChatsSocketClientEventSubscriber,
-		) => {
-			const set = handlers.get(name) ?? new Set();
-			handlers.set(name, set);
-			set.add(cb);
-			return () => {
-				set.delete(cb);
-			};
-		},
-	};
-	const emit = (name: ChatsSocketMessage, payload: unknown) => {
-		for (const cb of handlers.get(name) ?? []) cb(payload);
-	};
+	const socket = createFakeSocketClient();
 	const sendTyping = vi.fn(async () => {});
 	const typing = createThreadTyping({
 		thread: {
@@ -44,7 +21,7 @@ const setup = () => {
 		resendMs: 4000,
 	});
 	const typingEvent = (from: string, timeoutMs = 5000, threadId = 't-1') =>
-		emit(ChatsSocketMessage.Typing, {
+		socket.emit(ChatsSocketMessage.Typing, {
 			threadId,
 			from: peer(from),
 			timeoutMs,
@@ -53,11 +30,11 @@ const setup = () => {
 		typing.getSnapshot().typing.map(({ member }) => member.id);
 	return {
 		typing,
-		emit,
+		emit: socket.emit,
 		typingEvent,
 		names,
 		sendTyping,
-		handlers,
+		socket,
 	};
 };
 
@@ -133,7 +110,7 @@ describe('createThreadTyping', () => {
 	});
 
 	it('dispose unsubscribes and drops pending expiries', () => {
-		const { typing, typingEvent, handlers } = setup();
+		const { typing, typingEvent, socket } = setup();
 		const listener = vi.fn();
 		typing.subscribe(listener);
 		typingEvent('ann');
@@ -143,11 +120,7 @@ describe('createThreadTyping', () => {
 		vi.advanceTimersByTime(10_000);
 		typingEvent('bob');
 
-		expect(
-			[
-				...handlers.values(),
-			].every((set) => set.size === 0),
-		).toBe(true);
+		expect(socket.listenerCount()).toBe(0);
 		expect(listener).not.toHaveBeenCalled();
 	});
 });

@@ -1,26 +1,18 @@
-import { describe, expect, it, vi } from 'vitest';
-
-import { createServiceConfig } from '../../../../configs';
+import { describe, expect, it } from 'vitest';
+import {
+	mockAxios,
+	testServiceConfig,
+} from '../../../../shared/__tests__/helpers/restTestUtils';
 import { createThread } from '../../../classes/Thread.class';
 import { createThreadsService } from '../../../threadsService';
 import type { ThreadModel } from '../../../types/Thread.types';
 import { snooze } from '../utils/snooze';
 import { unsnooze } from '../utils/unsnooze';
 
-const setup = () =>
-	createServiceConfig({
-		baseUrl: 'https://example.test',
-		accessToken: 'token',
-	});
-
 describe('thread snooze', () => {
 	it('snoozes with POST /v1/threads/{threadId}/snooze', async () => {
-		const serviceConfig = setup();
-		const post = vi
-			.spyOn(serviceConfig.axiosInstance, 'post')
-			.mockResolvedValue({
-				data: {},
-			});
+		const serviceConfig = testServiceConfig();
+		const post = mockAxios(serviceConfig, 'post');
 
 		await snooze(serviceConfig)('t-1');
 
@@ -28,12 +20,8 @@ describe('thread snooze', () => {
 	});
 
 	it('unsnoozes with DELETE /v1/threads/{threadId}/snooze', async () => {
-		const serviceConfig = setup();
-		const remove = vi
-			.spyOn(serviceConfig.axiosInstance, 'delete')
-			.mockResolvedValue({
-				data: {},
-			});
+		const serviceConfig = testServiceConfig();
+		const remove = mockAxios(serviceConfig, 'delete');
 
 		await unsnooze(serviceConfig)('t-1');
 
@@ -41,17 +29,13 @@ describe('thread snooze', () => {
 	});
 
 	it('adds a tag with POST /v1/threads/{threadId}/tags', async () => {
-		const serviceConfig = setup();
-		const post = vi
-			.spyOn(serviceConfig.axiosInstance, 'post')
-			.mockResolvedValue({
-				data: {
-					id: 'tag-1',
-					tag: 'vip_customer',
-					thread_id: 't-1',
-					created_at: '1700000000000',
-				},
-			});
+		const serviceConfig = testServiceConfig();
+		const post = mockAxios(serviceConfig, 'post', {
+			id: 'tag-1',
+			tag: 'vip_customer',
+			thread_id: 't-1',
+			created_at: '1700000000000',
+		});
 
 		const result = await createThreadsService(serviceConfig).addTag(
 			't-1',
@@ -70,12 +54,8 @@ describe('thread snooze', () => {
 	});
 
 	it('removes a tag by name, encoded, and by id', async () => {
-		const serviceConfig = setup();
-		const remove = vi
-			.spyOn(serviceConfig.axiosInstance, 'delete')
-			.mockResolvedValue({
-				data: {},
-			});
+		const serviceConfig = testServiceConfig();
+		const remove = mockAxios(serviceConfig, 'delete');
 		const service = createThreadsService(serviceConfig);
 
 		await service.removeTag('t-1', 'call back');
@@ -89,14 +69,12 @@ describe('thread snooze', () => {
 	});
 
 	it('searches tags with GET /v1/tags, names as sent', async () => {
-		const serviceConfig = setup();
-		const get = vi.spyOn(serviceConfig.axiosInstance, 'get').mockResolvedValue({
-			data: {
-				tags: [
-					'vip_customer',
-				],
-				next: true,
-			},
+		const serviceConfig = testServiceConfig();
+		const get = mockAxios(serviceConfig, 'get', {
+			tags: [
+				'vip_customer',
+			],
+			next: true,
 		});
 
 		const result = await createThreadsService(serviceConfig).searchTags({
@@ -119,17 +97,9 @@ describe('thread snooze', () => {
 	});
 
 	it('a thread snoozes, unsnoozes, adds and removes its own tags', async () => {
-		const serviceConfig = setup();
-		const post = vi
-			.spyOn(serviceConfig.axiosInstance, 'post')
-			.mockResolvedValue({
-				data: {},
-			});
-		const remove = vi
-			.spyOn(serviceConfig.axiosInstance, 'delete')
-			.mockResolvedValue({
-				data: {},
-			});
+		const serviceConfig = testServiceConfig();
+		const post = mockAxios(serviceConfig, 'post');
+		const remove = mockAxios(serviceConfig, 'delete');
 		const thread = createThread(
 			{
 				id: 't-1',

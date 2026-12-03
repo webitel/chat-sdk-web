@@ -1,13 +1,12 @@
-import { describe, expect, it, vi } from 'vitest';
-
-import { createServiceConfig } from '../../configs';
+import { describe, expect, it } from 'vitest';
+import {
+	mockAxios,
+	testServiceConfig,
+} from '../../shared/__tests__/helpers/restTestUtils';
 import { createMessagesService } from '../messagesService';
 
 const setup = () => {
-	const serviceConfig = createServiceConfig({
-		baseUrl: 'https://example.test',
-		accessToken: 'token',
-	});
+	const serviceConfig = testServiceConfig();
 	return {
 		serviceConfig,
 		service: createMessagesService(serviceConfig),
@@ -17,15 +16,11 @@ const setup = () => {
 describe('message actions', () => {
 	it('edits with PATCH /v1/messages/{id} and camelCases the response', async () => {
 		const { serviceConfig, service } = setup();
-		const patch = vi
-			.spyOn(serviceConfig.axiosInstance, 'patch')
-			.mockResolvedValue({
-				data: {
-					id: 'm-1',
-					edited_at: '1700000000000',
-					version: 2,
-				},
-			});
+		const patch = mockAxios(serviceConfig, 'patch', {
+			id: 'm-1',
+			edited_at: '1700000000000',
+			version: 2,
+		});
 
 		const result = await service.editMessage('m-1', {
 			body: 'fixed_typo',
@@ -43,22 +38,18 @@ describe('message actions', () => {
 
 	it('deletes with POST /v1/messages/delete, ids sent and returned as they are', async () => {
 		const { serviceConfig, service } = setup();
-		const post = vi
-			.spyOn(serviceConfig.axiosInstance, 'post')
-			.mockResolvedValue({
-				data: {
-					deleted_ids: [
-						'm_1',
-					],
-					skipped: [
-						{
-							id: 'm_2',
-							reason: 'NOT_AUTHOR',
-						},
-					],
-					deleted_at: '1700000000000',
+		const post = mockAxios(serviceConfig, 'post', {
+			deleted_ids: [
+				'm_1',
+			],
+			skipped: [
+				{
+					id: 'm_2',
+					reason: 'NOT_AUTHOR',
 				},
-			});
+			],
+			deleted_at: '1700000000000',
+		});
 
 		const result = await service.deleteMessages([
 			'm_1',
@@ -87,15 +78,11 @@ describe('message actions', () => {
 
 	it('reacts with POST /v1/messages/{id}/reaction in snake_case', async () => {
 		const { serviceConfig, service } = setup();
-		const post = vi
-			.spyOn(serviceConfig.axiosInstance, 'post')
-			.mockResolvedValue({
-				data: {
-					action: 'SET',
-					emoji: '👍',
-					reacted_at: '1700000000000',
-				},
-			});
+		const post = mockAxios(serviceConfig, 'post', {
+			action: 'SET',
+			emoji: '👍',
+			reacted_at: '1700000000000',
+		});
 
 		const result = await service.setReaction('m-1', {
 			emoji: '👍',
@@ -115,11 +102,7 @@ describe('message actions', () => {
 
 	it('marks read with POST /v1/threads/{threadId}/read', async () => {
 		const { serviceConfig, service } = setup();
-		const post = vi
-			.spyOn(serviceConfig.axiosInstance, 'post')
-			.mockResolvedValue({
-				data: {},
-			});
+		const post = mockAxios(serviceConfig, 'post');
 
 		await service.markRead('t-1', {
 			upToSeq: '42',
@@ -132,11 +115,7 @@ describe('message actions', () => {
 
 	it('sends typing with POST /v1/threads/{threadId}/typing', async () => {
 		const { serviceConfig, service } = setup();
-		const post = vi
-			.spyOn(serviceConfig.axiosInstance, 'post')
-			.mockResolvedValue({
-				data: {},
-			});
+		const post = mockAxios(serviceConfig, 'post');
 
 		await service.sendTyping('t-1', {
 			previewText: 'Hel',
@@ -153,15 +132,11 @@ describe('message actions', () => {
 
 	it('sends a button press with POST /v1/messages/interactive/{id}/callback', async () => {
 		const { serviceConfig, service } = setup();
-		const post = vi
-			.spyOn(serviceConfig.axiosInstance, 'post')
-			.mockResolvedValue({
-				data: {
-					button_code: 'yes_please',
-					in_reply_to: 'm-1',
-					reacted_at: '1700000000000',
-				},
-			});
+		const post = mockAxios(serviceConfig, 'post', {
+			button_code: 'yes_please',
+			in_reply_to: 'm-1',
+			reacted_at: '1700000000000',
+		});
 
 		const result = await service.sendInteractiveCallback('m-1', {
 			buttonCode: 'yes_please',

@@ -1,28 +1,19 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
-import { createServiceConfig } from '../../configs';
 import { createContact } from '../../contacts/classes/Contact.class';
 import type { ContactModel } from '../../contacts/types/Contact.types';
+import {
+	mockAxios,
+	testServiceConfig,
+} from '../../shared/__tests__/helpers/restTestUtils';
 import { createThread } from '../../threads/classes/Thread.class';
 import type { ThreadModel } from '../../threads/types/Thread.types';
 import { createMessage } from '../classes/Message.class';
 import { createMessagesService } from '../messagesService';
 import type { MessageModel } from '../types/Message.types';
 
-const serviceConfig = createServiceConfig({
-	baseUrl: 'https://example.test',
-	accessToken: 'token',
-});
+const serviceConfig = testServiceConfig();
 const service = createMessagesService(serviceConfig);
-
-const spyPost = (data: unknown = {}) =>
-	vi.spyOn(serviceConfig.axiosInstance, 'post').mockResolvedValue({
-		data,
-	});
-
-afterEach(() => {
-	vi.restoreAllMocks();
-});
 
 describe('message kinds', () => {
 	it.each([
@@ -43,7 +34,7 @@ describe('message kinds', () => {
 			'/v1/messages/internal',
 		],
 	] as const)('%s posts to %s, keeping metadata keys as given', async (method, url) => {
-		const post = spyPost({
+		const post = mockAxios(serviceConfig, 'post', {
 			id: 'm-1',
 			to: {
 				thread_id: 't-1',
@@ -78,7 +69,7 @@ describe('message kinds', () => {
 	});
 
 	it('forwards with POST /v1/messages/forward, ids as sent', async () => {
-		const post = spyPost({
+		const post = mockAxios(serviceConfig, 'post', {
 			ids: [
 				'copy_1',
 			],
@@ -137,7 +128,7 @@ describe('peer senders', () => {
 	);
 
 	it('a thread sends contact cards, locations, interactive messages and notes to itself', async () => {
-		const post = spyPost();
+		const post = mockAxios(serviceConfig, 'post');
 
 		await thread.sendContact(
 			{
@@ -184,7 +175,7 @@ describe('peer senders', () => {
 	});
 
 	it('a contact sends to itself as the peer', async () => {
-		const post = spyPost();
+		const post = mockAxios(serviceConfig, 'post');
 
 		await contact.sendLocation({
 			latitude: 1,
@@ -204,7 +195,7 @@ describe('peer senders', () => {
 	});
 
 	it('a message forwards itself', async () => {
-		const post = spyPost();
+		const post = mockAxios(serviceConfig, 'post');
 		const message = createMessage(
 			{
 				id: 'm-1',

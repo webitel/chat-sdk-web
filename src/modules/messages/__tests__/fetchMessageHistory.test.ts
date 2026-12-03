@@ -1,6 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-
-import { createServiceConfig } from '../../configs';
+import {
+	mockAxios,
+	testServiceConfig,
+} from '../../shared/__tests__/helpers/restTestUtils';
 import { getMessagesService } from '../api/Messages.api';
 import { fetchMessageHistory } from '../utils/fetchMessageHistory';
 
@@ -10,10 +12,7 @@ vi.mock('../api/Messages.api', () => ({
 
 const mockGetMessageHistory = vi.fn();
 
-const serviceConfig = createServiceConfig({
-	baseUrl: 'https://example.test',
-	accessToken: 'token',
-});
+const serviceConfig = testServiceConfig();
 
 beforeEach(() => {
 	vi.mocked(getMessagesService).mockReturnValue({
@@ -86,14 +85,9 @@ describe('getMessagesService().getMessageHistory', () => {
 			await vi.importActual<typeof import('../api/Messages.api')>(
 				'../api/Messages.api',
 			);
-		const config = createServiceConfig({
-			baseUrl: 'https://example.test',
-			accessToken: 'token',
-		});
-		const get = vi.spyOn(config.axiosInstance, 'get').mockResolvedValue({
-			data: {
-				items: [],
-			},
+		const config = testServiceConfig();
+		const get = mockAxios(config, 'get', {
+			items: [],
 		});
 
 		await getRealMessagesService(config).getMessageHistory('thread-1', {

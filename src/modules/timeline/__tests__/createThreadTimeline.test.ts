@@ -1,31 +1,22 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
-import { createServiceConfig } from '../../configs';
 import type {
 	MessageHistorySearchResult,
 	MessageModel,
 } from '../../messages/types/Message.types';
-import type { IChatsSocketClientEventSubscriber } from '../../socket/classes/ChatsSocketClient';
+import {
+	mockAxios,
+	testServiceConfig,
+} from '../../shared/__tests__/helpers/restTestUtils';
+import { createFakeSocketClient } from '../../socket/__tests__/helpers/fakeSocketClient';
 import { ChatsSocketMessage } from '../../socket/enums/ChatsSocketMessage.enum';
-import type { ChatsSocketReconnectedPayload } from '../../socket/types/ChatsSocketConnectionState.types';
-import type { SocketMessageModel } from '../../socket/types/models/SocketMessageModel.types';
 import {
 	createThreadTimeline,
 	type ThreadTimelineOptions,
 } from '../createThreadTimeline';
+import { peer, socketMessage } from './helpers/fixtures';
 
-const serviceConfig = createServiceConfig({
-	baseUrl: 'https://example.test',
-	accessToken: 'token',
-});
-
-const peer = {
-	id: 'mem-1',
-	contact: {
-		sub: 's-1',
-	},
-	role: 'ROLE_MEMBER' as const,
-};
+const serviceConfig = testServiceConfig();
 
 const restMessage = (id: string, seq: number) =>
 	({
@@ -37,61 +28,8 @@ const restMessage = (id: string, seq: number) =>
 		createdAt: String(seq * 1000),
 	}) as MessageModel;
 
-const socketMessage = (
-	id: string,
-	seq: number,
-	extra: Partial<SocketMessageModel> = {},
-): SocketMessageModel => ({
-	id,
-	sendId: undefined,
-	threadId: 't-1',
-	sender: peer,
-	createdAt: seq * 1000,
-	body: `body ${id}`,
-	type: 'text',
-	seq,
-	...extra,
-});
-
-/** a socket client the test drives: emit events, fire a reconnect */
-const fakeSocket = () => {
-	const handlers = new Map<string, Set<IChatsSocketClientEventSubscriber>>();
-	const reconnected = new Set<(p: ChatsSocketReconnectedPayload) => void>();
-	return {
-		onMessage: vi.fn(
-			(name: ChatsSocketMessage, cb: IChatsSocketClientEventSubscriber) => {
-				const set = handlers.get(name) ?? new Set();
-				handlers.set(name, set);
-				set.add(cb);
-				return () => {
-					set.delete(cb);
-				};
-			},
-		),
-		onReconnected: vi.fn((cb: (p: ChatsSocketReconnectedPayload) => void) => {
-			reconnected.add(cb);
-			return () => {
-				reconnected.delete(cb);
-			};
-		}),
-		emit: (name: ChatsSocketMessage, payload: unknown) => {
-			for (const cb of handlers.get(name) ?? []) cb(payload);
-		},
-		reconnect: () => {
-			for (const cb of reconnected)
-				cb({
-					attempt: 1,
-				});
-		},
-		listenerCount: () =>
-			[
-				...handlers.values(),
-			].reduce((n, set) => n + set.size, 0) + reconnected.size,
-	};
-};
-
 const setup = (history: MessageModel[] = []) => {
-	const socket = fakeSocket();
+	const socket = createFakeSocketClient();
 	const fetchMessageHistory = vi.fn(
 		async (): Promise<MessageHistorySearchResult> =>
 			({
@@ -126,10 +64,6 @@ const setup = (history: MessageModel[] = []) => {
 
 const ids = (timeline: ReturnType<typeof setup>['timeline']) =>
 	timeline.getSnapshot().messages.map(({ id }) => id);
-
-afterEach(() => {
-	vi.restoreAllMocks();
-});
 
 describe('createThreadTimeline', () => {
 	it('loads the newest page as ChatMessages and tells subscribers', async () => {
@@ -215,7 +149,7 @@ describe('createThreadTimeline', () => {
 		socket.emit(ChatsSocketMessage.MessageEdited, {
 			id: 'm-1',
 			threadId: 't-1',
-			editedBy: peer,
+			editedBy: peer(),
 			body: 'edited',
 			type: 'text',
 			version: 1,
@@ -310,12 +244,10 @@ describe('createThreadTimeline', () => {
 			restMessage('m-1', 1),
 		]);
 		await timeline.load();
-		vi.spyOn(serviceConfig.axiosInstance, 'patch').mockResolvedValue({
-			data: {
-				id: 'm-1',
-				edited_at: '9000',
-				version: 2,
-			},
+		mockAxios(serviceConfig, 'patch', {
+			id: 'm-1',
+			edited_at: '9000',
+			version: 2,
 		});
 		const post = vi
 			.spyOn(serviceConfig.axiosInstance, 'post')
@@ -387,26 +319,22 @@ describe('createThreadTimeline', () => {
 		socket.emit(ChatsSocketMessage.Connected, {
 			updatesCursor: 'cursor-9',
 		});
-		const post = vi
-			.spyOn(serviceConfig.axiosInstance, 'post')
-			.mockResolvedValue({
-				data: {
-					cursor: 'cursor-3',
-					threads: [
+		const post = mockAxios(serviceConfig, 'post', {
+			cursor: 'cursor-3',
+			threads: [
+				{
+					thread_id: 't-1',
+					messages: [
 						{
-							thread_id: 't-1',
-							messages: [
-								{
-									id: 'm-3',
-									type: 1,
-									seq: '3',
-									created_at: '3000',
-								},
-							],
+							id: 'm-3',
+							type: 1,
+							seq: '3',
+							created_at: '3000',
 						},
 					],
 				},
-			});
+			],
+		});
 
 		socket.reconnect();
 		await vi.waitFor(() => {
@@ -428,11 +356,9 @@ describe('createThreadTimeline', () => {
 			restMessage('m-1', 1),
 		]);
 		await timeline.load();
-		vi.spyOn(serviceConfig.axiosInstance, 'post').mockResolvedValue({
-			data: {
-				cursor: 'cursor-5',
-				resync: true,
-			},
+		mockAxios(serviceConfig, 'post', {
+			cursor: 'cursor-5',
+			resync: true,
 		});
 
 		socket.emit(ChatsSocketMessage.Resync, {

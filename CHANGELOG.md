@@ -47,6 +47,7 @@
 - `examples/vue`: the open thread runs on `createThreadTimeline` and `createThreadTyping`. The demo's own event handling, edit versions, catch-up cursor and typing timers are gone (`use-active-chat.ts` 409 → 236 lines); messages are `ChatMessage`s with reactions, tombstones, `sending` / `failed` status and "Load older messages"
 - `examples/vue`: edit, delete and react from a message's hover menu, interactive callback buttons, typing sent while composing (at most every 4s), the open thread marked read, and `fetchUpdates` on `Resync` / `onReconnected` instead of reloading history. Also fixes the example's type errors when adding a member
 - DOCS `docs/socket.md` points at the sending-side methods
+- TEST shared helpers: `testServiceConfig` / `mockAxios` for REST suites, `createFakeSocketClient` for code that subscribes to the socket, and timeline `peer` / `socketMessage` fixtures; `restoreMocks` in `vitest.config.ts` replaces each suite's `afterEach(vi.restoreAllMocks)`
 - TEST both history fetches send the cursor as dotted `cursor.*` params
 - TEST typing: expiry per member and refresh, ended by the member's message, other threads ignored, throttled sends, `dispose`
 - TEST the timeline loads and pages history, applies its thread's events only, sends optimistically (echo first or response first, failure, discard), acts through the API, marks read once, catches up from the last cursor (not `Connected`'s) or reloads on `resync`, and stops listening on `dispose`

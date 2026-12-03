@@ -1,21 +1,15 @@
-import { describe, expect, it, vi } from 'vitest';
-
-import { createServiceConfig } from '../../configs';
+import { describe, expect, it } from 'vitest';
+import {
+	mockAxios,
+	testServiceConfig,
+} from '../../shared/__tests__/helpers/restTestUtils';
 import { fetchLeftThreadMessageHistory } from '../utils/fetchLeftThreadMessageHistory';
-
-const setup = () =>
-	createServiceConfig({
-		baseUrl: 'https://example.test',
-		accessToken: 'token',
-	});
 
 describe('fetchLeftThreadMessageHistory', () => {
 	it('reads GET /v1/threads/{threadId}/left_threads/messages with snake_case params and a dotted cursor', async () => {
-		const serviceConfig = setup();
-		const get = vi.spyOn(serviceConfig.axiosInstance, 'get').mockResolvedValue({
-			data: {
-				items: [],
-			},
+		const serviceConfig = testServiceConfig();
+		const get = mockAxios(serviceConfig, 'get', {
+			items: [],
 		});
 
 		await fetchLeftThreadMessageHistory(serviceConfig, 't-1', {
@@ -42,20 +36,18 @@ describe('fetchLeftThreadMessageHistory', () => {
 	});
 
 	it('wraps items in Message instances and camel-cases the cursor', async () => {
-		const serviceConfig = setup();
-		vi.spyOn(serviceConfig.axiosInstance, 'get').mockResolvedValue({
-			data: {
-				items: [
-					{
-						id: 'm-1',
-					},
-					{
-						id: 'm-2',
-					},
-				],
-				next_cursor: {
-					cursor_id: 'c1',
+		const serviceConfig = testServiceConfig();
+		mockAxios(serviceConfig, 'get', {
+			items: [
+				{
+					id: 'm-1',
 				},
+				{
+					id: 'm-2',
+				},
+			],
+			next_cursor: {
+				cursor_id: 'c1',
 			},
 		});
 
@@ -72,10 +64,8 @@ describe('fetchLeftThreadMessageHistory', () => {
 	});
 
 	it('normalises missing items to an empty list', async () => {
-		const serviceConfig = setup();
-		vi.spyOn(serviceConfig.axiosInstance, 'get').mockResolvedValue({
-			data: {},
-		});
+		const serviceConfig = testServiceConfig();
+		mockAxios(serviceConfig, 'get');
 
 		const result = await fetchLeftThreadMessageHistory(serviceConfig, 't-1');
 
