@@ -35,6 +35,8 @@
 - ADDED `MessageEditParams`, `MessageEditResponse`, `MessageDeleteResponse`, `MessageSetReactionParams`, `MessageSetReactionResponse`, `MessageReadParams`, `MessageReadTarget`, `MessageSendTypingParams`, `MessageInteractiveCallbackParams`, `MessageInteractiveCallbackResponse`, `MessagePeer`, `MessageSendContactParams`, `MessageSendLocationParams`, `MessageSendInteractiveParams`, `MessageSendInternalNoteParams`, `MessageSendRawResponse`, `MessageForwardRequest`, `MessageForwardResponse` types — re-exported from the package root
 - ADDED `docs/messages.md`
 - ADDED `MessageSendParams`, `MessageSendOptions`, `MessageSendResponse` and `IMessageSender` types — re-exported from the package root, for code that calls `sendMessage` or takes any peer
+- ADDED delivery acks: the socket client acks every `ThreadMessage` to the server after its subscribers ran (`{ type: 'ack', event_id }`), so messages reach `delivered` and recipients with the chat open no longer get pushes for them. **On by default**; `ackDelivery: false` turns it off. `socket.ack({ eventId } | { threadId, seq })` confirms fetched messages by hand and returns `false` without an accepted socket. `ChatsSocketAckTarget` type re-exported from the package root. ADR 7
+- ADDED `createThreadTimeline` acks its thread's newest `seq` as delivered after every load and catch-up (again on `Connected` if the socket was not accepted yet); its `socket` option now also needs `ack`
 
 ### Fixes
 
@@ -67,6 +69,8 @@
 
 ## [0.0.24] - 2026-12-01
 
+- TEST the socket acks a `ThreadMessage` by envelope id after its subscribers, not other events, frames without an id, with `ackDelivery: false` or after a subscriber disconnected; `ack()` frames and `false` without an accepted socket; the timeline acks fetched history and catch-up once, and retries on `Connected`
+- DOCS `docs/socket.md` "Delivery acknowledgements"; ADR 7
 ### Breaking changes
 
 - CHANGED `ChatsSocketMessage.ThreadMessage` hands out an `ISocketMessage` instead of an `IMessage`: it always carried the socket's shape (`createdAt` / `editedAt` as Unix ms numbers, `type` as `text` / `image` / …, `sender` as a peer), which the REST `IMessage` type hid. History still returns `IMessage`

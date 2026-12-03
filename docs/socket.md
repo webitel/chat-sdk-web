@@ -13,6 +13,7 @@ connected, and hands you typed events.
 - [Catching up after a reconnect](#catching-up-after-a-reconnect)
 - [Access tokens](#access-tokens)
 - [Browser offline / online](#browser-offline--online)
+- [Delivery acknowledgements](#delivery-acknowledgements)
 - [Errors](#errors)
 - [Upgrading from 0.0.19](#upgrading-from-0019)
 - [FAQ](#faq)
@@ -114,6 +115,7 @@ Everything besides the two configs is optional.
 | `reconnect.maxDelay`     | `30000` | The wait doubles per failed attempt, up to this.                                                                                                             |
 | `connectTimeout`         | `10000` | An attempt the server has not accepted within this many ms fails (and is retried). Includes resolving the token getter. `0` or `Infinity` turns it off.      |
 | `followBrowserNetwork`   | `false` | React to the browser's `offline` / `online` events right away. See [below](#browser-offline--online).                                                        |
+| `ackDelivery`            | `true`  | Ack every `ThreadMessage` to the server, so it counts as delivered. See [below](#delivery-acknowledgements).                                                  |
 
 ## Connection states
 
@@ -229,6 +231,35 @@ look `connected` for a while. With `followBrowserNetwork: true`:
 Listeners are added on `connect()` / `reconnect()` and removed on
 `disconnect()`. Where there is no browser `window` (Node, SSR, workers, React
 Native) the option has no effect.
+
+## Delivery acknowledgements
+
+The server marks a message **delivered** to a member only when one of the
+member's sockets acknowledges it. Until then the sender sees no `delivered`
+status, and after a timeout the server sends the member a push notification
+for it.
+
+- **Live messages are acked for you.** After your `ThreadMessage`
+  subscribers have run, the client sends the frame's ack. Pass
+  `ackDelivery: false` for a client that must not confirm delivery, such as
+  a supervisor watching other people's chats.
+- **Fetched messages** (history, `fetchUpdates` after a reconnect) never
+  came over the socket. Confirm them with `socket.ack({ threadId, seq })`:
+  everything in the thread up to that `seq` counts as delivered. The
+  [thread timeline](timeline.md) does this for its thread after every load
+  and catch-up.
+- `ack()` returns `false`, and sends nothing, while the socket is not
+  connected and accepted by the server. Try again after the next
+  `Connected`.
+
+Delivery is not reading: mark messages read with `markRead()`
+([messages](messages.md)).
+
+```ts
+const page = await thread.fetchMessageHistory({ size: 50 });
+const newest = Math.max(...page.items.map(({ seq }) => Number(seq)));
+socket.ack({ threadId: thread.id, seq: newest });
+```
 
 ## Unsubscribing
 

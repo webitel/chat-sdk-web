@@ -288,6 +288,38 @@ describe('createThreadTimeline', () => {
 		});
 	});
 
+	it('acks fetched history as delivered up to its newest seq, once', async () => {
+		const { timeline, socket } = setup([
+			restMessage('m-2', 2),
+			restMessage('m-1', 1),
+		]);
+
+		await timeline.load();
+		await timeline.load();
+
+		expect(socket.ack).toHaveBeenCalledOnce();
+		expect(socket.ack).toHaveBeenCalledWith({
+			threadId: 't-1',
+			seq: 2,
+		});
+	});
+
+	it('acks a page loaded before the socket was accepted once it connects', async () => {
+		const { timeline, socket } = setup([
+			restMessage('m-1', 1),
+		]);
+		socket.ack.mockReturnValueOnce(false);
+
+		await timeline.load();
+		socket.emit(ChatsSocketMessage.Connected, {});
+
+		expect(socket.ack).toHaveBeenCalledTimes(2);
+		expect(socket.ack).toHaveBeenLastCalledWith({
+			threadId: 't-1',
+			seq: 1,
+		});
+	});
+
 	it('marks read up to the newest message once', async () => {
 		const { timeline, markRead } = setup([
 			restMessage('m-1', 1),
@@ -349,6 +381,11 @@ describe('createThreadTimeline', () => {
 			cursor: 'cursor-2',
 		});
 		expect(fetchMessageHistory).toHaveBeenCalledOnce();
+		// what was missed is delivered now; m-2 came live, acked by the socket
+		expect(socket.ack).toHaveBeenLastCalledWith({
+			threadId: 't-1',
+			seq: 3,
+		});
 	});
 
 	it('reloads the newest page when the catch-up says resync', async () => {

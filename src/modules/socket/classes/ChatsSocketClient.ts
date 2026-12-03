@@ -40,7 +40,24 @@ export interface IChatsSocketClient {
 	onReconnected: (
 		callback: IChatsSocketClientReconnectedSubscriber,
 	) => ChatsSocketUnsubscribe;
+	/**
+	 * Confirms delivery to the server. Live messages are acked by the client
+	 * itself (`ackDelivery`); call this for messages fetched over REST, by
+	 * thread and `seq`: everything up to that `seq` counts as delivered.
+	 * Returns `false` when the socket is not connected and accepted.
+	 */
+	ack: (target: ChatsSocketAckTarget) => boolean;
 }
+
+/** What `ack()` confirms: one live event by its envelope id, or a thread up to a `seq`. */
+export type ChatsSocketAckTarget =
+	| {
+			eventId: string;
+	  }
+	| {
+			threadId: string;
+			seq: number;
+	  };
 
 /** Removes the subscriber it was returned for; calling it again does nothing. */
 export type ChatsSocketUnsubscribe = () => void;
@@ -70,6 +87,9 @@ class ChatsSocketClient implements IChatsSocketClient {
 	/** attempts made for the current outage */
 	private attempt = 0;
 	private network: BrowserNetworkWatcher | null;
+	private ackDelivery: boolean;
+	/** the socket the server accepted (`connectedEvent`); commands go only to it */
+	private acceptedSocket: WebSocket | null = null;
 
 	private wsConnectionState: ChatsSocketConnectionStatus =
 		ChatsSocketConnectionStatus.Idle;
@@ -80,7 +100,9 @@ class ChatsSocketClient implements IChatsSocketClient {
 		connectTimeout = DEFAULT_CONNECT_TIMEOUT,
 		reconnect,
 		followBrowserNetwork = false,
+		ackDelivery = true,
 	}: ChatsSocketClientOptions) {
+		this.ackDelivery = ackDelivery;
 		this.socketConfig = socketConfig;
 		this.serviceConfig = serviceConfig;
 		this.connectTimeout = toConnectTimeout(connectTimeout);
@@ -211,6 +233,7 @@ class ChatsSocketClient implements IChatsSocketClient {
 				const attempt = this.attempt;
 				if (answers) {
 					answered = true;
+					this.acceptedSocket = socket;
 					this.markAnswered();
 					resolve();
 				}
@@ -218,6 +241,17 @@ class ChatsSocketClient implements IChatsSocketClient {
 				notifySafely(() => {
 					this.emitter.emit(message.eventName, message.eventPayload);
 				});
+
+				// delivered once the app has had it; a subscriber may have dropped the socket
+				if (
+					this.ackDelivery &&
+					message.eventName === ChatsSocketMessage.ThreadMessage &&
+					message.envelopeId
+				) {
+					this.ack({
+						eventId: message.envelopeId,
+					});
+				}
 
 				// last, and only if no subscriber dropped or replaced the socket meanwhile
 				if (answers && isRetry && socket === this.ws) {
@@ -270,20 +304,27 @@ class ChatsSocketClient implements IChatsSocketClient {
 	}
 
 	/** Parse failures are reported as an SDK `Error` message and dropped. */
-	private parseMessage(
-		event: MessageEvent,
-	): ReturnType<typeof processSocketEventPayload> | null {
+	private parseMessage(event: MessageEvent):
+		| (ReturnType<typeof processSocketEventPayload> & {
+				/** the frame's envelope id, which a live client acks by */
+				envelopeId?: string;
+		  })
+		| null {
 		try {
 			const frame = JSON.parse(event.data) as {
+				id?: string;
 				payload?: Record<string, unknown>;
 			};
 
-			return processSocketEventPayload(
-				camelizeSocketPayload(frame.payload ?? {}),
-				{
-					serviceConfig: this.serviceConfig,
-				},
-			);
+			return {
+				...processSocketEventPayload(
+					camelizeSocketPayload(frame.payload ?? {}),
+					{
+						serviceConfig: this.serviceConfig,
+					},
+				),
+				envelopeId: typeof frame.id === 'string' ? frame.id : undefined,
+			};
 		} catch (err) {
 			notifySafely(() => {
 				this.emitter.emit(ChatsSocketMessage.Error, {
@@ -317,6 +358,7 @@ class ChatsSocketClient implements IChatsSocketClient {
 		}
 		// cleared before close(): the socket's own close event must read as stale
 		this.ws = null;
+		this.acceptedSocket = null;
 		socket.close();
 	}
 
@@ -357,6 +399,28 @@ class ChatsSocketClient implements IChatsSocketClient {
 		this.attempt = 0;
 		this.dropSocket(new Error('socket disconnected'));
 		this.setConnectionState(ChatsSocketConnectionStatus.Disconnected);
+	}
+
+	ack(target: ChatsSocketAckTarget): boolean {
+		const socket = this.ws;
+		if (!socket || socket !== this.acceptedSocket) {
+			return false;
+		}
+		socket.send(
+			JSON.stringify(
+				'eventId' in target
+					? {
+							type: 'ack',
+							event_id: target.eventId,
+						}
+					: {
+							type: 'ack',
+							thread_id: target.threadId,
+							seq: target.seq,
+						},
+			),
+		);
+		return true;
 	}
 
 	onMessage(

@@ -1,4 +1,5 @@
 import {
+	type ChatsSocketAckTarget,
 	type ChatsSocketUnsubscribe,
 	createChatsSocketClient,
 	type IChatsSocketClient,
@@ -35,6 +36,7 @@ import type {
 import type { SocketThreadModel } from './types/models/SocketThreadModel.types';
 
 export {
+	type ChatsSocketAckTarget,
 	type ChatsSocketClientOptions,
 	ChatsSocketConnectionStatus,
 	ChatsSocketMessage,

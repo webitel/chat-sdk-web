@@ -1,6 +1,7 @@
 import { vi } from 'vitest';
 
 import type {
+	ChatsSocketAckTarget,
 	IChatsSocketClient,
 	IChatsSocketClientEventSubscriber,
 } from '../../classes/ChatsSocketClient';
@@ -17,7 +18,11 @@ export const createFakeSocketClient = () => {
 	const reconnected = new Set<
 		(payload: ChatsSocketReconnectedPayload) => void
 	>();
-	const client: Pick<IChatsSocketClient, 'onMessage' | 'onReconnected'> = {
+	const ack = vi.fn((_target: ChatsSocketAckTarget) => true);
+	const client: Pick<
+		IChatsSocketClient,
+		'onMessage' | 'onReconnected' | 'ack'
+	> = {
 		onMessage: vi.fn((name, subscriber) => {
 			const subscribers = handlers.get(name) ?? new Set();
 			handlers.set(name, subscribers);
@@ -32,9 +37,12 @@ export const createFakeSocketClient = () => {
 				reconnected.delete(subscriber);
 			};
 		}),
+		ack,
 	};
 	return {
 		...client,
+		/** an accepted socket by default; `mockReturnValue(false)` for one that is not */
+		ack,
 		/** the server sends `name` with `payload` (camelCase, as subscribers get it) */
 		emit: (name: ChatsSocketMessage, payload: unknown) => {
 			for (const subscriber of handlers.get(name) ?? []) subscriber(payload);
