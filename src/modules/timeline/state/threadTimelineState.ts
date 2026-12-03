@@ -4,6 +4,7 @@ import { ChatsSocketMessage } from '../../socket/enums/ChatsSocketMessage.enum';
 import type { UpdatesThreadChanges } from '../../updates/types/Updates.types';
 import type {
 	ChatMessage,
+	ChatMessageInteractiveReply,
 	ChatMessageReaction,
 } from '../types/ChatMessage.types';
 import type {
@@ -161,6 +162,24 @@ const removeMessage = (
 		state,
 		state.messages.filter(({ id }) => id !== messageId),
 	);
+
+/**
+ * The pressed button replaces an earlier one. The same button again keeps
+ * what is known already: the caller's own response has no `reactedBy`.
+ */
+const setInteractiveReply = (
+	state: ThreadTimelineState,
+	messageId: string,
+	reply: ChatMessageInteractiveReply,
+) =>
+	updateMessage(state, messageId, (message) => ({
+		...message,
+		interactiveReply: {
+			...(message.interactiveReply?.buttonCode === reply.buttonCode &&
+				message.interactiveReply),
+			...omitUndefined(reply),
+		},
+	}));
 
 /**
  * A deletion: a message replaced by its retry (`replacedBy`) disappears; any
@@ -387,6 +406,16 @@ export function applySocketEvent(
 						},
 			);
 		}
+		case ChatsSocketMessage.InteractiveCallback: {
+			const { messageId, buttonCode, callbackData, reactedAt, reactedBy } =
+				event.payload;
+			return setInteractiveReply(state, messageId, {
+				buttonCode,
+				callbackData,
+				reactedAt: toNumber(reactedAt),
+				reactedBy,
+			});
+		}
 		default:
 			return state;
 	}
@@ -462,6 +491,16 @@ export function applyActionResult(
 					action === 'REMOVED' ? '' : emoji,
 				),
 			}));
+		}
+		case 'interactiveCallback': {
+			const { buttonCode, callbackData, reactedAt } = result.response;
+			return buttonCode
+				? setInteractiveReply(state, result.messageId, {
+						buttonCode,
+						callbackData,
+						reactedAt: toNumber(reactedAt),
+					})
+				: state;
 		}
 		case 'send':
 			return upsertMessages(state, [

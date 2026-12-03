@@ -54,6 +54,27 @@ const toPeer = (member: RawMember): SocketPeerModel | undefined =>
 			}
 		: undefined;
 
+/** an `editedAt` that is not after creation is not an edit (unset or `0` on the wire) */
+const editedAfter = (
+	editedAt: unknown,
+	createdAt: number,
+): number | undefined => {
+	const at = toNumber(editedAt);
+	return at !== undefined && at > createdAt ? at : undefined;
+};
+
+/**
+ * REST `editedAt` is the server's last update time, set on every message.
+ * `revisionCount` counts edits and the deletion: only a count beyond the
+ * deletion means an edit.
+ */
+const restEditedAt = (message: MessageModel): number | undefined => {
+	const revisions = message.revisionCount ?? 0;
+	return revisions > (message.deleted ? 1 : 0)
+		? toNumber(message.editedAt)
+		: undefined;
+};
+
 const isSocketMessage = (
 	message: IMessage | ISocketMessage | SocketMessageModel | MessageModel,
 ): message is SocketMessageModel => typeof message.type === 'string';
@@ -70,7 +91,7 @@ const fromSocket = (
 	body: message.body ?? '',
 	sender: message.sender,
 	createdAt: toNumber(message.createdAt) ?? 0,
-	editedAt: toNumber(message.editedAt),
+	editedAt: editedAfter(message.editedAt, toNumber(message.createdAt) ?? 0),
 	images: message.images,
 	documents: message.documents,
 	interactive: message.interactive,
@@ -80,7 +101,12 @@ const fromSocket = (
 	replyTo: message.replyTo && {
 		messageId: message.replyTo.messageId,
 		senderId: message.replyTo.senderId,
+		sender: message.replyTo.sender,
+		type: message.replyTo.type,
 		body: message.replyTo.body,
+		createdAt: toNumber(message.replyTo.createdAt),
+		attachmentKind: message.replyTo.attachmentKind,
+		attachmentName: message.replyTo.attachmentName,
 		isDeleted: message.replyTo.isDeleted,
 	},
 	forwardOrigin: message.forwardOrigin && {
@@ -99,7 +125,7 @@ const fromRest = (message: MessageModel, threadId: string): ChatMessage => ({
 	body: message.body ?? '',
 	sender: toPeer(message.sender),
 	createdAt: toNumber(message.createdAt) ?? 0,
-	editedAt: toNumber(message.editedAt),
+	editedAt: restEditedAt(message),
 	images: message.images?.map(({ id, fileId, mime, url }) => ({
 		id: id ?? fileId,
 		mime,
@@ -115,6 +141,14 @@ const fromRest = (message: MessageModel, threadId: string): ChatMessage => ({
 		}),
 	),
 	interactive: message.interactive as Record<string, unknown> | undefined,
+	interactiveReply: message.reactedMetadata?.buttonCode
+		? {
+				buttonCode: message.reactedMetadata.buttonCode,
+				callbackData: message.reactedMetadata.callbackData,
+				reactedAt: toNumber(message.reactedMetadata.reactedAt),
+				reactedBy: toPeer(message.reactedMetadata.reactedBy),
+			}
+		: undefined,
 	contact: message.contact,
 	location: message.location,
 	system: message.system && {
@@ -124,7 +158,13 @@ const fromRest = (message: MessageModel, threadId: string): ChatMessage => ({
 	replyTo: message.replyTo && {
 		messageId: message.replyTo.messageId,
 		senderId: message.replyTo.senderId,
+		sender: toPeer(message.replyTo.sender),
+		// the quoted kind as a string, the socket's names
+		type: message.replyTo.type as ChatMessageType | undefined,
 		body: message.replyTo.body,
+		createdAt: toNumber(message.replyTo.createdAt),
+		attachmentKind: message.replyTo.attachmentKind,
+		attachmentName: message.replyTo.attachmentName,
 		isDeleted: message.replyTo.isDeleted,
 	},
 	forwardOrigin: message.forwardOrigin && {

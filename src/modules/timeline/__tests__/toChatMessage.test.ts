@@ -44,6 +44,7 @@ const restMessage = {
 	},
 	createdAt: '1700000000000',
 	editedAt: '1700000001000',
+	revisionCount: 1,
 	body: 'hello',
 	type: 1,
 	seq: '7',
@@ -124,6 +125,118 @@ describe('toChatMessage', () => {
 				type: code,
 			}).type,
 		).toBe(type);
+	});
+
+	it.each([
+		[
+			'never changed',
+			{
+				revisionCount: 0,
+			},
+			undefined,
+		],
+		[
+			'deleted only',
+			{
+				revisionCount: 1,
+				deleted: true,
+			},
+			undefined,
+		],
+		[
+			'edited, then deleted',
+			{
+				revisionCount: 2,
+				deleted: true,
+			},
+			1700000001000,
+		],
+	])('REST editedAt counts as an edit only when revisions show one: %s', (_, revisions, editedAt) => {
+		expect(
+			toChatMessage({
+				...restMessage,
+				...revisions,
+			}).editedAt,
+		).toBe(editedAt);
+	});
+
+	it('a socket editedAt that is 0 or not after creation is no edit', () => {
+		for (const editedAt of [
+			0,
+			1700000000000,
+		]) {
+			expect(
+				toChatMessage({
+					...socketMessage,
+					editedAt,
+				}).editedAt,
+			).toBeUndefined();
+		}
+	});
+
+	it('keeps the pressed button of a REST interactive message', () => {
+		const message = toChatMessage({
+			...restMessage,
+			type: 5,
+			reactedMetadata: {
+				buttonCode: 'yes',
+				callbackData: 'order-42',
+				inReplyTo: 'm-1',
+				reactedAt: '1700000002000',
+				reactedBy: peer,
+			},
+		});
+
+		expect(message.interactiveReply).toEqual({
+			buttonCode: 'yes',
+			callbackData: 'order-42',
+			reactedAt: 1700000002000,
+			reactedBy: peer,
+		});
+	});
+
+	it("keeps the quoted message's sender and kind from both wires", () => {
+		const quoted = {
+			messageId: 'm-0',
+			senderId: 'mem-1',
+			body: 'the question',
+			isDeleted: false,
+		};
+		const expected = {
+			...quoted,
+			sender: peer,
+			type: 'document',
+			createdAt: 1699999999000,
+			attachmentKind: 'document',
+			attachmentName: 'a.pdf',
+		};
+
+		const socketReply: SocketMessageModel = {
+			...socketMessage,
+			replyTo: {
+				...quoted,
+				sender: peer,
+				type: 'document',
+				createdAt: 1699999999000,
+				attachmentKind: 'document',
+				attachmentName: 'a.pdf',
+			},
+		};
+
+		expect(toChatMessage(socketReply).replyTo).toEqual(expected);
+		expect(
+			toChatMessage({
+				...restMessage,
+				replyTo: {
+					...quoted,
+					sender: restMessage.sender,
+					type: 'document',
+					createdAt: '1699999999000',
+					attachmentKind: 'document',
+					attachmentName: 'a.pdf',
+				},
+			}).replyTo,
+		).toEqual(expected);
 	});
 
 	it('fills in the thread for a message that does not carry it', () => {

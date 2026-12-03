@@ -22,6 +22,7 @@ export type {
 	ChatMessage,
 	ChatMessageDocument,
 	ChatMessageImage,
+	ChatMessageInteractiveReply,
 	ChatMessageReaction,
 	ChatMessageStatus,
 	ChatMessageType,

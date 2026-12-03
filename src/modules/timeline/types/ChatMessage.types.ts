@@ -26,6 +26,16 @@ export interface ChatMessageDocument {
 	readonly url?: string;
 }
 
+/** The button pressed on an interactive message. */
+export interface ChatMessageInteractiveReply {
+	readonly buttonCode: string;
+	readonly callbackData?: string;
+	/** Unix ms */
+	readonly reactedAt?: number;
+	/** who pressed it; missing when only the caller's own response is known */
+	readonly reactedBy?: SocketPeerModel;
+}
+
 /** One emoji on a message's reaction bar. */
 export interface ChatMessageReaction {
 	readonly emoji: string;
@@ -54,7 +64,7 @@ export interface ChatMessage {
 	readonly sender?: SocketPeerModel;
 	/** Unix ms */
 	readonly createdAt: number;
-	/** Unix ms; set once the message was edited */
+	/** Unix ms; set only once the message was edited */
 	readonly editedAt?: number;
 	/** edit version: an edit with a lower one is older */
 	readonly version?: number;
@@ -62,6 +72,8 @@ export interface ChatMessage {
 	readonly documents?: readonly ChatMessageDocument[];
 	/** buttons / lists / CTA, as sent */
 	readonly interactive?: Readonly<Record<string, unknown>>;
+	/** the button pressed on this interactive message, once one was */
+	readonly interactiveReply?: ChatMessageInteractiveReply;
 	readonly contact?: {
 		readonly name?: string;
 		readonly phone?: string;
@@ -77,10 +89,20 @@ export interface ChatMessage {
 		readonly type?: string;
 		readonly metadata?: Readonly<Record<string, unknown>>;
 	};
+	/** a snapshot of the quoted message, taken when the reply was sent */
 	readonly replyTo?: {
 		readonly messageId?: string;
 		readonly senderId?: string;
+		/** the quoted message's sender, with `contact.name` */
+		readonly sender?: SocketPeerModel;
+		readonly type?: ChatMessageType;
+		/** at most 256 chars */
 		readonly body?: string;
+		/** Unix ms */
+		readonly createdAt?: number;
+		/** set when the quoted message carried a file */
+		readonly attachmentKind?: string;
+		readonly attachmentName?: string;
 		readonly isDeleted?: boolean;
 	};
 	readonly forwardOrigin?: {

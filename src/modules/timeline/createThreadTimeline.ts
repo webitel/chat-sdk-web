@@ -1,5 +1,8 @@
 import { createMessagesService } from '../messages/messagesService';
-import type { MessageSendParams } from '../messages/types/Message.types';
+import type {
+	MessageInteractiveCallbackParams,
+	MessageSendParams,
+} from '../messages/types/Message.types';
 import type {
 	ChatsSocketUnsubscribe,
 	IChatsSocketClient,
@@ -61,6 +64,11 @@ export interface IThreadTimeline {
 	delete: (messageId: string) => Promise<void>;
 	/** `''` clears the caller's reaction. */
 	react: (messageId: string, emoji: string) => Promise<void>;
+	/** Presses a button of an interactive message; shown as its `interactiveReply`. */
+	sendInteractiveCallback: (
+		messageId: string,
+		params: MessageInteractiveCallbackParams,
+	) => Promise<void>;
 	/** Reads the thread up to its newest message; does nothing if already sent for it. */
 	markRead: () => Promise<void>;
 	/**
@@ -82,6 +90,7 @@ const timelineEvents = [
 	ChatsSocketMessage.MessageDeleted,
 	ChatsSocketMessage.MessageReaction,
 	ChatsSocketMessage.MessageStatus,
+	ChatsSocketMessage.InteractiveCallback,
 ] as const;
 
 let sendCounter = 0;
@@ -344,6 +353,23 @@ export function createThreadTimeline({
 		);
 	};
 
+	const sendInteractiveCallback = async (
+		messageId: string,
+		params: MessageInteractiveCallbackParams,
+	) => {
+		const response = await messagesService.sendInteractiveCallback(
+			messageId,
+			params,
+		);
+		setState(
+			applyActionResult(state, {
+				action: 'interactiveCallback',
+				messageId,
+				response,
+			}),
+		);
+	};
+
 	const markRead = async () => {
 		const newest = newestSent();
 		if (disposed || !newest || newest.id === lastReadId) return;
@@ -423,6 +449,7 @@ export function createThreadTimeline({
 		edit,
 		delete: remove,
 		react,
+		sendInteractiveCallback,
 		markRead,
 		catchUp,
 		dispose: () => {
