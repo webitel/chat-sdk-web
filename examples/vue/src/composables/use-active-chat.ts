@@ -1,5 +1,6 @@
 import {
 	type ChatMessage,
+	ChatSystemMessageType,
 	createMessagesService,
 	createThreadsService,
 	createThreadTimeline,
@@ -8,8 +9,11 @@ import {
 	type IThread,
 	type IThreadTimeline,
 	type IThreadTyping,
+	type MessageSendContactParams,
+	type MessageSendLocationParams,
 	type ThreadTimelineSnapshot,
 	type ThreadTypingSnapshot,
+	toMemberChange,
 } from '@webitel/chat-web-sdk';
 import { computed, ref, shallowRef } from 'vue';
 
@@ -38,6 +42,8 @@ const typingSnapshot = shallowRef<ThreadTypingSnapshot>({
 const sendError = ref<string | null>(null);
 /** the last message action that failed (edit, delete, react, button) */
 const actionError = ref<string | null>(null);
+/** the message the next send answers */
+const replyingTo = shallowRef<ChatMessage | null>(null);
 
 let timeline: IThreadTimeline | null = null;
 let typing: IThreadTyping | null = null;
@@ -57,6 +63,7 @@ function closeStores() {
 	};
 	sendError.value = null;
 	actionError.value = null;
+	replyingTo.value = null;
 }
 
 export function useActiveChat() {
@@ -171,22 +178,61 @@ export function useActiveChat() {
 		);
 	}
 
+	/** the open thread shows the pressed button from the response */
 	const pressButton = (
 		msg: ChatMessage,
 		buttonCode: string,
 		callbackData?: string,
 	) =>
-		runAction(() =>
-			createMessagesService(serviceConfig.value).sendInteractiveCallback(
-				msg.id,
-				{
-					buttonCode,
-					callbackData,
-				},
-			),
-		);
+		runAction(async () => {
+			const params = {
+				buttonCode,
+				callbackData,
+			};
+			if (timeline) await timeline.sendInteractiveCallback(msg.id, params);
+			else
+				await createMessagesService(
+					serviceConfig.value,
+				).sendInteractiveCallback(msg.id, params);
+		});
 
 	const discardMessage = (msg: ChatMessage) => timeline?.discardUnsent(msg.id);
+
+	/** never sent: as it was; not delivered: with retryOf, replaced by the server */
+	const retryMessage = (msg: ChatMessage) =>
+		runAction(async () => timeline?.retry(msg.id));
+
+	const startReply = (msg: ChatMessage) => {
+		replyingTo.value = msg;
+	};
+	const cancelReply = () => {
+		replyingTo.value = null;
+	};
+
+	/** a member of the open thread by member id; a new one shows once the thread is refetched */
+	const memberName = (memberId?: string) => {
+		const chat = activeChat.value;
+		const member =
+			chat?.kind === 'thread'
+				? chat.item.members.find(({ id }) => id === memberId)
+				: undefined;
+		return member?.contact.name || member?.contact.username || 'Someone';
+	};
+
+	/** "Ann joined" for a membership system message; its body otherwise */
+	const systemLabel = (msg: ChatMessage) => {
+		const change = toMemberChange(msg);
+		switch (change?.type) {
+			case ChatSystemMessageType.MemberAdded:
+				return `${memberName(change.member.id)} joined`;
+			case ChatSystemMessageType.MemberRemoved:
+				return `${memberName(change.member.id)} left`;
+			case ChatSystemMessageType.Transferred:
+				return `${memberName(change.from.id)} handed the chat to ${memberName(change.member.id)}`;
+			default:
+				return msg.body || msg.system?.type || 'System message';
+		}
+	};
 
 	const loadOlder = () => timeline?.loadOlder();
 
@@ -197,14 +243,52 @@ export function useActiveChat() {
 		const chat = activeChat.value;
 		if (!chat) return;
 		sendError.value = null;
+		const reply = replyingTo.value;
+		replyingTo.value = null;
 		try {
 			if (chat.kind === 'thread') {
 				// the message ends the indicator; the next keystroke may send it again
 				typing?.stopTyping();
-				// shown at once as `sending`; the timeline swaps in the server's copy
-				await timeline?.send(params);
+				// shown at once as `sending`, quoting the reply's message; the
+				// timeline swaps in the server's copy
+				await timeline?.send({
+					...params,
+					...(reply && {
+						replyToMessageId: reply.id,
+					}),
+				});
 			} else {
 				await chat.item.sendMessage(params);
+			}
+		} catch (err) {
+			sendError.value = errorMessage(err);
+		}
+	}
+
+	/** a location or a contact card: on the open thread's timeline, or to the contact */
+	async function sendKind(
+		send:
+			| {
+					kind: 'location';
+					params: MessageSendLocationParams;
+			  }
+			| {
+					kind: 'contact';
+					params: MessageSendContactParams;
+			  },
+	) {
+		const chat = activeChat.value;
+		if (!chat) return;
+		sendError.value = null;
+		try {
+			if (send.kind === 'location') {
+				await (chat.kind === 'thread'
+					? timeline?.sendLocation(send.params)
+					: chat.item.sendLocation(send.params));
+			} else {
+				await (chat.kind === 'thread'
+					? timeline?.sendContact(send.params)
+					: chat.item.sendContact(send.params));
 			}
 		} catch (err) {
 			sendError.value = errorMessage(err);
@@ -232,5 +316,11 @@ export function useActiveChat() {
 		toggleReaction,
 		pressButton,
 		discardMessage,
+		retryMessage,
+		replyingTo,
+		startReply,
+		cancelReply,
+		sendKind,
+		systemLabel,
 	};
 }
