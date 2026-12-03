@@ -2,7 +2,7 @@
 
 A thread's messages, kept up to date by the SDK: history, every socket event
 for the thread, the caller's own actions, and catching up after missed events.
-Why it is built this way: ADR 6 (`docs/adr/0006-message-snapshots-and-thread-timeline.md`).
+Why it is built this way: [ADR 6](adr/0006-message-snapshots-and-thread-timeline.md).
 
 There are three ways to use it, from most to least done for you:
 

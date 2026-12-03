@@ -34,6 +34,7 @@
 - ADDED `docs/timeline.md`: the thread timeline, typing, React / Vue usage and the update functions; the messages, updates and socket guides point at it
 - ADDED `MessageEditParams`, `MessageEditResponse`, `MessageDeleteResponse`, `MessageSetReactionParams`, `MessageSetReactionResponse`, `MessageReadParams`, `MessageReadTarget`, `MessageSendTypingParams`, `MessageInteractiveCallbackParams`, `MessageInteractiveCallbackResponse`, `MessagePeer`, `MessageSendContactParams`, `MessageSendLocationParams`, `MessageSendInteractiveParams`, `MessageSendInternalNoteParams`, `MessageSendRawResponse`, `MessageForwardRequest`, `MessageForwardResponse` types — re-exported from the package root
 - ADDED `docs/messages.md`
+- ADDED `MessageSendParams`, `MessageSendOptions`, `MessageSendResponse` and `IMessageSender` types — re-exported from the package root, for code that calls `sendMessage` or takes any peer
 
 ### Fixes
 
@@ -47,6 +48,7 @@
 - `examples/vue`: the open thread runs on `createThreadTimeline` and `createThreadTyping`. The demo's own event handling, edit versions, catch-up cursor and typing timers are gone (`use-active-chat.ts` 409 → 236 lines); messages are `ChatMessage`s with reactions, tombstones, `sending` / `failed` status and "Load older messages"
 - `examples/vue`: edit, delete and react from a message's hover menu, interactive callback buttons, typing sent while composing (at most every 4s), the open thread marked read, and `fetchUpdates` on `Resync` / `onReconnected` instead of reloading history. Also fixes the example's type errors when adding a member
 - DOCS `docs/socket.md` points at the sending-side methods
+- DOCS README: install, a quick start through configs, socket, threads and the timeline, and a table of the guides. New `docs/setup.md`: configs and tokens, entities vs services, data shapes (casing, int64 strings vs socket numbers), paging, errors, account and contacts. `docs/threads.md`: listing, members and transfer, variables, left threads. `docs/messages.md`: sending text and files, history paging. New `docs/overview.md`: how the parts fit, which to use per kind of app, and the overlapping tools compared. `examples/README.md` points at the guides instead of repeating them; `examples/vue/README.md` describes the current demo and how to run it on the local build
 - TEST shared helpers: `testServiceConfig` / `mockAxios` for REST suites, `createFakeSocketClient` for code that subscribes to the socket, and timeline `peer` / `socketMessage` fixtures; `restoreMocks` in `vitest.config.ts` replaces each suite's `afterEach(vi.restoreAllMocks)`
 - TEST both history fetches send the cursor as dotted `cursor.*` params
 - TEST typing: expiry per member and refresh, ended by the member's message, other threads ignored, throttled sends, `dispose`
