@@ -44,7 +44,8 @@ const thread = await threadsService.fetchThread(threadId);
 
 Items are `IThread`, with `members` as `IThreadMember`. New threads arrive on
 the socket as `ThreadCreated`, already an `IThread`; `MemberAdded` /
-`MemberLeft` tell you when the caller joins or leaves one.
+`MemberLeft` with the caller's own `contactId` tell you when the caller
+joins or leaves one.
 
 ## Members and transfer
 
@@ -58,8 +59,9 @@ the socket as `ThreadCreated`, already an `IThread`; `MemberAdded` /
   `ThreadMemberRole`.
 - **Transfer** adds the contact and removes the caller in one operation:
   hand the conversation to a colleague.
-- The other members receive a `ThreadMessage` about the change; the added or
-  removed member receives `MemberAdded` / `MemberLeft`.
+- Every member receives `MemberAdded` / `MemberLeft`. The thread also gets a
+  `system` message (`member_added`, `member_removed` or `transferred`), so
+  the change shows in history and in the [timeline](timeline.md).
 
 ## Variables
 
