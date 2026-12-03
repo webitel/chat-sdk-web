@@ -67,7 +67,7 @@ function closeStores() {
 }
 
 export function useActiveChat() {
-	const { serviceConfig, client } = useSocket();
+	const { serviceConfig, client, typingTracker } = useSocket();
 
 	/** the SDK keeps the thread current; this only mirrors its snapshots into Vue */
 	function openThread(thread: IThread) {
@@ -78,10 +78,17 @@ export function useActiveChat() {
 			thread,
 			socket,
 		});
-		const nextTyping = createThreadTyping({
-			thread,
-			socket,
-		});
+		// reads the app's tracker, which the thread list shows too
+		const tracker = typingTracker.value;
+		const nextTyping = tracker
+			? createThreadTyping({
+					thread,
+					tracker,
+				})
+			: createThreadTyping({
+					thread,
+					socket,
+				});
 		nextTimeline.subscribe(() => {
 			timelineSnapshot.value = nextTimeline.getSnapshot();
 			// the user is looking at this thread: it is read (sent once per newest message)
