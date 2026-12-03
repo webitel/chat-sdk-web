@@ -1,11 +1,13 @@
 import type {
 	MessageDeleteResponse,
 	MessageEditResponse,
+	MessageInteractiveCallbackResponse,
 	MessageSetReactionResponse,
 } from '../../messages/types/Message.types';
 import type { ChatsSocketMessage } from '../../socket/enums/ChatsSocketMessage.enum';
 import type {
 	ISocketMessage,
+	SocketInteractiveCallbackEventPayload,
 	SocketMessageDeletedEventPayload,
 	SocketMessageEditedEventPayload,
 	SocketMessageReactionEventPayload,
@@ -56,6 +58,10 @@ export type TimelineSocketEvent =
 	| {
 			name: typeof ChatsSocketMessage.MessageStatus;
 			payload: SocketMessageStatusEventPayload;
+	  }
+	| {
+			name: typeof ChatsSocketMessage.InteractiveCallback;
+			payload: SocketInteractiveCallbackEventPayload;
 	  };
 
 /**
@@ -78,6 +84,12 @@ export type TimelineActionResult =
 			action: 'react';
 			messageId: string;
 			response: MessageSetReactionResponse;
+	  }
+	/** the caller pressed a button of an interactive message */
+	| {
+			action: 'interactiveCallback';
+			messageId: string;
+			response: MessageInteractiveCallbackResponse;
 	  }
 	/** shown at once, as `sending`; its `id` is the `sendId` until confirmed */
 	| {

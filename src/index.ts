@@ -134,6 +134,7 @@ export {
 	type ChatMessage, // one message shape for history and socket messages (ADR 6)
 	type ChatMessageDocument,
 	type ChatMessageImage,
+	type ChatMessageInteractiveReply, // the pressed button of an interactive message
 	type ChatMessageReaction,
 	type ChatMessageStatus,
 	type ChatMessageType,

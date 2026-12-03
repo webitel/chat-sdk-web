@@ -437,6 +437,54 @@ describe('own actions', () => {
 		).toBe(state);
 	});
 
+	it('a pressed button shows from the response, and keeps who pressed it from the event', () => {
+		const state = withHistory(
+			chat('m-1', 1, {
+				type: 'interactive',
+			}),
+		);
+		const callbackEvent = (buttonCode: string) =>
+			({
+				name: ChatsSocketMessage.InteractiveCallback,
+				payload: {
+					threadId: 't-1',
+					messageId: 'm-1',
+					buttonCode,
+					callbackData: 'order-42',
+					reactedAt: 2000,
+					reactedBy: peer('me'),
+					receiver: peer('bot'),
+				},
+			}) as const;
+		const ownResponse = (current: typeof state) =>
+			applyActionResult(current, {
+				action: 'interactiveCallback',
+				messageId: 'm-1',
+				response: {
+					buttonCode: 'yes',
+					callbackData: 'order-42',
+					reactedAt: '2000',
+				},
+			});
+
+		expect(ownResponse(state).messages[0].interactiveReply).toEqual({
+			buttonCode: 'yes',
+			callbackData: 'order-42',
+			reactedAt: 2000,
+		});
+		// the echo first, then the response: who pressed it stays
+		const echoed = applySocketEvent(state, callbackEvent('yes'));
+		expect(ownResponse(echoed).messages[0].interactiveReply).toMatchObject({
+			buttonCode: 'yes',
+			reactedBy: peer('me'),
+		});
+		// another button replaces the answer
+		expect(
+			applySocketEvent(echoed, callbackEvent('no')).messages[0].interactiveReply
+				?.buttonCode,
+		).toBe('no');
+	});
+
 	it('an unsent message is shown last and replaced by its socket copy', () => {
 		let state = applyActionResult(withHistory(chat('m-1', 1)), {
 			action: 'send',
