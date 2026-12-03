@@ -38,9 +38,16 @@
 - ADDED delivery acks: the socket client acks every `ThreadMessage` to the server after its subscribers ran (`{ type: 'ack', event_id }`), so messages reach `delivered` and recipients with the chat open no longer get pushes for them. **On by default**; `ackDelivery: false` turns it off. `socket.ack({ eventId } | { threadId, seq })` confirms fetched messages by hand and returns `false` without an accepted socket. `ChatsSocketAckTarget` type re-exported from the package root. ADR 7
 - ADDED `createThreadTimeline` acks its thread's newest `seq` as delivered after every load and catch-up (again on `Connected` if the socket was not accepted yet); its `socket` option now also needs `ack`
 - ADDED `timeline.sendInteractiveCallback(messageId, { buttonCode, callbackData? })` and `applyActionResult` `interactiveCallback`; `ChatMessageInteractiveReply` type re-exported from the package root
+- ADDED `MessageSendParams.replyToMessageId` and `retryOf` — `sendMessage` (text, documents, images) can reply and retry a message the server could not deliver; `sendContact` / `sendLocation` already took them
+- ADDED files by reference: `attachments: { type, uploaded: [{ id, fileName?, mimeType?, sizeBytes? }] }` sends files already in storage without uploading them again. `MessageSendFiles` and `MessageUploadedFile` types re-exported from the package root
+- ADDED `timeline.sendLocation(params)` and `sendContact(params)`, shown at once like `send`; replies (`send({ replyToMessageId })`) show quoting the message on screen
+- ADDED `timeline.retry(id)` for a `failed` message: one the server never got is sent again as it was, files included; one the server could not deliver is sent with `retryOf`, files by reference, and replaced by the server (`replacedBy`)
+- CHANGED `timeline.discardUnsent(id)` removes only messages the server never got (no `seq`); a message the server could not deliver stays, to retry
 
 ### Fixes
 
+- FIX `ChatMessage` documents and images from history carry the storage file id (`fileId`), as the socket does; they carried the gateway's document id, so the same file had different ids on the two wires
+- FIX a history message with delivery `failures` is `status: 'failed'`, as after a live `MessageStatus` `failed`, so it can be retried after a reload
 - FIX `ChatMessage.editedAt` from history is set only for an edited message. REST sends the last update time on every message, so every history message looked edited; the SDK now keeps it only when `revisionCount` counts an edit (beyond a deletion). A socket `editedAt` of `0` or not after `createdAt` is dropped too
 - FIX `ChatMessage.replyTo` keeps the quoted message's `sender` (with `contact.name`), `type`, `createdAt`, `attachmentKind` and `attachmentName`; only `senderId` was kept
 - FIX the pressed button of an interactive message is no longer lost: `ChatMessage.interactiveReply` (`{ buttonCode, callbackData?, reactedAt?, reactedBy? }`) comes from history's `reactedMetadata`, the `InteractiveCallback` event (now applied by `applySocketEvent` and the timeline) and the caller's own press
@@ -75,6 +82,7 @@
 
 - TEST the socket acks a `ThreadMessage` by envelope id after its subscribers, not other events, frames without an id, with `ackDelivery: false` or after a subscriber disconnected; `ack()` frames and `false` without an accepted socket; the timeline acks fetched history and catch-up once, and retries on `Connected`
 - DOCS `docs/socket.md` "Delivery acknowledgements"; ADR 7
+- TEST replies and retries reach every send; files by reference are not uploaded; the timeline shows replies, locations and contact cards at once, retries a never-sent message as it was and a server-failed one with `retryOf` (kept until `replacedBy`), and `discardUnsent` keeps a message the server has
 - TEST REST `editedAt` by revisions (never changed, deleted only, edited then deleted), socket `editedAt` of `0`; `interactiveReply` from `reactedMetadata`, the event and the caller's response (the event's `reactedBy` survives a later response); `replyTo` sender from both wires
 ### Breaking changes
 

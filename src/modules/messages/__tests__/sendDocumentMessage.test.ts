@@ -247,4 +247,45 @@ describe('sendDocumentMessage', () => {
 			file,
 		]);
 	});
+	it('sends files already in storage by reference, without uploading', async () => {
+		mockSendDocumentMessageApi.mockResolvedValue(
+			{} as MessageSendDocumentRawResponse,
+		);
+
+		await sendDocumentMessage(serviceConfig, {
+			uploaded: [
+				{
+					id: '42',
+					fileName: 'a.pdf',
+				},
+			],
+			to: {
+				threadId: 'thread-doc',
+			},
+			retryOf: 'm-failed',
+		});
+
+		expect(mockUploadFiles).not.toHaveBeenCalled();
+		expect(mockSendDocumentMessageApi).toHaveBeenCalledWith({
+			to: {
+				threadId: 'thread-doc',
+			},
+			retryOf: 'm-failed',
+			body: undefined,
+			documents: [
+				{
+					id: '42',
+					fileName: 'a.pdf',
+				},
+			],
+		});
+		await expect(
+			sendDocumentMessage(serviceConfig, {
+				uploaded: [],
+				to: {
+					threadId: 'thread-doc',
+				},
+			}),
+		).rejects.toThrow('At least one file is required');
+	});
 });

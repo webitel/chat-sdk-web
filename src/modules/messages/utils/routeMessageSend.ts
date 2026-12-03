@@ -3,37 +3,58 @@ import type { WebitelImApiGatewayV1Peer as MessagePeer } from '@webitel/api-serv
 import { MessageAttachmentType } from '../enums/MessageAttachmentType.enum';
 import type { IMessagesService } from '../messagesService';
 import type {
+	MessageSendFiles,
 	MessageSendOptions,
 	MessageSendParams,
 	MessageSendResponse,
 } from '../types/Message.types';
 
+/** the attachment's files, uploaded or by reference, without its `type` */
+const filesOf = ({
+	files,
+	uploaded,
+}: NonNullable<MessageSendParams['attachments']>): MessageSendFiles =>
+	uploaded
+		? {
+				uploaded,
+			}
+		: {
+				files: files ?? [],
+			};
+
 export async function routeMessageSend(
 	messagesService: IMessagesService,
 	to: MessagePeer,
-	{ body, attachments }: MessageSendParams,
+	{ body, attachments, replyToMessageId, retryOf }: MessageSendParams,
 	{ sendId }: MessageSendOptions = {},
 ): Promise<MessageSendResponse> {
+	const common = {
+		sendId,
+		to,
+		...(replyToMessageId && {
+			replyToMessageId,
+		}),
+		...(retryOf && {
+			retryOf,
+		}),
+	};
 	switch (attachments?.type) {
 		case MessageAttachmentType.Images:
 			return messagesService.sendImageMessage({
-				files: attachments.files,
+				...common,
+				...filesOf(attachments),
 				body,
-				sendId,
-				to,
 			});
 		case MessageAttachmentType.Documents:
 			return messagesService.sendDocumentMessage({
-				files: attachments.files,
+				...common,
+				...filesOf(attachments),
 				body,
-				sendId,
-				to,
 			});
 		default:
 			return messagesService.sendTextMessage({
+				...common,
 				body: body ?? '',
-				sendId,
-				to,
 			});
 	}
 }

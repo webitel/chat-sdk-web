@@ -26,6 +26,7 @@ import type {
 	WebitelImApiGatewayV1MessageSendTypingBody as MessageSendTypingParams,
 	WebitelImApiGatewayV1MessageSetReactionBody as MessageSetReactionParams,
 	WebitelImApiGatewayV1SetReactionResponse as MessageSetReactionResponse,
+	WebitelImApiGatewayV1DocumentInput as MessageUploadedFile,
 } from '@webitel/api-services/gen/models';
 
 import type { ServiceConfigurable } from '../../configs';
@@ -106,14 +107,25 @@ type MessageHistorySearchResult = Omit<
  * (location, interactive, sticker, …) can be added without reshaping
  * `sendMessage` call-sites.
  */
-type MessageSendAttachments =
+type MessageSendAttachments = {
+	type:
+		| typeof MessageAttachmentType.Documents
+		| typeof MessageAttachmentType.Images;
+} & MessageSendFiles;
+
+/**
+ * Files to upload, or files already in storage sent by reference (no upload):
+ * `{ id }` is the storage file id, as `ChatMessage` documents and images carry
+ * it. Used to resend a message's files, e.g. on a retry.
+ */
+type MessageSendFiles =
 	| {
-			type: typeof MessageAttachmentType.Documents;
 			files: File | readonly File[];
+			uploaded?: never;
 	  }
 	| {
-			type: typeof MessageAttachmentType.Images;
-			files: File | readonly File[];
+			uploaded: readonly MessageUploadedFile[];
+			files?: never;
 	  };
 
 /**
@@ -124,8 +136,8 @@ type MessageSendAttachments =
  * (sent as the request's `body`).
  */
 type MessageSendDocumentParams = Omit<MessageSendDocumentRequest, 'documents'> &
-	Pick<Required<MessageSendDocumentRequest>, 'to'> & {
-		files: File | readonly File[];
+	Pick<Required<MessageSendDocumentRequest>, 'to'> &
+	MessageSendFiles & {
 		body?: string;
 	};
 
@@ -147,6 +159,14 @@ type MessageSendImageRawResponse = MessageSendDocumentRawResponse;
 interface MessageSendParams {
 	body?: string;
 	attachments?: MessageSendAttachments;
+	/** the message this one replies to */
+	replyToMessageId?: string;
+	/**
+	 * A message of the caller's that failed to reach a recipient, which this
+	 * send retries: the server removes it and announces it deleted with
+	 * `replacedBy` set to the new message.
+	 */
+	retryOf?: string;
 }
 
 /**
@@ -261,6 +281,7 @@ export type {
 	MessageSendDocumentParams,
 	MessageSendDocumentRawResponse,
 	MessageSendDocumentRequest,
+	MessageSendFiles,
 	MessageSendImageParams,
 	MessageSendImageRawResponse,
 	MessageSendInteractiveParams,
@@ -279,4 +300,5 @@ export type {
 	MessageSetReactionParams,
 	MessageSetReactionResponse,
 	MessageStorageUploadedFile,
+	MessageUploadedFile,
 };

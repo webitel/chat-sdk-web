@@ -61,8 +61,10 @@ It also carries what the timeline maintains:
 - `reactions`: the bar, `{ emoji, count, reactedByMe }`;
 - `deleted` / `deletedAt`: a tombstone. Hide it or show "deleted". A failed
   message replaced by its retry is removed instead;
-- `status`: only on messages this client sent. `sending` until confirmed,
-  `failed` if rejected.
+- `status`: `sending` until the server confirms a message this client
+  sent; `failed` when the send was rejected (no `seq`: the server never got
+  it) or the server could not deliver the message to a member (it has a
+  `seq`). Both can be retried.
 
 ### Actions
 
@@ -70,8 +72,10 @@ It also carries what the timeline maintains:
 | --- | --- |
 | `load()` | the newest page, replacing what is shown (unsent messages stay) |
 | `loadOlder()` | the page before the oldest message; nothing when `hasOlder` is false |
-| `send(params)` | shown at once as `sending`, swapped for the server's message by `sendId`, or marked `failed` (the promise rejects) |
-| `discardUnsent(id)` | removes an unsent (`sending` / `failed`) message; a sent one stays |
+| `send(params)` | shown at once as `sending`, swapped for the server's message by `sendId`, or marked `failed` (the promise rejects). `replyToMessageId` makes it a reply, shown quoting the message on screen |
+| `sendLocation(params)` / `sendContact(params)` | a location or a contact card, shown at once like `send` |
+| `retry(id)` | sends a `failed` message again. One the server never got goes out as it was, files included; one it could not deliver goes out with `retryOf`, files by reference, and the server then replaces the old one (`replacedBy`) |
+| `discardUnsent(id)` | removes a message the server never got (`sending` / `failed`, no `seq`); one on the server stays: retry it |
 | `edit(id, body)` / `delete(id)` / `react(id, emoji)` | through the API; the result shows from the response, even if the socket never echoes the caller's own action. `react(id, '')` clears |
 | `sendInteractiveCallback(id, { buttonCode, callbackData? })` | presses a button of an interactive message; shown as its `interactiveReply` |
 | `markRead()` | reads the thread up to its newest message; sent once per newest message |
