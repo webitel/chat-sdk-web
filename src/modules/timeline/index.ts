@@ -12,6 +12,12 @@ export {
 	type ThreadTypingSnapshot,
 } from './createThreadTyping';
 export {
+	createTypingTracker,
+	type ITypingTracker,
+	type TypingTrackerOptions,
+	type TypingTrackerSnapshot,
+} from './createTypingTracker';
+export {
 	applyActionResult,
 	applyHistoryPage,
 	applySocketEvent,

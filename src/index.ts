@@ -146,8 +146,10 @@ export {
 	createThreadTimeline, // one thread's messages kept up to date (ADR 6)
 	createThreadTyping, // who is typing in a thread, and a throttled notifyTyping
 	createTimelineState,
+	createTypingTracker, // who is typing in every thread, for a thread list
 	type IThreadTimeline,
 	type IThreadTyping,
+	type ITypingTracker,
 	type ThreadMemberReadState,
 	type ThreadTimelineOptions,
 	type ThreadTimelineSnapshot,
@@ -157,6 +159,8 @@ export {
 	type ThreadTypingSnapshot,
 	type TimelineActionResult,
 	type TimelineSocketEvent,
+	type TypingTrackerOptions,
+	type TypingTrackerSnapshot,
 	toChatMessage,
 	toMemberChange, // the membership change a system message records
 } from './modules/timeline';
