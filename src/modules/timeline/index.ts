@@ -34,4 +34,10 @@ export type {
 	TimelineActionResult,
 	TimelineSocketEvent,
 } from './types/ThreadTimelineState.types';
+export {
+	type ChatMemberChange,
+	type ChatSystemMember,
+	ChatSystemMessageType,
+	toMemberChange,
+} from './utils/systemMessages';
 export { toChatMessage } from './utils/toChatMessage';
