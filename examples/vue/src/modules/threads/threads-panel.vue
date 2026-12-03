@@ -75,7 +75,14 @@
           >{{ t.type }}</span>
         </div>
         <div class="item-meta">
-          <span class="item-time">{{ formatTime(t.updatedAt) }}</span>
+          <span
+            v-if="typingByThread[t.id]?.length"
+            class="item-typing"
+          >{{ typingLabel(t.id) }}</span>
+          <span
+            v-else
+            class="item-time"
+          >{{ formatTime(t.updatedAt) }}</span>
         </div>
       </li>
     </ul>
@@ -90,6 +97,14 @@ import { onBeforeUnmount, ref } from 'vue';
 import { type IThread, createThreadsService } from '@webitel/chat-web-sdk';
 import { useSocket } from '../../composables/use-socket';
 
+/** "Ann is typing…" from the app's typing tracker, without opening the thread */
+const typingLabel = (threadId: string) => {
+	const names = (typingByThread.value[threadId] ?? []).map(
+		({ member }) => member.contact?.name || 'Someone',
+	);
+	return `${names.join(', ')} ${names.length === 1 ? 'is' : 'are'} typing…`;
+};
+
 const props = defineProps<{
 	activeId?: string | null;
 }>();
@@ -100,7 +115,8 @@ defineEmits<{
 	];
 }>();
 
-const { serviceConfig, onMemberAdded, onMemberLeft } = useSocket();
+const { serviceConfig, onMemberAdded, onMemberLeft, typingByThread } =
+	useSocket();
 
 const threads = ref<IThread[]>([]);
 const loading = ref(false);
@@ -151,6 +167,12 @@ onBeforeUnmount(() => {
 </script>
 
 <style scoped>
+.item-typing {
+  font-size: 11px;
+  font-style: italic;
+  color: #1f7aff;
+}
+
 .panel {
   display: flex;
   flex-direction: column;

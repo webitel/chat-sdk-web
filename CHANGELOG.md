@@ -45,6 +45,7 @@
 - ADDED `timeline.retry(id)` for a `failed` message: one the server never got is sent again as it was, files included; one the server could not deliver is sent with `retryOf`, files by reference, and replaced by the server (`replacedBy`)
 - CHANGED `timeline.discardUnsent(id)` removes only messages the server never got (still under their `sendId`); a message the server has stays, to retry, even one that failed before its `seq` arrived
 - ADDED `toMemberChange(message)` and `ChatSystemMessageType` — reads the `system` message im-thread-service writes for a join, leave or transfer (`member_added`, `member_removed`, `transferred`) as `{ type, member, from? }`; with the thread's `members` (`toMemberChange(message, { members })`) each member also has its `name`, for "Ann joined". `ChatMemberChange` / `ChatSystemMember` / `ChatNamedMember` types re-exported from the package root
+- ADDED `createTypingTracker({ socket })` — who is typing in every thread from one socket subscription (`getSnapshot().byThread`, `getThread(id)`), for "typing…" in a thread list. `createThreadTyping({ thread, tracker })` reads from it instead of subscribing itself; `{ thread, socket }` works as before. `ITypingTracker`, `TypingTrackerOptions`, `TypingTrackerSnapshot` types re-exported from the package root
 
 ### Fixes
 
@@ -61,6 +62,7 @@
 
 - CHANGED endpoints added from here on convert keys only between camelCase and snake_case (`camelToSnakeKeys` / `snakeToCamelKeys` in `src/modules/shared`): ids and other strings in arrays stay as sent. Existing endpoints keep the api-services defaults
 - `examples/vue`: the open thread runs on `createThreadTimeline` and `createThreadTyping`. The demo's own event handling, edit versions, catch-up cursor and typing timers are gone (`use-active-chat.ts` 409 → 236 lines); messages are `ChatMessage`s with reactions, tombstones, `sending` / `failed` status and "Load older messages"
+- `examples/vue`: "Ann is typing…" in the thread list from one `createTypingTracker`, which the open thread's typing reads too
 - `examples/vue`: reply from a message's menu (quoted with the sender's name), retry a failed message ("not sent" or "not delivered"), send a location or a contact card, the pressed interactive button highlighted, "edited" only on edited messages, and "Ann joined / left" rows from system messages
 - `examples/vue`: edit, delete and react from a message's hover menu, interactive callback buttons, typing sent while composing (at most every 4s), the open thread marked read, and `fetchUpdates` on `Resync` / `onReconnected` instead of reloading history. Also fixes the example's type errors when adding a member
 - DOCS `docs/socket.md` points at the sending-side methods
@@ -85,6 +87,7 @@
 
 - TEST the socket acks a `ThreadMessage` by envelope id after its subscribers, not other events, frames without an id, with `ackDelivery: false` or after a subscriber disconnected; `ack()` frames and `false` without an accepted socket; the timeline acks fetched history and catch-up once, and retries on `Connected`
 - DOCS `docs/socket.md` "Delivery acknowledgements"; ADR 7
+- TEST the typing tracker: every thread with its own expiry, a member's message ends their typing in that thread only, a thread's array kept while others change, a thread store fed from it without its own subscription, `dispose`
 - TEST `toMemberChange` reads joins, leaves and transfers from wire and camelCased metadata keys, names members from the thread's members, and ignores other messages
 - TEST replies and retries reach every send; files by reference are not uploaded; the timeline shows replies, locations and contact cards at once, retries a never-sent message as it was and a server-failed one with `retryOf` (kept until `replacedBy`), and `discardUnsent` keeps a message the server has
 - TEST REST `editedAt` by revisions (never changed, deleted only, edited then deleted), socket `editedAt` of `0`; `interactiveAnswer` from `reactedMetadata`, the event and the caller's response (the event's `reactedBy` survives a later response); `replyTo` sender from both wires
