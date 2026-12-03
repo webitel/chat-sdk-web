@@ -1,0 +1,139 @@
+# Thread timeline
+
+A thread's messages, kept up to date by the SDK: history, every socket event
+for the thread, the caller's own actions, and catching up after missed events.
+Why it is built this way: ADR 6 (`docs/adr/0006-message-snapshots-and-thread-timeline.md`).
+
+There are three ways to use it, from most to least done for you:
+
+1. **`createThreadTimeline`**: a ready store for one open thread.
+2. **The update functions** (`applySocketEvent`, …) inside your own store
+   (Pinia, Redux, Zustand).
+3. **Entities and services only** (`IMessage`, `messagesService`, …), with
+   your own state. Their methods return the response and never change the
+   object they were called on.
+
+## `createThreadTimeline`
+
+```ts
+import { createThreadTimeline } from '@webitel/chat-web-sdk';
+
+const timeline = createThreadTimeline({ thread, socket });
+const stop = timeline.subscribe(() => render(timeline.getSnapshot()));
+await timeline.load();
+
+// when the thread closes
+stop();
+timeline.dispose();
+```
+
+`thread` is an `IThread`; `socket` is the client from
+`createChatsSocketClient`. The timeline does not connect the socket.
+
+### Snapshot
+
+`getSnapshot()` returns the same object until something changes, then a new
+one: safe for `===` checks and memoised rendering.
+
+| Field | |
+| --- | --- |
+| `messages` | `ChatMessage[]`, oldest first by `seq`; messages still being sent come last |
+| `readStates` | members' `readUpToSeq` / `deliveredUpToSeq`, by member id |
+| `hasOlder` | there may be history before the first message |
+| `loading` / `error` | a history page is loading / the last load failed |
+
+A `ChatMessage` is plain read-only data, the same shape whether it came from
+history or the socket: `createdAt`, `editedAt` and `seq` are numbers (Unix
+ms), `type` is `text` / `image` / … , `sender` is `{ id, contact, role }`.
+It also carries what the timeline maintains:
+
+- `reactions`: the bar, `{ emoji, count, reactedByMe }`;
+- `deleted` / `deletedAt`: a tombstone. Hide it or show "deleted". A failed
+  message replaced by its retry is removed instead;
+- `status`: only on messages this client sent. `sending` until confirmed,
+  `failed` if rejected.
+
+### Actions
+
+| Method | What happens |
+| --- | --- |
+| `load()` | the newest page, replacing what is shown (unsent messages stay) |
+| `loadOlder()` | the page before the oldest message; nothing when `hasOlder` is false |
+| `send(params)` | shown at once as `sending`, swapped for the server's message by `sendId`, or marked `failed` (the promise rejects) |
+| `discardUnsent(id)` | removes an unsent (`sending` / `failed`) message; a sent one stays |
+| `edit(id, body)` / `delete(id)` / `react(id, emoji)` | through the API; the result shows from the response, even if the socket never echoes the caller's own action. `react(id, '')` clears |
+| `markRead()` | reads the thread up to its newest message; sent once per newest message |
+| `catchUp(cursor?)` | `fetchUpdates` from the last cursor seen, merged in; a full reload when the server says `resync`. Runs by itself on `Resync` and after the socket reconnects |
+| `dispose()` | stops listening to the socket; later events change nothing |
+
+The timeline takes its catch-up cursor from history and from every event's
+`updatesCursor`. It takes `Connected`'s cursor only when it has none yet:
+after a drop, `Connected` arrives before `onReconnected`, and its cursor would
+skip exactly what was missed.
+
+## Typing
+
+```ts
+import { createThreadTyping } from '@webitel/chat-web-sdk';
+
+const typing = createThreadTyping({ thread, socket });
+typing.subscribe(() => showTyping(typing.getSnapshot().typing));
+
+input.addEventListener('input', () => typing.notifyTyping());
+// after sending
+typing.stopTyping();
+```
+
+`getSnapshot().typing` lists who is typing, `{ member, previewText? }`. Each
+entry lasts the event's `timeoutMs`, or until that member's message arrives.
+`notifyTyping()` can be called on every keystroke: it sends at most once per
+`resendMs` (default 4s), with a `timeoutMs` of 6s.
+
+## In a framework
+
+The snapshot follows the external-store contract, so no adapter is needed.
+
+**React**
+
+```tsx
+const snapshot = useSyncExternalStore(timeline.subscribe, timeline.getSnapshot);
+```
+
+**Vue**
+
+```ts
+const snapshot = shallowRef(timeline.getSnapshot());
+const stop = timeline.subscribe(() => {
+	snapshot.value = timeline.getSnapshot();
+});
+onBeforeUnmount(() => {
+	stop();
+	timeline.dispose();
+});
+```
+
+The Vue example (`examples/vue/src/composables/use-active-chat.ts`) does this
+for the open thread.
+
+## Your own store: the update functions
+
+The timeline is built from pure functions you can call yourself. Each takes a
+`ThreadTimelineState` and returns a new one, keeping the identity of the
+messages it did not change.
+
+| Function | Applies |
+| --- | --- |
+| `createTimelineState(threadId)` | an empty state |
+| `applyHistoryPage(state, page, { replace?, hasOlder? })` | a page of `ChatMessage`s (`toChatMessage` converts `IMessage` / `ISocketMessage`) |
+| `applySocketEvent(state, { name, payload })` | `ThreadMessage`, `MessageEdited`, `MessageDeleted`, `MessageReaction`, `MessageStatus` |
+| `applyUpdates(state, threadChanges)` | one thread's entry from `fetchUpdates` |
+| `applyActionResult(state, result)` | the caller's own `edit` / `delete` / `react` from their response, and `send` / `sent` / `sendFailed` |
+
+Events and changes for other threads return the state unchanged. The rules
+they apply are the ones the timeline uses:
+
+- an edit with a lower `version` than the one shown is ignored;
+- `replacedBy` removes a message, and other deletions leave a tombstone;
+- a reaction event replaces the whole bar;
+- read positions only move forward;
+- a server message replaces the unsent one with the same `sendId`.

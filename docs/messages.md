@@ -1,5 +1,9 @@
 # Messages
 
+Methods here send the request and return the response; they do not change
+the message they were called on. For messages kept up to date, see the
+[thread timeline](timeline.md).
+
 Messages come from history (`thread.fetchMessageHistory()`, `IMessage`) and
 from the socket (`ChatsSocketMessage.ThreadMessage`, `ISocketMessage`). Both
 carry the actions below; the service methods take ids instead.

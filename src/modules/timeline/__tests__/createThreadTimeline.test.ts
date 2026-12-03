@@ -283,8 +283,11 @@ describe('createThreadTimeline', () => {
 		expect(timeline.getSnapshot().messages[0].status).toBeUndefined();
 	});
 
-	it('marks a rejected send failed, rejects, and can discard it', async () => {
-		const { timeline, sendMessage } = setup();
+	it('marks a rejected send failed, rejects, and can discard only it', async () => {
+		const { timeline, sendMessage } = setup([
+			restMessage('m-1', 1),
+		]);
+		await timeline.load();
 		sendMessage.mockRejectedValueOnce(new Error('403'));
 
 		await expect(
@@ -292,11 +295,14 @@ describe('createThreadTimeline', () => {
 				body: 'hi',
 			}),
 		).rejects.toThrow('403');
-		const [failed] = timeline.getSnapshot().messages;
+		const failed = timeline.getSnapshot().messages[1];
 		expect(failed.status).toBe('failed');
 
-		timeline.discard(failed.id);
-		expect(timeline.getSnapshot().messages).toEqual([]);
+		timeline.discardUnsent(failed.id);
+		timeline.discardUnsent('m-1');
+		expect(ids(timeline)).toEqual([
+			'm-1',
+		]);
 	});
 
 	it('edits, deletes and reacts through the API and shows the result', async () => {
@@ -436,6 +442,33 @@ describe('createThreadTimeline', () => {
 		await vi.waitFor(() => {
 			expect(fetchMessageHistory).toHaveBeenCalledTimes(2);
 		});
+	});
+
+	it('drops a catch-up that lands after dispose', async () => {
+		const { timeline, fetchMessageHistory } = setup([
+			restMessage('m-1', 1),
+		]);
+		await timeline.load();
+		const before = timeline.getSnapshot();
+		let respond: (value: unknown) => void = () => {};
+		vi.spyOn(serviceConfig.axiosInstance, 'post').mockReturnValueOnce(
+			new Promise((resolve) => {
+				respond = resolve;
+			}),
+		);
+
+		const catchingUp = timeline.catchUp();
+		timeline.dispose();
+		respond({
+			data: {
+				cursor: 'cursor-2',
+				resync: true,
+			},
+		});
+		await catchingUp;
+
+		expect(timeline.getSnapshot()).toBe(before);
+		expect(fetchMessageHistory).toHaveBeenCalledOnce();
 	});
 
 	it('dispose unsubscribes from the socket and ignores later events', async () => {

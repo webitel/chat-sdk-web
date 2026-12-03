@@ -63,7 +63,8 @@ export function createThreadTyping({
 	let snapshot: ThreadTypingSnapshot = {
 		typing: [],
 	};
-	let lastSentAt = Number.NEGATIVE_INFINITY;
+	/** when typing was last sent; `undefined`: not sent since the last stop */
+	let lastSentAt: number | undefined;
 	let disposed = false;
 
 	const setTyping = (typing: readonly ThreadTypingMember[]) => {
@@ -132,7 +133,8 @@ export function createThreadTyping({
 		},
 		notifyTyping: (previewText) => {
 			const now = Date.now();
-			if (disposed || now - lastSentAt < resendMs) return;
+			if (disposed) return;
+			if (lastSentAt !== undefined && now - lastSentAt < resendMs) return;
 			lastSentAt = now;
 			void thread
 				.sendTyping({
@@ -143,11 +145,11 @@ export function createThreadTyping({
 				})
 				.catch(() => {
 					// an indicator is best-effort; let the next keystroke try again
-					lastSentAt = Number.NEGATIVE_INFINITY;
+					lastSentAt = undefined;
 				});
 		},
 		stopTyping: () => {
-			lastSentAt = Number.NEGATIVE_INFINITY;
+			lastSentAt = undefined;
 		},
 		dispose: () => {
 			if (disposed) return;
