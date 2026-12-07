@@ -113,7 +113,7 @@
 - TEST `toMemberChange` reads joins, leaves and transfers from wire and camelCased metadata keys, names members from the thread's members, and ignores other messages
 - TEST replies and retries reach every send; files by reference are not uploaded; the timeline shows replies, locations and contact cards at once, retries a never-sent message as it was and a server-failed one with `retryOf` (kept until `replacedBy`), and `discardUnsent` keeps a message the server has
 - TEST REST `editedAt` by revisions (never changed, deleted only, edited then deleted), socket `editedAt` of `0`; `interactiveAnswer` from `reactedMetadata`, the event and the caller's response (the event's `reactedBy` survives a later response); `replyTo` sender from both wires
-- DOCS every guide and ADR checked against the code: key conversion of older endpoints, connection states and `onReconnected`, what `ackDelivery: false` leaves to the timeline, `sent` status, `catchUp` / `retry` / `delete` edge cases, typing options, left-thread history, revision actions, the first `fetchUpdates` cursor, an Upgrading section; ADR statuses and "Since" notes; unreleased CHANGELOG lines moved out of 0.0.24
+- DOCS every guide and ADR checked against the code: key conversion of older endpoints, connection states and `onReconnected`, what `ackDelivery: false` leaves to the timeline, `sent` status, `catchUp` / `retry` / `delete` edge cases, typing options, left-thread history, revision actions, the first `fetchUpdates` cursor; ADR statuses and text updated to the current code; unreleased CHANGELOG lines moved out of 0.0.24
 
 ## [0.0.24] - 2026-12-01
 

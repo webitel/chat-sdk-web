@@ -6,10 +6,6 @@ Date: 2026-12-07
 
 Accepted. Implemented in #73.
 
-Since #67, "unsent" means a message still under its `sendId` (the server
-never got it). Any message whose `status` is `sending` / `failed` reports
-it, including one the server has but could not deliver to a member.
-
 ## Context
 
 A chat shows on each of the caller's messages whether it was delivered or
@@ -55,11 +51,11 @@ Against option 1:
 
 ## Decision
 
-Option 2. `getMessageDelivery({ readStates, selfMemberId }, message)`
+Option 2. `getMessageDelivery({ readStates, selfMemberId, self }, message)`
 returns `{ mine, status, readBy, deliveredTo }`. It takes a timeline
 snapshot, which carries `selfMemberId` when the timeline has `self`, or the
-state of an app's own store with the caller's member id. Unsent messages
-report their own `sending` / `failed`.
+state of an app's own store with the caller's member id. A message with a
+status of its own (`sending` / `failed`) reports it.
 
 Option 3 is left until an app needs it: the function is cheap, and a cache
 can be added on top without changing its result.

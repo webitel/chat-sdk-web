@@ -7,12 +7,6 @@ Date: 2026-12-01
 Accepted. Shipped in 0.0.24 (#38). Backend unification requested in
 [WMSG-529](https://webitel.atlassian.net/browse/WMSG-529).
 
-Since: the SDK normalises the two shapes itself. `toChatMessage` turns
-`IMessage` and `ISocketMessage` into one `ChatMessage` (ADR 6), so apps no
-longer need their own union. The `Pick<IMessage, …>` on `ISocketMessage`
-grew with #46–#53 to `edit`, `delete`, `react`, `markRead`,
-`sendInteractiveCallback`, `forward` and `fetchRevisions`.
-
 ## Context
 
 The same entities reach the SDK over two wires that disagree:
@@ -55,7 +49,8 @@ Option 3.
   differences, and links WMSG-529 where they differ. That is the checklist for
   collapsing them once the backend unifies.
 - **`ThreadMessage` hands out `ISocketMessage`**:
-  `SocketMessageModel` + `ServiceConfigurable` + `Pick<IMessage, 'markRead'>` —
+  `SocketMessageModel` + `ServiceConfigurable` +
+  `Pick<IMessage, 'edit' | 'delete' | 'react' | 'markRead' | 'sendInteractiveCallback' | 'forward' | 'fetchRevisions'>` —
   the socket's shape with the `Message` methods that work on it. History keeps
   returning `IMessage`.
 
@@ -63,8 +58,8 @@ Option 3.
 
 - Breaking in 0.0.24: a `ThreadMessage` subscriber typed as `IMessage` no longer
   compiles. That is the point: the old type was wrong.
-- Apps that keep history and live messages in one list normalise the two
-  shapes themselves (the Vue example does, with a `ChatMessage` union).
+- Apps that keep history and live messages in one list turn both into one
+  `ChatMessage` with `toChatMessage` (ADR 6).
 - When WMSG-529 lands, the socket types collapse into the REST ones (or the
   reverse); the counterpart comments list what to check.
 - A backend change to the socket schema needs a matching SDK change: review the
