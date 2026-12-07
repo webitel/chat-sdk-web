@@ -50,6 +50,7 @@
 
 ### Fixes
 
+- FIX the timeline shows who read what right after a reload: it starts from the thread's `readStates` (`fetchThreads` / `fetchThread`) instead of waiting for the next `MessageStatus`. A read position also counts as delivered when REST sends no `deliveredUpToSeq`. New `applyReadStates(state, readStates)` for your own store
 - FIX `ChatMessage` documents and images from history carry the storage file id (`fileId`), as the socket does; they carried the gateway's document id, so the same file had different ids on the two wires
 - FIX a history message with delivery `failures` is `status: 'failed'`, as after a live `MessageStatus` `failed`, so it can be retried after a reload
 - FIX `ChatMessage.editedAt` from history is set only for an edited message. REST sends the last update time on every message, so every history message looked edited; the SDK now keeps it only when `revisionCount` counts an edit (beyond a deletion). A socket `editedAt` of `0` or not after `createdAt` is dropped too
@@ -88,6 +89,8 @@
 
 - TEST the socket acks a `ThreadMessage` by envelope id after its subscribers, not other events, frames without an id, with `ackDelivery: false` or after a subscriber disconnected; `ack()` frames and `false` without an accepted socket; the timeline acks fetched history and catch-up once, and retries on `Connected`
 - DOCS `docs/socket.md` "Delivery acknowledgements"; ADR 7
+- TEST the timeline starts from the thread's read states and moves them forward; `applyReadStates` by member id, forward only, read implies delivered
+- TEST the integration test for a retry's token waits for the server to receive it: `connected` is set on open, before the token goes out, so it failed now and then
 - TEST a pending retry runs when the page becomes visible; not while hidden, not for a connected socket, not with the option off or after `disconnect()`
 - TEST the typing tracker: every thread with its own expiry, a member's message ends their typing in that thread only, a thread's array kept while others change, a thread store fed from it without its own subscription, `dispose`
 - TEST `toMemberChange` reads joins, leaves and transfers from wire and camelCased metadata keys, names members from the thread's members, and ignores other messages

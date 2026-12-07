@@ -6,6 +6,7 @@ import { TimelineAction } from '../enums/TimelineAction.enum';
 import {
 	applyActionResult,
 	applyHistoryPage,
+	applyReadStates,
 	applySocketEvent,
 	applyUpdates,
 	createTimelineState,
@@ -545,6 +546,43 @@ describe('own actions', () => {
 	});
 });
 
+describe('read states', () => {
+	it('applies REST read states by member id, forward only', () => {
+		const state = applyReadStates(createTimelineState('t-1'), [
+			{
+				memberId: 'ann',
+				readUpToSeq: '5',
+				deliveredUpToSeq: '7',
+			},
+			{
+				member: {
+					id: 'bob',
+				},
+				readUpToSeq: '3',
+			},
+		]);
+
+		expect(state.readStates).toEqual({
+			ann: {
+				readUpToSeq: 5,
+				deliveredUpToSeq: 7,
+			},
+			bob: {
+				readUpToSeq: 3,
+				deliveredUpToSeq: 3,
+			},
+		});
+		expect(
+			applyReadStates(state, [
+				{
+					memberId: 'ann',
+					readUpToSeq: '4',
+				},
+			]),
+		).toBe(state);
+	});
+});
+
 describe('updates', () => {
 	it('merges new and edited messages, deletions and read states of its thread', () => {
 		const changes = {
@@ -600,8 +638,10 @@ describe('updates', () => {
 		expect(state.messages[1].body).toBe('edited');
 		expect(state.messages[2].deleted).toBe(true);
 		expect(state.messages[3].threadId).toBe('t-1');
+		// what a member read reached them
 		expect(state.readStates['mem-2']).toEqual({
 			readUpToSeq: 4,
+			deliveredUpToSeq: 4,
 		});
 	});
 

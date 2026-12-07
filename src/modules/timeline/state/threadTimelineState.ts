@@ -1,6 +1,7 @@
 import isEqual from 'lodash/isEqual';
 
 import { ChatsSocketMessage } from '../../socket/enums/ChatsSocketMessage.enum';
+import type { ThreadModel } from '../../threads/types/Thread.types';
 import type { UpdatesThreadChanges } from '../../updates/types/Updates.types';
 import { TimelineAction } from '../enums/TimelineAction.enum';
 import type {
@@ -236,18 +237,22 @@ const applyEdit = (
 const laterSeq = (a?: number, b?: number) =>
 	a === undefined ? b : b === undefined ? a : Math.max(a, b);
 
+/** one member's read state as REST sends it (int64 strings) */
+type ThreadReadStateModel = NonNullable<ThreadModel['readStates']>[number];
+
 const setReadState = (
 	state: ThreadTimelineState,
 	memberId: string,
 	update: ThreadMemberReadState,
 ): ThreadTimelineState => {
 	const previous = state.readStates[memberId] ?? {};
-	// read positions only move forward
+	// read positions only move forward; what a member read reached them
+	const readUpToSeq = laterSeq(previous.readUpToSeq, update.readUpToSeq);
 	const next = {
-		readUpToSeq: laterSeq(previous.readUpToSeq, update.readUpToSeq),
+		readUpToSeq,
 		deliveredUpToSeq: laterSeq(
-			previous.deliveredUpToSeq,
-			update.deliveredUpToSeq,
+			laterSeq(previous.deliveredUpToSeq, update.deliveredUpToSeq),
+			readUpToSeq,
 		),
 	};
 	if (
@@ -448,7 +453,20 @@ export function applyUpdates(
 			id,
 		});
 	}
-	for (const readState of changes.readStates ?? []) {
+	return applyReadStates(next, changes.readStates ?? []);
+}
+
+/**
+ * Members' read positions as REST reports them: on a thread
+ * (`IThread.readStates`, from `fetchThreads` / `fetchThread`) or in
+ * `fetchUpdates`. Positions only move forward, so older ones change nothing.
+ */
+export function applyReadStates(
+	state: ThreadTimelineState,
+	readStates: readonly ThreadReadStateModel[],
+): ThreadTimelineState {
+	let next = state;
+	for (const readState of readStates) {
 		const memberId = readState.memberId ?? readState.member?.id;
 		if (memberId) {
 			next = setReadState(next, memberId, {

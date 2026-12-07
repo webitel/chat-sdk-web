@@ -28,7 +28,14 @@ const restMessage = (id: string, seq: number) =>
 		createdAt: String(seq * 1000),
 	}) as MessageModel;
 
-const setup = (history: MessageModel[] = []) => {
+const setup = (
+	history: MessageModel[] = [],
+	readStates: {
+		memberId: string;
+		readUpToSeq: string;
+		deliveredUpToSeq: string;
+	}[] = [],
+) => {
 	const socket = createFakeSocketClient();
 	const fetchMessageHistory = vi.fn(
 		async (): Promise<MessageHistorySearchResult> =>
@@ -55,6 +62,7 @@ const setup = (history: MessageModel[] = []) => {
 		sendLocation,
 		sendContact,
 		markRead,
+		readStates,
 	} as unknown as ThreadTimelineOptions['thread'];
 	const timeline = createThreadTimeline({
 		thread,
@@ -498,6 +506,40 @@ describe('createThreadTimeline', () => {
 		expect(timeline.getSnapshot().messages[0].interactiveAnswer).toEqual({
 			buttonCode: 'yes',
 			reactedAt: 9000,
+		});
+	});
+
+	it("shows who read what from the thread's read states, kept through a load", async () => {
+		const { timeline, socket } = setup(
+			[
+				restMessage('m-2', 2),
+			],
+			[
+				{
+					memberId: 'bob',
+					readUpToSeq: '1',
+					deliveredUpToSeq: '2',
+				},
+			],
+		);
+		expect(timeline.getSnapshot().readStates).toEqual({
+			bob: {
+				readUpToSeq: 1,
+				deliveredUpToSeq: 2,
+			},
+		});
+
+		await timeline.load();
+		socket.emit(ChatsSocketMessage.MessageStatus, {
+			threadId: 't-1',
+			status: 'read',
+			upToSeq: 2,
+			member: peer('bob'),
+		});
+
+		expect(timeline.getSnapshot().readStates.bob).toEqual({
+			readUpToSeq: 2,
+			deliveredUpToSeq: 2,
 		});
 	});
 
