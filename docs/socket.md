@@ -145,6 +145,40 @@ for (const state of Object.values(ChatsSocketConnectionStatus)) {
 A drop typically reads `connected → error → disconnected → connecting →
 connected`.
 
+### The connection in one object
+
+For a status line, `getConnection()` / `onConnectionChange(callback)` give
+the state with what the states alone cannot tell: whether the server has
+accepted the token yet, and whether the client is reconnecting on its own.
+It is a new object only when one of its fields changes, so it can back a
+store (`useSyncExternalStore`, a Vue `shallowRef`).
+
+| Field           | Meaning                                                                                      |
+| --------------- | -------------------------------------------------------------------------------------------- |
+| `status`        | the state above                                                                              |
+| `authenticated` | the server accepted the socket (`connectedEvent`); `connected` without it is "signing in"    |
+| `reconnecting`  | a retry is pending or running after a drop or a failed `connect()`; not after `disconnect()` |
+| `attempt`       | attempts made for the current outage; 0 once answered                                        |
+| `nextRetryAt`   | Unix ms the pending retry runs at, while one is pending                                      |
+
+```ts
+const label = ({ status, authenticated, reconnecting, nextRetryAt }: ChatsSocketConnection) => {
+	if (authenticated) return 'Online';
+	if (status === 'connected') return 'Signing in…';
+	if (nextRetryAt) return `Reconnecting in ${Math.ceil((nextRetryAt - Date.now()) / 1000)} s`;
+	if (reconnecting || status === 'connecting') return 'Connecting…';
+	return 'Offline';
+};
+
+socket.onConnectionChange((connection) => {
+	statusLine.value = label(connection);
+});
+```
+
+Getting the token itself (a login form, a captcha, a refresh) is the app's:
+the client calls the `accessToken` getter while "signing in", and a getter
+that throws fails the attempt.
+
 ## Reconnecting
 
 Reconnect is **on by default**. After a drop — or a first `connect()` that
@@ -279,7 +313,7 @@ socket.ack({ threadId: thread.id, seq: newest });
 
 ## Unsubscribing
 
-`onMessage`, `onState` and `onReconnected` return a function that removes
+`onMessage`, `onState`, `onReconnected` and `onConnectionChange` return a function that removes
 that subscriber. Call it when the part of your app that subscribed goes away;
 calling it twice does nothing.
 

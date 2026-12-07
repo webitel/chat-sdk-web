@@ -1,3 +1,4 @@
+export { createThreadPreviews } from './createThreadPreviews';
 export {
 	createThreadTimeline,
 	type IThreadTimeline,
@@ -19,6 +20,7 @@ export {
 	type TypingTrackerSnapshot,
 } from './createTypingTracker';
 export { TimelineAction } from './enums/TimelineAction.enum';
+export { compareByLastMessage } from './state/threadPreviewsState';
 export {
 	applyActionResult,
 	applyHistoryPage,
@@ -37,6 +39,13 @@ export type {
 	ChatMessageStatus,
 	ChatMessageType,
 } from './types/ChatMessage.types';
+export type {
+	IThreadPreviews,
+	ThreadPreview,
+	ThreadPreviewsOptions,
+	ThreadPreviewsSnapshot,
+	ThreadPreviewsSort,
+} from './types/ThreadPreviews.types';
 export type {
 	ThreadMemberReadState,
 	ThreadTimelineState,

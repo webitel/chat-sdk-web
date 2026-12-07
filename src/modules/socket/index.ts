@@ -23,7 +23,10 @@ import type {
 	SocketVariablesEventPayload,
 } from './types/ChatsSocketClientEventsPayload.types';
 import type { ChatsSocketClientOptions } from './types/ChatsSocketClientOptions.types';
-import type { ChatsSocketReconnectedPayload } from './types/ChatsSocketConnectionState.types';
+import type {
+	ChatsSocketConnection,
+	ChatsSocketReconnectedPayload,
+} from './types/ChatsSocketConnectionState.types';
 import type { SocketContactModel } from './types/models/SocketContactModel.types';
 import type {
 	SocketMessageModel,
@@ -38,6 +41,7 @@ import type { SocketThreadModel } from './types/models/SocketThreadModel.types';
 export {
 	type ChatsSocketAckTarget,
 	type ChatsSocketClientOptions,
+	type ChatsSocketConnection,
 	ChatsSocketConnectionStatus,
 	ChatsSocketMessage,
 	type ChatsSocketReconnectedPayload,

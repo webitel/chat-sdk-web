@@ -60,10 +60,11 @@ export {
 export {
 	type ChatsSocketAckTarget, // what socket.ack() confirms
 	type ChatsSocketClientOptions,
+	type ChatsSocketConnection, // getConnection(): status, signed in, reconnecting, next retry
 	ChatsSocketConnectionStatus,
 	ChatsSocketMessage, // enum for socket message types
 	type ChatsSocketReconnectedPayload, // payload of onReconnected
-	type ChatsSocketUnsubscribe, // returned by onMessage / onState / onReconnected
+	type ChatsSocketUnsubscribe, // returned by onMessage / onState / onReconnected / onConnectionChange
 	createChatsSocketClient,
 	type IChatsSocketClient, // what createChatsSocketClient returns
 	type ISocketMessage, // ThreadMessage payload: the message as the socket sends it
@@ -146,12 +147,15 @@ export {
 	type ChatNamedMember,
 	type ChatSystemMember,
 	ChatSystemMessageType, // system.type of membership messages: member_added, …
+	compareByLastMessage, // thread previews' default order: newest message first
+	createThreadPreviews, // each thread's newest message and unread count, for a thread list
 	createThreadTimeline, // one thread's messages kept up to date (ADR 6)
 	createThreadTyping, // who is typing in a thread, and a throttled notifyTyping
 	createTimelineState,
 	createTypingTracker, // who is typing in every thread, for a thread list
 	getMessageAuthor, // system / self / bot / member: who a bubble is from
 	getMessageDelivery, // mine? sending / sent / delivered / read, and by whom
+	type IThreadPreviews,
 	type IThreadTimeline,
 	type IThreadTyping,
 	type ITypingTracker,
@@ -159,6 +163,10 @@ export {
 	type MessageDelivery,
 	type MessageDeliveryStatus,
 	type ThreadMemberReadState,
+	type ThreadPreview,
+	type ThreadPreviewsOptions,
+	type ThreadPreviewsSnapshot,
+	type ThreadPreviewsSort,
 	type ThreadTimelineOptions,
 	type ThreadTimelineSelf,
 	type ThreadTimelineSnapshot,
