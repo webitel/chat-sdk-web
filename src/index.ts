@@ -43,8 +43,13 @@ export {
 	type MessageRevision,
 	MessageRevisionAction, // enum: MESSAGE_REVISION_ACTION_CREATED / _EDITED / _DELETED
 	type MessageSearchParams,
+	type MessageSendAttachments, // sendMessage's attachments, tagged by type
 	type MessageSendContactParams,
+	type MessageSendDocumentParams, // messagesService.sendDocumentMessage: to, files, caption
+	type MessageSendDocumentRawResponse,
 	type MessageSendFiles, // files to upload, or already uploaded ones by reference
+	type MessageSendImageParams, // messagesService.sendImageMessage: same as documents
+	type MessageSendImageRawResponse,
 	type MessageSendInteractiveParams,
 	type MessageSendInternalNoteParams,
 	type MessageSendLocationParams,
@@ -52,6 +57,8 @@ export {
 	type MessageSendParams, // sendMessage: body and attachments
 	type MessageSendRawResponse,
 	type MessageSendResponse,
+	type MessageSendTextParams, // messagesService.sendTextMessage: to, body
+	type MessageSendTextRawResponse,
 	type MessageSendTypingParams,
 	type MessageSetReactionParams,
 	type MessageSetReactionResponse,

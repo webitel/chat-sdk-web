@@ -56,7 +56,9 @@ await thread.sendMessage({
   their own methods: see [below](#contact-cards-locations-interactive-messages-notes-forwarding).
 - Without an entity, `messagesService.sendTextMessage({ to, body })`,
   `sendDocumentMessage({ to, … })` and `sendImageMessage(…)` take the
-  recipient as `to`: `{ threadId }` or `{ contact: { sub, iss } }`.
+  recipient as `to`: `{ threadId }` or `{ contact: { sub, iss } }`. Their
+  params are `MessageSendTextParams`, `MessageSendDocumentParams` and
+  `MessageSendImageParams`.
 
 ## History
 
