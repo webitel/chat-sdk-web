@@ -1,17 +1,20 @@
 import type {
 	MessageDeleteResponse,
 	MessageEditResponse,
+	MessageInteractiveCallbackResponse,
 	MessageSetReactionResponse,
 } from '../../messages/types/Message.types';
 import type { ChatsSocketMessage } from '../../socket/enums/ChatsSocketMessage.enum';
 import type {
 	ISocketMessage,
+	SocketInteractiveCallbackEventPayload,
 	SocketMessageDeletedEventPayload,
 	SocketMessageEditedEventPayload,
 	SocketMessageReactionEventPayload,
 	SocketMessageStatusEventPayload,
 } from '../../socket/types/ChatsSocketClientEventsPayload.types';
 import type { SocketMessageModel } from '../../socket/types/models/SocketMessageModel.types';
+import type { TimelineAction } from '../enums/TimelineAction.enum';
 import type { ChatMessage } from './ChatMessage.types';
 
 /** How far one member has read and received the thread, by `seq`. */
@@ -56,6 +59,10 @@ export type TimelineSocketEvent =
 	| {
 			name: typeof ChatsSocketMessage.MessageStatus;
 			payload: SocketMessageStatusEventPayload;
+	  }
+	| {
+			name: typeof ChatsSocketMessage.InteractiveCallback;
+			payload: SocketInteractiveCallbackEventPayload;
 	  };
 
 /**
@@ -64,34 +71,40 @@ export type TimelineSocketEvent =
  */
 export type TimelineActionResult =
 	| {
-			action: 'edit';
+			action: typeof TimelineAction.Edit;
 			messageId: string;
 			body: string;
 			response: MessageEditResponse;
 	  }
 	| {
-			action: 'delete';
+			action: typeof TimelineAction.Delete;
 			messageId: string;
 			response: MessageDeleteResponse;
 	  }
 	| {
-			action: 'react';
+			action: typeof TimelineAction.React;
 			messageId: string;
 			response: MessageSetReactionResponse;
 	  }
+	/** the caller pressed a button of an interactive message */
+	| {
+			action: typeof TimelineAction.AnswerInteractive;
+			messageId: string;
+			response: MessageInteractiveCallbackResponse;
+	  }
 	/** shown at once, as `sending`; its `id` is the `sendId` until confirmed */
 	| {
-			action: 'send';
+			action: typeof TimelineAction.Send;
 			message: ChatMessage & {
 				sendId: string;
 			};
 	  }
 	| {
-			action: 'sent';
+			action: typeof TimelineAction.Sent;
 			sendId: string;
 			messageId: string;
 	  }
 	| {
-			action: 'sendFailed';
+			action: typeof TimelineAction.SendFailed;
 			sendId: string;
 	  };

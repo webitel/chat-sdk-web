@@ -320,6 +320,30 @@ describe('createThreadTimeline', () => {
 		});
 	});
 
+	it('presses an interactive button through the API and shows it', async () => {
+		const { timeline } = setup([
+			restMessage('m-1', 1),
+		]);
+		await timeline.load();
+		const post = mockAxios(serviceConfig, 'post', {
+			button_code: 'yes',
+			in_reply_to: 'm-1',
+			reacted_at: '9000',
+		});
+
+		await timeline.answerInteractive('m-1', {
+			buttonCode: 'yes',
+		});
+
+		expect(post).toHaveBeenCalledWith('/v1/messages/interactive/m-1/callback', {
+			button_code: 'yes',
+		});
+		expect(timeline.getSnapshot().messages[0].interactiveAnswer).toEqual({
+			buttonCode: 'yes',
+			reactedAt: 9000,
+		});
+	});
+
 	it('marks read up to the newest message once', async () => {
 		const { timeline, markRead } = setup([
 			restMessage('m-1', 1),

@@ -37,9 +37,14 @@
 - ADDED `MessageSendParams`, `MessageSendOptions`, `MessageSendResponse` and `IMessageSender` types — re-exported from the package root, for code that calls `sendMessage` or takes any peer
 - ADDED delivery acks: the socket client acks every `ThreadMessage` to the server after its subscribers ran (`{ type: 'ack', event_id }`), so messages reach `delivered` and recipients with the chat open no longer get pushes for them. **On by default**; `ackDelivery: false` turns it off. `socket.ack({ eventId } | { threadId, seq })` confirms fetched messages by hand and returns `false` without an accepted socket. `ChatsSocketAckTarget` type re-exported from the package root. ADR 7
 - ADDED `createThreadTimeline` acks its thread's newest `seq` as delivered after every load and catch-up (again on `Connected` if the socket was not accepted yet); its `socket` option now also needs `ack`
+- ADDED `timeline.answerInteractive(messageId, { buttonCode, callbackData? })` (the press on a button, through `messagesService.sendInteractiveCallback`) and `applyActionResult` `answerInteractive`; `ChatMessageInteractiveAnswer` type re-exported from the package root
+- ADDED `TimelineAction`: the names of `applyActionResult`'s actions (`TimelineAction.Edit`, `.AnswerInteractive`, …), as `ChatsSocketMessage` names the events `applySocketEvent` takes; the string values still work
 
 ### Fixes
 
+- FIX `ChatMessage.editedAt` from history is set only for an edited message. REST sends the last update time on every message, so every history message looked edited; the SDK now keeps it only when `revisionCount` counts an edit (beyond a deletion). A socket `editedAt` of `0` or not after `createdAt` is dropped too
+- FIX `ChatMessage.replyTo` keeps the quoted message's `sender` (with `contact.name`), `type`, `createdAt`, `attachmentKind` and `attachmentName`; only `senderId` was kept
+- FIX the pressed button of an interactive message is no longer lost: `ChatMessage.interactiveAnswer` (`{ buttonCode, callbackData?, reactedAt?, reactedBy? }`) comes from history's `reactedMetadata`, the `InteractiveCallback` event (now applied by `applySocketEvent` and the timeline) and the caller's own press
 - FIX docs and type comments named the updates endpoint `GET /v1/updates`; it is `POST /v1/updates`
 - FIX `IMessage.markRead()` (also on `ISocketMessage`) marks the thread read up to the message instead of throwing `Method not implemented`. It rejects when the message has no `threadId`
 - FIX message history paging: `IThread.fetchMessageHistory()` / `messagesService.fetchMessageHistory` (`GET /v1/{threadId}/messages`) and `ILeftThread.fetchMessageHistory()` / `messagesService.fetchLeftThreadMessageHistory` (`GET /v1/threads/{threadId}/left_threads/messages`) send `cursorId` / `cursorBefore` / `cursorAround` as the gateway's dotted `cursor.id` / `cursor.before` / `cursor.around`. They went out as `cursor_id` / `cursor_before` / `cursor_around`, which the gateway ignores, so every page came back as the first one
@@ -71,6 +76,7 @@
 
 - TEST the socket acks a `ThreadMessage` by envelope id after its subscribers, not other events, frames without an id, with `ackDelivery: false` or after a subscriber disconnected; `ack()` frames and `false` without an accepted socket; the timeline acks fetched history and catch-up once, and retries on `Connected`
 - DOCS `docs/socket.md` "Delivery acknowledgements"; ADR 7
+- TEST REST `editedAt` by revisions (never changed, deleted only, edited then deleted), socket `editedAt` of `0`; `interactiveAnswer` from `reactedMetadata`, the event and the caller's response (the event's `reactedBy` survives a later response); `replyTo` sender from both wires
 ### Breaking changes
 
 - CHANGED `ChatsSocketMessage.ThreadMessage` hands out an `ISocketMessage` instead of an `IMessage`: it always carried the socket's shape (`createdAt` / `editedAt` as Unix ms numbers, `type` as `text` / `image` / …, `sender` as a peer), which the REST `IMessage` type hid. History still returns `IMessage`

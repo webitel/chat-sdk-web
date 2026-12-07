@@ -11,6 +11,7 @@ export {
 	type ThreadTypingOptions,
 	type ThreadTypingSnapshot,
 } from './createThreadTyping';
+export { TimelineAction } from './enums/TimelineAction.enum';
 export {
 	applyActionResult,
 	applyHistoryPage,
@@ -22,6 +23,7 @@ export type {
 	ChatMessage,
 	ChatMessageDocument,
 	ChatMessageImage,
+	ChatMessageInteractiveAnswer,
 	ChatMessageReaction,
 	ChatMessageStatus,
 	ChatMessageType,

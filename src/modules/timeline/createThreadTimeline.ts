@@ -1,5 +1,8 @@
 import { createMessagesService } from '../messages/messagesService';
-import type { MessageSendParams } from '../messages/types/Message.types';
+import type {
+	MessageInteractiveCallbackParams,
+	MessageSendParams,
+} from '../messages/types/Message.types';
 import type {
 	ChatsSocketUnsubscribe,
 	IChatsSocketClient,
@@ -7,6 +10,7 @@ import type {
 import { ChatsSocketMessage } from '../socket/enums/ChatsSocketMessage.enum';
 import type { IThread } from '../threads/types/Thread.types';
 import { createUpdatesService } from '../updates/updatesService';
+import { TimelineAction } from './enums/TimelineAction.enum';
 import {
 	applyActionResult,
 	applyHistoryPage,
@@ -61,6 +65,11 @@ export interface IThreadTimeline {
 	delete: (messageId: string) => Promise<void>;
 	/** `''` clears the caller's reaction. */
 	react: (messageId: string, emoji: string) => Promise<void>;
+	/** Presses a button of an interactive message; shown as its `interactiveAnswer`. */
+	answerInteractive: (
+		messageId: string,
+		params: MessageInteractiveCallbackParams,
+	) => Promise<void>;
 	/** Reads the thread up to its newest message; does nothing if already sent for it. */
 	markRead: () => Promise<void>;
 	/**
@@ -82,6 +91,7 @@ const timelineEvents = [
 	ChatsSocketMessage.MessageDeleted,
 	ChatsSocketMessage.MessageReaction,
 	ChatsSocketMessage.MessageStatus,
+	ChatsSocketMessage.InteractiveCallback,
 ] as const;
 
 let sendCounter = 0;
@@ -262,7 +272,7 @@ export function createThreadTimeline({
 		const sendId = nextSendId();
 		setState(
 			applyActionResult(state, {
-				action: 'send',
+				action: TimelineAction.Send,
 				message: toPendingMessage(params, {
 					threadId: thread.id,
 					sendId,
@@ -276,7 +286,7 @@ export function createThreadTimeline({
 			if (response?.id) {
 				setState(
 					applyActionResult(state, {
-						action: 'sent',
+						action: TimelineAction.Sent,
 						sendId,
 						messageId: response.id,
 					}),
@@ -285,7 +295,7 @@ export function createThreadTimeline({
 		} catch (err) {
 			setState(
 				applyActionResult(state, {
-					action: 'sendFailed',
+					action: TimelineAction.SendFailed,
 					sendId,
 				}),
 			);
@@ -310,7 +320,7 @@ export function createThreadTimeline({
 		});
 		setState(
 			applyActionResult(state, {
-				action: 'edit',
+				action: TimelineAction.Edit,
 				messageId,
 				body,
 				response,
@@ -324,7 +334,7 @@ export function createThreadTimeline({
 		]);
 		setState(
 			applyActionResult(state, {
-				action: 'delete',
+				action: TimelineAction.Delete,
 				messageId,
 				response,
 			}),
@@ -337,7 +347,24 @@ export function createThreadTimeline({
 		});
 		setState(
 			applyActionResult(state, {
-				action: 'react',
+				action: TimelineAction.React,
+				messageId,
+				response,
+			}),
+		);
+	};
+
+	const answerInteractive = async (
+		messageId: string,
+		params: MessageInteractiveCallbackParams,
+	) => {
+		const response = await messagesService.sendInteractiveCallback(
+			messageId,
+			params,
+		);
+		setState(
+			applyActionResult(state, {
+				action: TimelineAction.AnswerInteractive,
 				messageId,
 				response,
 			}),
@@ -423,6 +450,7 @@ export function createThreadTimeline({
 		edit,
 		delete: remove,
 		react,
+		answerInteractive,
 		markRead,
 		catchUp,
 		dispose: () => {
