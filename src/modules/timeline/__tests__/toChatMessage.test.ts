@@ -187,7 +187,7 @@ describe('toChatMessage', () => {
 			},
 		});
 
-		expect(message.interactiveReply).toEqual({
+		expect(message.interactiveAnswer).toEqual({
 			buttonCode: 'yes',
 			callbackData: 'order-42',
 			reactedAt: 1700000002000,

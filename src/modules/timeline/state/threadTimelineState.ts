@@ -2,9 +2,10 @@ import isEqual from 'lodash/isEqual';
 
 import { ChatsSocketMessage } from '../../socket/enums/ChatsSocketMessage.enum';
 import type { UpdatesThreadChanges } from '../../updates/types/Updates.types';
+import { TimelineAction } from '../enums/TimelineAction.enum';
 import type {
 	ChatMessage,
-	ChatMessageInteractiveReply,
+	ChatMessageInteractiveAnswer,
 	ChatMessageReaction,
 } from '../types/ChatMessage.types';
 import type {
@@ -14,7 +15,7 @@ import type {
 	TimelineSocketEvent,
 } from '../types/ThreadTimelineState.types';
 import { omitUndefined } from '../utils/omitUndefined';
-import { toChatMessage } from '../utils/toChatMessage';
+import { toChatMessage, toInteractiveAnswer } from '../utils/toChatMessage';
 import { toNumber } from '../utils/toNumber';
 
 const isPending = (message: ChatMessage) =>
@@ -167,16 +168,16 @@ const removeMessage = (
  * The pressed button replaces an earlier one. The same button again keeps
  * what is known already: the caller's own response has no `reactedBy`.
  */
-const setInteractiveReply = (
+const setInteractiveAnswer = (
 	state: ThreadTimelineState,
 	messageId: string,
-	reply: ChatMessageInteractiveReply,
+	reply: ChatMessageInteractiveAnswer,
 ) =>
 	updateMessage(state, messageId, (message) => ({
 		...message,
-		interactiveReply: {
-			...(message.interactiveReply?.buttonCode === reply.buttonCode &&
-				message.interactiveReply),
+		interactiveAnswer: {
+			...(message.interactiveAnswer?.buttonCode === reply.buttonCode &&
+				message.interactiveAnswer),
 			...omitUndefined(reply),
 		},
 	}));
@@ -407,14 +408,12 @@ export function applySocketEvent(
 			);
 		}
 		case ChatsSocketMessage.InteractiveCallback: {
-			const { messageId, buttonCode, callbackData, reactedAt, reactedBy } =
-				event.payload;
-			return setInteractiveReply(state, messageId, {
-				buttonCode,
-				callbackData,
-				reactedAt: toNumber(reactedAt),
-				reactedBy,
-			});
+			const { messageId, reactedBy } = event.payload;
+			return setInteractiveAnswer(
+				state,
+				messageId,
+				toInteractiveAnswer(event.payload, reactedBy),
+			);
 		}
 		default:
 			return state;
@@ -467,21 +466,21 @@ export function applyActionResult(
 	result: TimelineActionResult,
 ): ThreadTimelineState {
 	switch (result.action) {
-		case 'edit':
+		case TimelineAction.Edit:
 			return applyEdit(state, {
 				id: result.messageId,
 				body: result.body,
 				editedAt: toNumber(result.response.editedAt),
 				version: result.response.version,
 			});
-		case 'delete':
+		case TimelineAction.Delete:
 			return result.response.deletedIds?.includes(result.messageId)
 				? applyDeletion(state, {
 						id: result.messageId,
 						deletedAt: toNumber(result.response.deletedAt),
 					})
 				: state;
-		case 'react': {
+		case TimelineAction.React: {
 			const { action, emoji = '' } = result.response;
 			if (action === 'UNCHANGED') return state;
 			return updateMessage(state, result.messageId, (message) => ({
@@ -492,24 +491,27 @@ export function applyActionResult(
 				),
 			}));
 		}
-		case 'interactiveCallback': {
-			const { buttonCode, callbackData, reactedAt } = result.response;
+		case TimelineAction.AnswerInteractive: {
+			const { buttonCode } = result.response;
 			return buttonCode
-				? setInteractiveReply(state, result.messageId, {
-						buttonCode,
-						callbackData,
-						reactedAt: toNumber(reactedAt),
-					})
+				? setInteractiveAnswer(
+						state,
+						result.messageId,
+						toInteractiveAnswer({
+							...result.response,
+							buttonCode,
+						}),
+					)
 				: state;
 		}
-		case 'send':
+		case TimelineAction.Send:
 			return upsertMessages(state, [
 				{
 					...result.message,
 					status: 'sending',
 				},
 			]);
-		case 'sent': {
+		case TimelineAction.Sent: {
 			// the socket's copy may have arrived first: then the unsent one goes
 			if (state.messages.some(({ id }) => id === result.messageId)) {
 				return setMessages(
@@ -529,7 +531,7 @@ export function applyActionResult(
 					}))
 				: state;
 		}
-		case 'sendFailed': {
+		case TimelineAction.SendFailed: {
 			const pending = findPending(state, result.sendId);
 			return pending
 				? updateMessage(state, pending.id, (message) => ({

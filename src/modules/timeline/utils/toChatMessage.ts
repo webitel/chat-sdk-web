@@ -11,6 +11,7 @@ import type {
 } from '../../socket/types/models/SocketPeerModel.types';
 import type {
 	ChatMessage,
+	ChatMessageInteractiveAnswer,
 	ChatMessageReaction,
 	ChatMessageType,
 } from '../types/ChatMessage.types';
@@ -75,6 +76,67 @@ const restEditedAt = (message: MessageModel): number | undefined => {
 		: undefined;
 };
 
+type WireReplyTo = NonNullable<
+	SocketMessageModel['replyTo'] | MessageModel['replyTo']
+>;
+
+type WireForwardOrigin = NonNullable<
+	SocketMessageModel['forwardOrigin'] | MessageModel['forwardOrigin']
+>;
+
+/**
+ * The quoted message as a reply carries it, from either wire. A snapshot
+ * taken when the reply was sent, not a message (no `id`, `seq` or content
+ * beyond a preview), so not `toChatMessage`. `sender` comes mapped: each
+ * wire has its own peer shape.
+ */
+const toReplyTo = (
+	replyTo: WireReplyTo,
+	sender: SocketPeerModel | undefined,
+): NonNullable<ChatMessage['replyTo']> => ({
+	messageId: replyTo.messageId,
+	senderId: replyTo.senderId,
+	sender,
+	// REST has the quoted kind as a string, the socket's names
+	type: replyTo.type as ChatMessageType | undefined,
+	body: replyTo.body,
+	createdAt: toNumber(replyTo.createdAt),
+	attachmentKind: replyTo.attachmentKind,
+	attachmentName: replyTo.attachmentName,
+	isDeleted: replyTo.isDeleted,
+});
+
+const toForwardOrigin = (
+	origin: WireForwardOrigin,
+): NonNullable<ChatMessage['forwardOrigin']> => ({
+	kind: origin.kind,
+	senderName: origin.senderName,
+	originalSentAt: toNumber(origin.originalSentAt),
+});
+
+/**
+ * The pressed button of an interactive message, from history's
+ * `reactedMetadata`, the `InteractiveCallback` event or the caller's own
+ * response. `reactedBy` comes mapped: each source has its own peer shape.
+ */
+export const toInteractiveAnswer = (
+	{
+		buttonCode,
+		callbackData,
+		reactedAt,
+	}: {
+		buttonCode: string;
+		callbackData?: string;
+		reactedAt?: unknown;
+	},
+	reactedBy?: SocketPeerModel,
+): ChatMessageInteractiveAnswer => ({
+	buttonCode,
+	callbackData,
+	reactedAt: toNumber(reactedAt),
+	reactedBy,
+});
+
 const isSocketMessage = (
 	message: IMessage | ISocketMessage | SocketMessageModel | MessageModel,
 ): message is SocketMessageModel => typeof message.type === 'string';
@@ -98,22 +160,10 @@ const fromSocket = (
 	contact: message.contact,
 	location: message.location,
 	system: message.system,
-	replyTo: message.replyTo && {
-		messageId: message.replyTo.messageId,
-		senderId: message.replyTo.senderId,
-		sender: message.replyTo.sender,
-		type: message.replyTo.type,
-		body: message.replyTo.body,
-		createdAt: toNumber(message.replyTo.createdAt),
-		attachmentKind: message.replyTo.attachmentKind,
-		attachmentName: message.replyTo.attachmentName,
-		isDeleted: message.replyTo.isDeleted,
-	},
-	forwardOrigin: message.forwardOrigin && {
-		kind: message.forwardOrigin.kind,
-		senderName: message.forwardOrigin.senderName,
-		originalSentAt: toNumber(message.forwardOrigin.originalSentAt),
-	},
+	replyTo:
+		message.replyTo && toReplyTo(message.replyTo, message.replyTo.sender),
+	forwardOrigin:
+		message.forwardOrigin && toForwardOrigin(message.forwardOrigin),
 	metadata: message.metadata,
 });
 
@@ -141,13 +191,14 @@ const fromRest = (message: MessageModel, threadId: string): ChatMessage => ({
 		}),
 	),
 	interactive: message.interactive as Record<string, unknown> | undefined,
-	interactiveReply: message.reactedMetadata?.buttonCode
-		? {
-				buttonCode: message.reactedMetadata.buttonCode,
-				callbackData: message.reactedMetadata.callbackData,
-				reactedAt: toNumber(message.reactedMetadata.reactedAt),
-				reactedBy: toPeer(message.reactedMetadata.reactedBy),
-			}
+	interactiveAnswer: message.reactedMetadata?.buttonCode
+		? toInteractiveAnswer(
+				{
+					...message.reactedMetadata,
+					buttonCode: message.reactedMetadata.buttonCode,
+				},
+				toPeer(message.reactedMetadata.reactedBy),
+			)
 		: undefined,
 	contact: message.contact,
 	location: message.location,
@@ -155,23 +206,11 @@ const fromRest = (message: MessageModel, threadId: string): ChatMessage => ({
 		type: message.system.type,
 		metadata: message.system.metadata as Record<string, unknown> | undefined,
 	},
-	replyTo: message.replyTo && {
-		messageId: message.replyTo.messageId,
-		senderId: message.replyTo.senderId,
-		sender: toPeer(message.replyTo.sender),
-		// the quoted kind as a string, the socket's names
-		type: message.replyTo.type as ChatMessageType | undefined,
-		body: message.replyTo.body,
-		createdAt: toNumber(message.replyTo.createdAt),
-		attachmentKind: message.replyTo.attachmentKind,
-		attachmentName: message.replyTo.attachmentName,
-		isDeleted: message.replyTo.isDeleted,
-	},
-	forwardOrigin: message.forwardOrigin && {
-		kind: message.forwardOrigin.kind,
-		senderName: message.forwardOrigin.senderName,
-		originalSentAt: toNumber(message.forwardOrigin.originalSentAt),
-	},
+	replyTo:
+		message.replyTo &&
+		toReplyTo(message.replyTo, toPeer(message.replyTo.sender)),
+	forwardOrigin:
+		message.forwardOrigin && toForwardOrigin(message.forwardOrigin),
 	metadata: message.metadata as Record<string, unknown> | undefined,
 	reactions: message.reactions?.map(
 		({ emoji = '', count = 0, reactedByMe = false, reactorIds }) =>

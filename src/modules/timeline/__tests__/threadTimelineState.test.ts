@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { ChatsSocketMessage } from '../../socket/enums/ChatsSocketMessage.enum';
 import type { UpdatesThreadChanges } from '../../updates/types/Updates.types';
+import { TimelineAction } from '../enums/TimelineAction.enum';
 import {
 	applyActionResult,
 	applyHistoryPage,
@@ -458,7 +459,7 @@ describe('own actions', () => {
 			}) as const;
 		const ownResponse = (current: typeof state) =>
 			applyActionResult(current, {
-				action: 'interactiveCallback',
+				action: TimelineAction.AnswerInteractive,
 				messageId: 'm-1',
 				response: {
 					buttonCode: 'yes',
@@ -467,21 +468,21 @@ describe('own actions', () => {
 				},
 			});
 
-		expect(ownResponse(state).messages[0].interactiveReply).toEqual({
+		expect(ownResponse(state).messages[0].interactiveAnswer).toEqual({
 			buttonCode: 'yes',
 			callbackData: 'order-42',
 			reactedAt: 2000,
 		});
 		// the echo first, then the response: who pressed it stays
 		const echoed = applySocketEvent(state, callbackEvent('yes'));
-		expect(ownResponse(echoed).messages[0].interactiveReply).toMatchObject({
+		expect(ownResponse(echoed).messages[0].interactiveAnswer).toMatchObject({
 			buttonCode: 'yes',
 			reactedBy: peer('me'),
 		});
 		// another button replaces the answer
 		expect(
-			applySocketEvent(echoed, callbackEvent('no')).messages[0].interactiveReply
-				?.buttonCode,
+			applySocketEvent(echoed, callbackEvent('no')).messages[0]
+				.interactiveAnswer?.buttonCode,
 		).toBe('no');
 	});
 

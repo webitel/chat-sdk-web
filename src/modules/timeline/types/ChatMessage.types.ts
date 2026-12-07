@@ -27,7 +27,7 @@ export interface ChatMessageDocument {
 }
 
 /** The button pressed on an interactive message. */
-export interface ChatMessageInteractiveReply {
+export interface ChatMessageInteractiveAnswer {
 	readonly buttonCode: string;
 	readonly callbackData?: string;
 	/** Unix ms */
@@ -73,7 +73,7 @@ export interface ChatMessage {
 	/** buttons / lists / CTA, as sent */
 	readonly interactive?: Readonly<Record<string, unknown>>;
 	/** the button pressed on this interactive message, once one was */
-	readonly interactiveReply?: ChatMessageInteractiveReply;
+	readonly interactiveAnswer?: ChatMessageInteractiveAnswer;
 	readonly contact?: {
 		readonly name?: string;
 		readonly phone?: string;

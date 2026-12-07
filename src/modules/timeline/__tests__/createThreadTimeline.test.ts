@@ -331,14 +331,14 @@ describe('createThreadTimeline', () => {
 			reacted_at: '9000',
 		});
 
-		await timeline.sendInteractiveCallback('m-1', {
+		await timeline.answerInteractive('m-1', {
 			buttonCode: 'yes',
 		});
 
 		expect(post).toHaveBeenCalledWith('/v1/messages/interactive/m-1/callback', {
 			button_code: 'yes',
 		});
-		expect(timeline.getSnapshot().messages[0].interactiveReply).toEqual({
+		expect(timeline.getSnapshot().messages[0].interactiveAnswer).toEqual({
 			buttonCode: 'yes',
 			reactedAt: 9000,
 		});

@@ -52,7 +52,7 @@ ms), `type` is `text` / `image` / … , `sender` is `{ id, contact, role }`.
 - `replyTo` is a snapshot of the quoted message: `body`, `type`,
   `createdAt`, the file's `attachmentName`, and `sender` with
   `contact.name` for "replying to Ann".
-- `interactiveReply`: the button pressed on an interactive message,
+- `interactiveAnswer`: the button pressed on an interactive message,
   `{ buttonCode, callbackData?, reactedAt?, reactedBy? }`, from history and
   live, so a reload still shows the answer.
 
@@ -73,7 +73,7 @@ It also carries what the timeline maintains:
 | `send(params)` | shown at once as `sending`, swapped for the server's message by `sendId`, or marked `failed` (the promise rejects) |
 | `discardUnsent(id)` | removes an unsent (`sending` / `failed`) message; a sent one stays |
 | `edit(id, body)` / `delete(id)` / `react(id, emoji)` | through the API; the result shows from the response, even if the socket never echoes the caller's own action. `react(id, '')` clears |
-| `sendInteractiveCallback(id, { buttonCode, callbackData? })` | presses a button of an interactive message; shown as its `interactiveReply` |
+| `answerInteractive(id, { buttonCode, callbackData? })` | presses a button of an interactive message; shown as its `interactiveAnswer` |
 | `markRead()` | reads the thread up to its newest message; sent once per newest message |
 | `catchUp(cursor?)` | `fetchUpdates` from the last cursor seen, merged in; a full reload when the server says `resync`. Runs by itself on `Resync` and after the socket reconnects |
 | `dispose()` | stops listening to the socket; later events change nothing |
@@ -143,7 +143,7 @@ messages it did not change.
 | `applyHistoryPage(state, page, { replace?, hasOlder? })` | a page of `ChatMessage`s (`toChatMessage` converts `IMessage` / `ISocketMessage`) |
 | `applySocketEvent(state, { name, payload })` | `ThreadMessage`, `MessageEdited`, `MessageDeleted`, `MessageReaction`, `MessageStatus`, `InteractiveCallback` |
 | `applyUpdates(state, threadChanges)` | one thread's entry from `fetchUpdates` |
-| `applyActionResult(state, result)` | the caller's own `edit` / `delete` / `react` / `interactiveCallback` from their response, and `send` / `sent` / `sendFailed` |
+| `applyActionResult(state, { action, … })` | the caller's own `edit` / `delete` / `react` / `answerInteractive` from their response, and `send` / `sent` / `sendFailed`; `action` is a `TimelineAction` |
 
 Events and changes for other threads return the state unchanged. The rules
 they apply are the ones the timeline uses:
