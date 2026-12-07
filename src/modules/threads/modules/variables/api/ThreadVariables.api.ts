@@ -4,6 +4,7 @@ import {
 } from '@webitel/api-services/api/transformers';
 
 import type { ServiceConfig } from '../../../../configs';
+import { encodePathSegment } from '../../../../shared/utils/encodePathSegment';
 import type {
 	ThreadFlushVariablesParams,
 	ThreadSearchVariablesParams,
@@ -34,7 +35,7 @@ export const getThreadVariablesService = ({
 		threadId: string,
 	): Promise<ThreadVariablesResponse> => {
 		const response = await axiosInstance.get(
-			`/v1/threads/${threadId}/variables`,
+			`/v1/threads/${encodePathSegment(threadId)}/variables`,
 		);
 		return applyTransform(response.data, [
 			snakeToCamel([
@@ -48,7 +49,7 @@ export const getThreadVariablesService = ({
 		params: ThreadSetVariablesParams,
 	): Promise<ThreadVariablesResponse> => {
 		const response = await axiosInstance.post(
-			`/v1/threads/${threadId}/variables`,
+			`/v1/threads/${encodePathSegment(threadId)}/variables`,
 			params,
 		);
 		return applyTransform(response.data, [
@@ -66,7 +67,7 @@ export const getThreadVariablesService = ({
 		params: ThreadFlushVariablesParams,
 	): Promise<ThreadVariablesResponse> => {
 		const response = await axiosInstance.delete(
-			`/v1/threads/${threadId}/variables/flush`,
+			`/v1/threads/${encodePathSegment(threadId)}/variables/flush`,
 			{
 				data: params,
 			},
