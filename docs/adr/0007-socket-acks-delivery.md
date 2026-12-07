@@ -52,9 +52,8 @@ Option 2.
 
 ## Consequences
 
-- Upgrading changes behaviour without code changes: senders start seeing
-  `delivered`, and recipients with an open chat stop getting pushes for it.
-  CHANGELOG calls this out.
+- With the default, senders see `delivered`, and recipients with an open
+  chat get no pushes for it.
 - An app that keeps history itself must call `socket.ack({ threadId, seq })`
   after fetching, or fetched messages stay undelivered.
 - `ackDelivery: false` stops only the live acks. The timeline's
