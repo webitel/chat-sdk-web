@@ -10,8 +10,10 @@ import { toRetryPolicy } from '../modules/reconnect/utils/toRetryPolicy';
 import type { ChatsSocketClientEventPayloadMap } from '../types/ChatsSocketClientEventsPayload.types';
 import type { ChatsSocketClientOptions } from '../types/ChatsSocketClientOptions.types';
 import type {
+	ChatsSocketConnection,
 	ChatsSocketConnectionStatePayloadMap,
 	ChatsSocketReconnectedPayload,
+	IChatsSocketClientConnectionSubscriber,
 	IChatsSocketClientReconnectedSubscriber,
 	IChatsSocketClientStateSubscriber,
 } from '../types/ChatsSocketConnectionState.types';
@@ -40,6 +42,15 @@ export interface IChatsSocketClient {
 	/** Returns a function that removes this subscriber. */
 	onReconnected: (
 		callback: IChatsSocketClientReconnectedSubscriber,
+	) => ChatsSocketUnsubscribe;
+	/** The connection now: status, signed in or not, reconnecting, next retry. */
+	getConnection: () => ChatsSocketConnection;
+	/**
+	 * Called with the new `getConnection()` each time any of its fields
+	 * changes. Returns a function that removes this subscriber.
+	 */
+	onConnectionChange: (
+		callback: IChatsSocketClientConnectionSubscriber,
 	) => ChatsSocketUnsubscribe;
 	/**
 	 * Confirms delivery to the server. Live messages are acked by the client
@@ -74,6 +85,15 @@ class ChatsSocketClient implements IChatsSocketClient {
 	private reconnectedEmitter = mitt<{
 		reconnected: ChatsSocketReconnectedPayload;
 	}>();
+	private connectionEmitter = mitt<{
+		change: ChatsSocketConnection;
+	}>();
+	private connection: ChatsSocketConnection = {
+		status: ChatsSocketConnectionStatus.Idle,
+		authenticated: false,
+		reconnecting: false,
+		attempt: 0,
+	};
 
 	private socketConfig: SocketConfig;
 	private serviceConfig: ServiceConfig;
@@ -155,14 +175,46 @@ class ChatsSocketClient implements IChatsSocketClient {
 
 	private setConnectionState(next: ChatsSocketConnectionStatus): void {
 		const previous = this.wsConnectionState;
-		if (previous === next) {
+		if (previous !== next) {
+			this.wsConnectionState = next;
+			notifySafely(() => {
+				this.stateEmitter.emit(next, {
+					previous,
+				});
+			});
+		}
+		// a retry may have been scheduled without a status change
+		this.updateConnection();
+	}
+
+	/** Emits `getConnection()` when one of its fields changed. */
+	private updateConnection(): void {
+		const authenticated = this.ws !== null && this.acceptedSocket === this.ws;
+		const nextRetryAt = this.retries.nextAt;
+		const next: ChatsSocketConnection = {
+			status: this.wsConnectionState,
+			authenticated,
+			reconnecting:
+				!authenticated &&
+				(this.retries.isPending || (this.attempt > 0 && this.ws !== null)),
+			attempt: this.attempt,
+			...(nextRetryAt !== null && {
+				nextRetryAt,
+			}),
+		};
+		const current = this.connection;
+		if (
+			current.status === next.status &&
+			current.authenticated === next.authenticated &&
+			current.reconnecting === next.reconnecting &&
+			current.attempt === next.attempt &&
+			current.nextRetryAt === next.nextRetryAt
+		) {
 			return;
 		}
-		this.wsConnectionState = next;
+		this.connection = next;
 		notifySafely(() => {
-			this.stateEmitter.emit(next, {
-				previous,
-			});
+			this.connectionEmitter.emit('change', next);
 		});
 	}
 
@@ -363,6 +415,7 @@ class ChatsSocketClient implements IChatsSocketClient {
 		this.rejectAttempt = null;
 		this.retries.restart();
 		this.attempt = 0;
+		this.updateConnection();
 	}
 
 	/** Forgets the current socket and fails the attempt still waiting on it. */
@@ -448,6 +501,29 @@ class ChatsSocketClient implements IChatsSocketClient {
 		this.emitter.on(event, callback);
 		return () => {
 			this.emitter.off(event, callback);
+		};
+	}
+
+	getConnection(): ChatsSocketConnection {
+		return this.connection;
+	}
+
+	/**
+	 * Called with the new `getConnection()` on every change of its fields:
+	 * status, signed in, reconnecting, attempt, next retry. A subscriber that
+	 * throws is logged and does not affect the others.
+	 */
+	onConnectionChange(
+		callback: IChatsSocketClientConnectionSubscriber,
+	): ChatsSocketUnsubscribe {
+		const handler = (connection: ChatsSocketConnection) => {
+			notifySafely(() => {
+				callback(connection);
+			});
+		};
+		this.connectionEmitter.on('change', handler);
+		return () => {
+			this.connectionEmitter.off('change', handler);
 		};
 	}
 

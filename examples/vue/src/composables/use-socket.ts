@@ -13,6 +13,7 @@ import type {
 	SocketVariablesEventPayload,
 } from '@webitel/chat-web-sdk';
 import {
+	type ChatsSocketConnection,
 	ChatsSocketConnectionStatus,
 	ChatsSocketMessage,
 	createAccountService,
@@ -23,15 +24,19 @@ import {
 	type ThreadPreviewsSnapshot,
 	type TypingTrackerSnapshot,
 } from '@webitel/chat-web-sdk';
-import { ref, shallowRef } from 'vue';
+import { shallowRef } from 'vue';
 import { makeServiceConfig, makeSocketConfig } from '../configs';
 
 type SocketClient = ReturnType<typeof createChatsSocketClient>;
 
 const client = shallowRef<SocketClient | null>(null);
-const socketStatus = ref<ChatsSocketConnectionStatus>(
-	ChatsSocketConnectionStatus.Idle,
-);
+/** the status with signing in / reconnecting / next retry, for the header and the connect form */
+const connection = shallowRef<ChatsSocketConnection>({
+	status: ChatsSocketConnectionStatus.Idle,
+	authenticated: false,
+	reconnecting: false,
+	attempt: 0,
+});
 const currentServiceConfig = shallowRef(makeServiceConfig('', ''));
 /** who is typing in every thread, one per socket: the thread list and the open thread read it */
 const typingTracker = shallowRef<ITypingTracker | null>(null);
@@ -134,14 +139,9 @@ const handlers = new Map<SocketEventName, Set<(data: never) => void>>();
 
 export function useSocket() {
 	function attachHandlers(c: SocketClient) {
-		(
-			Object.values(
-				ChatsSocketConnectionStatus,
-			) as ChatsSocketConnectionStatus[]
-		).forEach((state) => {
-			c.onState(state, () => {
-				socketStatus.value = state;
-			});
+		connection.value = c.getConnection();
+		c.onConnectionChange((next) => {
+			connection.value = next;
 		});
 
 		for (const event of Object.keys(socketEventNames) as SocketEventName[]) {
@@ -226,9 +226,9 @@ export function useSocket() {
 		client,
 		typingTracker,
 		typingByThread,
+		connection,
 		threadPreviews,
 		previewsSnapshot,
-		socketStatus,
 		serviceConfig: currentServiceConfig,
 		connect,
 		disconnect,

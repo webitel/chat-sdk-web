@@ -60,10 +60,11 @@ export {
 export {
 	type ChatsSocketAckTarget, // what socket.ack() confirms
 	type ChatsSocketClientOptions,
+	type ChatsSocketConnection, // getConnection(): status, signed in, reconnecting, next retry
 	ChatsSocketConnectionStatus,
 	ChatsSocketMessage, // enum for socket message types
 	type ChatsSocketReconnectedPayload, // payload of onReconnected
-	type ChatsSocketUnsubscribe, // returned by onMessage / onState / onReconnected
+	type ChatsSocketUnsubscribe, // returned by onMessage / onState / onReconnected / onConnectionChange
 	createChatsSocketClient,
 	type IChatsSocketClient, // what createChatsSocketClient returns
 	type ISocketMessage, // ThreadMessage payload: the message as the socket sends it
