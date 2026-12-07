@@ -92,11 +92,11 @@ responses and the socket's events, or let the
 - **Keys are camelCase.** The gateway speaks snake_case; the SDK converts
   keys both ways. Endpoints added from 0.0.25 on, and the socket, keep
   values as sent: tag names, variable names, `metadata` and ids
-  (`vip_customer` stays `vip_customer`). Older endpoints (`fetchThreads` /
-  `fetchThread`, message history, contacts, left threads, members, account)
-  still use the converter's defaults: nested keys in responses are
-  camelCased, `metadata` included, and string array items in params are
-  snake_cased (a `tags` filter of `vipCustomer` is sent as `vip_customer`).
+  (`vip_customer` stays `vip_customer`); so do `fetchThreads`' params (tag
+  filters, ids). Older endpoints (`fetchThreads` / `fetchThread` responses,
+  message history, contacts, left threads, members, account) still use the
+  converter's defaults: nested keys in responses are camelCased, `metadata`
+  included, and string array items in their params are snake_cased.
   Variables are exempt.
 - **REST int64 fields are strings**: `seq`, `createdAt`, `updatedAt`,
   `durationMs` and other timestamps. Counts such as `unreadCount` are

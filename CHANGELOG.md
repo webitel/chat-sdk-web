@@ -66,6 +66,7 @@
 - FIX `IMessage.markRead()` (also on `ISocketMessage`) marks the thread read up to the message instead of throwing `Method not implemented`. It rejects when the message has no `threadId`
 - FIX message history paging: `IThread.fetchMessageHistory()` / `messagesService.fetchMessageHistory` (`GET /v1/{threadId}/messages`) and `ILeftThread.fetchMessageHistory()` / `messagesService.fetchLeftThreadMessageHistory` (`GET /v1/threads/{threadId}/left_threads/messages`) send `cursorId` / `cursorBefore` / `cursorAround` as the gateway's dotted `cursor.id` / `cursor.before` / `cursor.around`. They went out as `cursor_id` / `cursor_before` / `cursor_around`, which the gateway ignores, so every page came back as the first one
 - FIX `IChatsSocketClient` lists `connectionState`, and its `disconnect()` returns `Promise<void>`, as the client always did; the `reconnect` option's doc comment is on `reconnect` again
+- FIX `fetchThreads` sends its params' values as given: a camelCase tag name in `tags` / `excludeTags` (or an id in `ids` / `contactIds`) was snake_cased (`vipCustomer` → `vip_customer`) and matched nothing. Keys are still converted, and `fields` names too
 
 ### Internals
 
@@ -113,6 +114,7 @@
 - TEST replies and retries reach every send; files by reference are not uploaded; the timeline shows replies, locations and contact cards at once, retries a never-sent message as it was and a server-failed one with `retryOf` (kept until `replacedBy`), and `discardUnsent` keeps a message the server has
 - TEST REST `editedAt` by revisions (never changed, deleted only, edited then deleted), socket `editedAt` of `0`; `interactiveAnswer` from `reactedMetadata`, the event and the caller's response (the event's `reactedBy` survives a later response); `replyTo` sender from both wires
 - DOCS every guide and ADR checked against the code: key conversion of older endpoints, connection states and `onReconnected`, what `ackDelivery: false` leaves to the timeline, `sent` status, `catchUp` / `retry` / `delete` edge cases, typing options, left-thread history, revision actions, the first `fetchUpdates` cursor, an Upgrading section; ADR statuses and "Since" notes; unreleased CHANGELOG lines moved out of 0.0.24
+- TEST `fetchThreads` keeps tag names and ids as given, converting only keys and `fields` names
 
 ## [0.0.24] - 2026-12-01
 
