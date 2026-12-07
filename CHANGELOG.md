@@ -92,6 +92,7 @@
 - TEST the socket acks a `ThreadMessage` by envelope id after its subscribers, not other events, frames without an id, with `ackDelivery: false` or after a subscriber disconnected; `ack()` frames and `false` without an accepted socket; the timeline acks fetched history and catch-up once, and retries on `Connected`
 - DOCS `docs/socket.md` "Delivery acknowledgements"; ADR 7
 - TEST `getMessageDelivery` from other members' read states (caller and sender left out), unsent messages; the timeline finds the caller by contact id or `sub` + `iss`
+- DOCS ADR 8: a message's delivery status is derived from the read positions, not stored on the message
 - TEST the timeline starts from the thread's read states and moves them forward; `applyReadStates` by member id, forward only, read implies delivered
 - TEST the integration test for a retry's token waits for the server to receive it: `connected` is set on open, before the token goes out, so it failed now and then
 - TEST a pending retry runs when the page becomes visible; not while hidden, not for a connected socket, not with the option off or after `disconnect()`

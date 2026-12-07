@@ -90,7 +90,8 @@ const { mine, status, readBy } = getMessageDelivery(timeline.getSnapshot(), mess
 
 It reads `readStates`, which the timeline keeps from the thread's read states,
 `MessageStatus` and catch-up; it works on your own store's state too, with
-the caller's member id as `selfMemberId`.
+the caller's member id as `selfMemberId`. Why it is a function and not a
+field of the message: [ADR 8](adr/0008-delivery-status-derived-not-stored.md).
 
 ### Actions
 
