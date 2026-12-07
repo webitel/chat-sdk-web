@@ -56,6 +56,8 @@
 - TEST both history fetches send the cursor as dotted `cursor.*` params
 - TEST typing: expiry per member and refresh, ended by the member's message, other threads ignored, throttled sends, `dispose`
 - TEST `encodePathSegment`, a crafted `threadId` on `unsnooze`, a dot-segment tag on `removeTag`, and upload keys on `uploadFiles`
+- CI: actions pinned to commit SHAs, Node 26 instead of `lts/*`, `contents: read` and no persisted checkout token in the PR workflows. Publish runs only from `main`, one run at a time, with its inputs passed through `env`
+- REMOVED the `publish` npm script and the stale `workspaces` entry from `package.json`; `.env` files are git-ignored (`.env.example` stays tracked)
 - TEST the timeline loads and pages history, applies its thread's events only, sends optimistically (echo first or response first, failure, discard), acts through the API, marks read once, catches up from the last cursor (not `Connected`'s) or reloads on `resync`, and stops listening on `dispose`
 - TEST one test per timeline rule: ordering and merging of history pages, socket events (edit versions, tombstones, `replacedBy`, whole-bar reactions, read positions, failed status), own actions (edit, delete, react, send / sent / failed) and `fetchUpdates` changes; other threads are ignored
 - TEST the same message from history and from the socket becomes the same `ChatMessage`; REST type codes, attachments, reactions and deletion map; a missing `threadId` is filled in

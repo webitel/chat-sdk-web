@@ -2,9 +2,6 @@
 	"name": "@webitel/chat-web-sdk",
 	"version": "0.0.24",
 	"type": "module",
-	"workspaces": [
-		"../../webitel-ui-sdk/packages/api-services"
-	],
 	"repository": {
 		"url": "https://github.com/webitel/chat-sdk-web"
 	},
@@ -12,7 +9,6 @@
 		"dev": "vite",
 		"build": "npm run test && vue-tsc --noEmit && vite build",
 		"build:watch": "vite build --watch",
-		"publish": "npm publish --access public --tag latest",
 		"biome:ci": "biome ci ./src",
 		"biome:format:all": "npx biome check --write ./src",
 		"biome:format:staged": "npx biome check --write --staged",
