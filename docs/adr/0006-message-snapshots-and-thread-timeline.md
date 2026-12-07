@@ -4,20 +4,9 @@ Date: 2026-12-01
 
 ## Status
 
-Accepted. Implemented in #57–#62 (merged). It follows the endpoints wrapped in #46–#54 (edit, delete, react, read,
+Accepted. Implemented in #57–#62. It follows the endpoints wrapped in #46–#54 (edit, delete, react, read,
 typing, `fetchUpdates`). The question came up in the review of #46: should
 `message.edit()` update the message it was called on?
-
-Since: the sketches below differ from what shipped. #59 settled the update
-functions as `applyHistoryPage(state, page, { replace?, hasOlder? })`,
-`applySocketEvent(state, { name, payload })` and
-`applyActionResult(state, { action, … })`, with read positions kept per
-member in `readStates`. The timeline grew: delivery acks (#65, ADR 7),
-`answerInteractive` and `TimelineAction` (#66), replies, `retry`,
-`sendLocation` / `sendContact` (#67), `createTypingTracker` (#70),
-`applyReadStates` (#72), `self` and `getMessageDelivery` (#73, ADR 8),
-thread previews (#76, ADR 9). [docs/timeline.md](../timeline.md) describes
-the current API.
 
 ## Context
 
@@ -98,25 +87,28 @@ That is how #46–#54 already behave, and the docs say so.
 Once WMSG-529 unifies the two wires, `toChatMessage` shrinks to a pass-through.
 
 **Pure update functions, exported.** `ThreadTimelineState` is
-`{ messages: readonly ChatMessage[], readUpToSeq, deliveredUpToSeq, hasOlder, … }`,
-ordered by `seq`. Each function returns a new state and keeps the identity of
+`{ threadId, messages: readonly ChatMessage[], readStates, hasOlder }`,
+messages ordered by `seq`, read and delivery positions kept per member in
+`readStates`. Each function returns a new state and keeps the identity of
 every message it did not change, so `===` checks and memoised rendering work:
 
-- `applyHistoryPage(state, page, 'older' | 'newer' | 'replace')`;
-- `applySocketEvent(state, name, payload)` for `ThreadMessage`, `MessageEdited`,
+- `applyHistoryPage(state, page, { replace?, hasOlder? })`;
+- `applySocketEvent(state, { name, payload })` for `ThreadMessage`, `MessageEdited`,
   `MessageDeleted`, `MessageReaction` and `MessageStatus` (events for other
   threads are ignored);
 - `applyUpdates(state, threadChanges)` for `fetchUpdates` results;
-- `applyActionResult(state, action, response)` for the caller's own `edit`,
+- `applyActionResult(state, { action, … })` for the caller's own `edit`,
   `delete` and `react`, so the sender sees the result whether or not the socket
-  echoes it.
+  echoes it;
+- `applyReadStates(state, readStates)` for the thread's own read positions.
 
 The rules listed under Context live here once, with tests: newest `version`
 wins, `replacedBy`, whole-bar reactions, status watermarks, de-duplication by
 `id` and by `sendId`. Apps with their own store (Pinia, Redux, Zustand) call
 these directly.
 
-**`createThreadTimeline({ thread, socket, pageSize? })`**, an optional store.
+**`createThreadTimeline({ thread, socket, pageSize?, self?, previews? })`**, an
+optional store.
 It wires the updates to the SDK:
 
 - it loads the newest page and pages older with `loadOlder()`;

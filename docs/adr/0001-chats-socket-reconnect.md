@@ -6,12 +6,6 @@ Date: 2026-10-15
 
 Accepted. Shipped in 0.0.20 ([WS-63](https://webitel.atlassian.net/browse/WS-63)).
 
-Since: the unsubscribe this ADR left out came with ADR 6 (#57): every `on*`
-returns a function that removes the subscriber. #71 added
-`followPageVisibility` (on by default): a pending retry runs when the tab
-becomes visible again. #78 added `getConnection()` / `onConnectionChange()`
-for a status line (reconnecting, next retry).
-
 ## Context
 
 `ChatsSocketClient.reconnect()` threw `Not implemented`, so every app rebuilt
@@ -76,5 +70,5 @@ apps that did not ask for them.
   is the only way to release it.
 - Recovering by hand should use `reconnect()`, not `connect()`, so
   `onReconnected` still fires.
-- Not covered: heartbeat-based dead-socket detection, a retry limit, an
-  `off()` / unsubscribe API, network events in workers.
+- Not covered: heartbeat-based dead-socket detection, a retry limit,
+  network events in workers.

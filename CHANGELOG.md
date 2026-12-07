@@ -52,7 +52,7 @@
 - ADDED `createThreadPreviews({ socket, self?, threadsService?, counters?, sort? })` — each thread's row in a thread list from one socket subscription: `getThread(id)` → `{ lastMessage, unreadCount, updatedAt }` (the same object until that thread changes), `getSnapshot().order` (thread ids, newest message first or by `sort`; the same array until the order changes) and `getSnapshot().counters`. `seed(threads)` takes `fetchThreads` pages; live messages move a row and count unread (not the caller's own), edits and deletions of the newest message show, the caller's reads clear it (`applyRead`, local only, or `MessageStatus` `read` from the caller with its `unreadCount`), `ThreadCreated` adds and the caller's `MemberLeft` removes a thread. Only what the socket cannot tell is re-fetched through `threadsService`, debounced: threads first heard of live, reads up to the middle, every held thread after a reconnect or a return to the tab, and the counters when a thread became unread or read, was added or left. `compareByLastMessage` (the default order) exported; `IThreadPreviews`, `ThreadPreview`, `ThreadPreviewsOptions`, `ThreadPreviewsSnapshot`, `ThreadPreviewsSort` types re-exported from the package root
 - ADDED `createThreadTimeline` option `previews`: its `markRead()` calls the thread previews' `applyRead`, so the list's unread count drops at once
 - ADDED `socket.getConnection()` / `onConnectionChange(callback)` — the connection in one object: `{ status, authenticated, reconnecting, attempt, nextRetryAt? }`, a new object only when a field changes. Tells "connecting", "signing in" (`connected`, not yet `authenticated`), "reconnecting in 8 s" (`nextRetryAt`) and a manual `disconnect()` apart without tracking the state history. `ChatsSocketConnection` type re-exported from the package root
-- ADDED `getMessageAuthor(snapshot, message)` — `system` / `self` / `bot` / `member`: who a bubble is from, from a timeline snapshot (or the caller's member id). Neutral names: an app maps them to its own (a widget's client / operator). `MessageAuthor` type re-exported from the package root
+- ADDED `getMessageAuthor(snapshot, message)` — `system` / `self` / `bot` / `member`: who a bubble is from, from a timeline snapshot, or `{ selfMemberId }` / `{ self }` (the caller's contact). `getMessageDelivery` takes `self` too; both share one "mine" rule with the thread previews. Neutral names: an app maps them to its own (a widget's client / operator). `MessageAuthor` type re-exported from the package root
 
 ### Fixes
 
@@ -89,7 +89,8 @@
 - DOCS `docs/socket.md` "The connection in one object"
 - TEST connection info: idle → connecting → connected → authenticated, a drop reported as reconnecting with the next retry time until answered, none after `disconnect()` or with `reconnect: false`, a throwing subscriber; `RetryScheduler.nextAt`
 - DOCS `docs/timeline.md` "Who wrote a message"
-- TEST `getMessageAuthor`: the caller, a bot, another member, a system message whoever its sender, this client's unsent message without the caller's member id
+- `examples/vue`: bubbles take their system row, "You" and a bot badge from `getMessageAuthor`
+- TEST `getMessageAuthor`: the caller, a bot, another member, a system message whoever its sender, this client's unsent message without the caller's member id, the caller matched by contact
 - TEST an unsubscribed `onMessage` / `onState` / `onReconnected` subscriber is not called again, and the others still are
 - TEST search sends dotted cursor params and wraps hits as messages with their metadata as sent; revisions come back oldest first, `[]` for a message that never changed
 - TEST previews (give, remove, upgrade to an `IThreadMember`, reject an upgrade without a member) and member permissions (fetch; update as query params with no body) hit their endpoints
@@ -113,7 +114,7 @@
 - TEST `toMemberChange` reads joins, leaves and transfers from wire and camelCased metadata keys, names members from the thread's members, and ignores other messages
 - TEST replies and retries reach every send; files by reference are not uploaded; the timeline shows replies, locations and contact cards at once, retries a never-sent message as it was and a server-failed one with `retryOf` (kept until `replacedBy`), and `discardUnsent` keeps a message the server has
 - TEST REST `editedAt` by revisions (never changed, deleted only, edited then deleted), socket `editedAt` of `0`; `interactiveAnswer` from `reactedMetadata`, the event and the caller's response (the event's `reactedBy` survives a later response); `replyTo` sender from both wires
-- DOCS every guide and ADR checked against the code: key conversion of older endpoints, connection states and `onReconnected`, what `ackDelivery: false` leaves to the timeline, `sent` status, `catchUp` / `retry` / `delete` edge cases, typing options, left-thread history, revision actions, the first `fetchUpdates` cursor, an Upgrading section; ADR statuses and "Since" notes; unreleased CHANGELOG lines moved out of 0.0.24
+- DOCS every guide and ADR checked against the code: key conversion of older endpoints, connection states and `onReconnected`, what `ackDelivery: false` leaves to the timeline, `sent` status, `catchUp` / `retry` / `delete` edge cases, typing options, left-thread history, revision actions, the first `fetchUpdates` cursor; ADR statuses and text updated to the current code; unreleased CHANGELOG lines moved out of 0.0.24
 - TEST `fetchThreads` keeps tag names and ids as given, converting only keys and `fields` names
 
 ## [0.0.24] - 2026-12-01

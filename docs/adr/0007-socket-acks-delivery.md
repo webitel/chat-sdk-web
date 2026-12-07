@@ -4,12 +4,7 @@ Date: 2026-12-03
 
 ## Status
 
-Accepted. Implemented in #65; not released yet (CHANGELOG, Unreleased).
-
-Since: `ackDelivery: false` stops only the client's live acks. The
-timeline's `ack({ threadId, seq })` after a load or catch-up still confirms,
-so an observer that uses the timeline gives it a socket whose `ack` does
-nothing ([socket](../socket.md#delivery-acknowledgements)).
+Accepted. Implemented in #65.
 
 ## Context
 
@@ -62,3 +57,7 @@ Option 2.
   CHANGELOG calls this out.
 - An app that keeps history itself must call `socket.ack({ threadId, seq })`
   after fetching, or fetched messages stay undelivered.
+- `ackDelivery: false` stops only the live acks. The timeline's
+  `ack({ threadId, seq })` still confirms, so an observer gives the timeline
+  a socket whose `ack` does nothing
+  ([socket](../socket.md#delivery-acknowledgements)).

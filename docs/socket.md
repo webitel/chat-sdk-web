@@ -17,7 +17,6 @@ connected, and hands you typed events.
 - [Delivery acknowledgements](#delivery-acknowledgements)
 - [Unsubscribing](#unsubscribing)
 - [Errors](#errors)
-- [Upgrading](#upgrading)
 - [FAQ](#faq)
 
 ## Quick start
@@ -355,37 +354,6 @@ With reconnect on, a rejected call is not the end: the client keeps retrying.
 Server-side errors arrive as `ChatsSocketMessage.Error` messages, as do frames
 the SDK fails to parse or does not know; subscriber exceptions are logged, not
 reported there.
-
-## Upgrading
-
-**Unreleased** (see the [CHANGELOG](../CHANGELOG.md)):
-
-- **Live messages are acked by default** (`ackDelivery`): senders start
-  seeing `delivered`, and members stop getting push notifications for
-  messages already on screen. Observers pass `ackDelivery: false`
-  ([ADR 7](adr/0007-socket-acks-delivery.md)).
-- **`followPageVisibility` is on by default**: a pending retry runs when the
-  tab becomes visible.
-- **`onMessage` / `onState` / `onReconnected` return an unsubscribe
-  function.**
-
-**0.0.24**: `ThreadMessage` hands out `ISocketMessage`, the socket's own
-shape, instead of `IMessage`. Retype its subscribers; `toChatMessage` turns
-both into one shape when you merge them with history.
-
-**0.0.20** (from 0.0.19):
-
-- **Remove your own reconnect loop.** If you reconnected on
-  `ChatsSocketConnectionStatus.Disconnected` / `Error`, delete that code — the
-  client does it now — or pass `reconnect: false` to keep yours.
-- **Call `disconnect()` when giving up** on a failed `connect()` (login form,
-  "server unavailable" screen); it keeps retrying otherwise.
-- **Silent servers now time out**: `connect()` rejects after 10s instead of
-  hanging. Raise `connectTimeout` for slow networks, or pass `0`.
-- **A second `connect()` rejects the first** with `socket connect superseded`
-  (it used to leak a socket). Handle the rejection if you call it twice.
-- **Token getters work now** (they were sent as an empty value before).
-- See the [CHANGELOG](../CHANGELOG.md) for the full list.
 
 ## FAQ
 
