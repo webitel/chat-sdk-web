@@ -73,6 +73,7 @@
 - TEST both history fetches send the cursor as dotted `cursor.*` params
 - TEST typing: expiry per member and refresh, ended by the member's message, other threads ignored, throttled sends, `dispose`
 - TEST entities without the token in `JSON.stringify`, through a Vue `reactive()` proxy, and with `__proto__` / method-named fields; `AxiosError` without the access header (static token and getter) and a retry from `error.config`; the `http://` / `ws://` warning
+- DOCS `docs/setup.md` "Data from the chat": rendering as text, checking attachment URLs, ids from routes, keeping the token out of logs, `https` / `wss`; linked from the README
 - TEST the timeline loads and pages history, applies its thread's events only, sends optimistically (echo first or response first, failure, discard), acts through the API, marks read once, catches up from the last cursor (not `Connected`'s) or reloads on `resync`, and stops listening on `dispose`
 - TEST one test per timeline rule: ordering and merging of history pages, socket events (edit versions, tombstones, `replacedBy`, whole-bar reactions, read positions, failed status), own actions (edit, delete, react, send / sent / failed) and `fetchUpdates` changes; other threads are ignored
 - TEST the same message from history and from the socket becomes the same `ChatMessage`; REST type codes, attachments, reactions and deletion map; a missing `threadId` is filled in
