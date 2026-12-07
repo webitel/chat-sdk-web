@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { MessageModel } from '../../messages/types/Message.types';
 import type { SocketMessageModel } from '../../socket/types/models/SocketMessageModel.types';
+import { camelizeSocketPayload } from '../../socket/utils/camelizeSocketPayload';
 import { toChatMessage } from '../utils/toChatMessage';
 
 const peer = {
@@ -237,6 +238,66 @@ describe('toChatMessage', () => {
 				},
 			}).replyTo,
 		).toEqual(expected);
+	});
+
+	it('gives interactive buttons the same typed shape from both wires', () => {
+		// the delivery service passes interactive through raw, snake_case
+		const frame = camelizeSocketPayload({
+			message_event: {
+				id: 'm-1',
+				thread_id: 't-1',
+				type: 'interactive',
+				created_at: 1700000000000,
+				interactive: {
+					single_use: true,
+					markup: {
+						rows: [
+							{
+								buttons: [
+									{
+										id: 'yes',
+										label: 'Yes',
+										callback: {
+											data: 'order-42',
+										},
+									},
+								],
+							},
+						],
+					},
+				},
+			},
+		}) as {
+			messageEvent: SocketMessageModel;
+		};
+		const fromSocket = toChatMessage(frame.messageEvent).interactive;
+		const fromRest = toChatMessage({
+			...restMessage,
+			type: 5,
+			interactive: {
+				singleUse: true,
+				markup: {
+					rows: [
+						{
+							buttons: [
+								{
+									id: 'yes',
+									label: 'Yes',
+									callback: {
+										data: 'order-42',
+									},
+								},
+							],
+						},
+					],
+				},
+			},
+		}).interactive;
+
+		expect(fromSocket).toEqual(fromRest);
+		expect(fromSocket?.markup?.rows?.[0].buttons?.[0].callback?.data).toBe(
+			'order-42',
+		);
 	});
 
 	it('fills in the thread for a message that does not carry it', () => {

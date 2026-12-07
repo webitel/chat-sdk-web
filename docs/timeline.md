@@ -53,6 +53,9 @@ ms), `type` is `text` / `image` / … , `sender` is `{ id, contact, role }`.
 - `replyTo` is a snapshot of the quoted message: `body`, `type`,
   `createdAt`, the file's `attachmentName`, and `sender` with
   `contact.name` for "replying to Ann".
+- `interactive`: an interactive message's buttons, typed
+  (`ChatMessageInteractive`): `markup.rows[].buttons[]` with `id`, `label`,
+  `callback.data` (`url`, `request` for other kinds), or a `listReply`.
 - `interactiveAnswer`: the button pressed on an interactive message,
   `{ buttonCode, callbackData?, reactedAt?, reactedBy? }`, from history and
   live, so a reload still shows the answer.

@@ -31,6 +31,7 @@ export type {
 	ChatMessage,
 	ChatMessageDocument,
 	ChatMessageImage,
+	ChatMessageInteractive,
 	ChatMessageInteractiveAnswer,
 	ChatMessageReaction,
 	ChatMessageStatus,
