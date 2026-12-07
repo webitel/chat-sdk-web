@@ -509,6 +509,55 @@ describe('createThreadTimeline', () => {
 		});
 	});
 
+	it('finds the caller among the members by contact id, or by sub and iss', () => {
+		const members = [
+			{
+				id: 'mem-ann',
+				contact: {
+					id: 'c-ann',
+					sub: 's-ann',
+					iss: 'i',
+				},
+			},
+			{
+				id: 'mem-me',
+				contact: {
+					id: 'c-me',
+					sub: 's-me',
+					iss: 'i',
+				},
+			},
+		];
+		const timeline = (self: ThreadTimelineOptions['self']) =>
+			createThreadTimeline({
+				thread: {
+					id: 't-1',
+					serviceConfig,
+					members,
+				} as unknown as ThreadTimelineOptions['thread'],
+				socket: createFakeSocketClient(),
+				self,
+			}).getSnapshot().selfMemberId;
+
+		expect(
+			timeline({
+				id: 'c-me',
+			}),
+		).toBe('mem-me');
+		expect(
+			timeline({
+				sub: 's-me',
+				iss: 'i',
+			}),
+		).toBe('mem-me');
+		expect(
+			timeline({
+				id: 'c-stranger',
+			}),
+		).toBeUndefined();
+		expect(timeline(undefined)).toBeUndefined();
+	});
+
 	it("shows who read what from the thread's read states, kept through a load", async () => {
 		const { timeline, socket } = setup(
 			[
