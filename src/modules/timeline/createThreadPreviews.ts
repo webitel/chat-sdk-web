@@ -29,6 +29,7 @@ import {
 	type RefetchRequest,
 } from './utils/createRefetchQueue';
 import { findSelfMemberId, isSelfPeer } from './utils/findSelfMemberId';
+import { isOwnMessage } from './utils/isOwnMessage';
 import { toChatMessage } from './utils/toChatMessage';
 
 const DEFAULT_REFETCH_DELAY_MS = 1000;
@@ -102,22 +103,11 @@ export function createThreadPreviews({
 		setByThread(byThread);
 	};
 
-	/** whether `peer` is the caller, by their contact or their member id there */
-	const isSelf = (threadId: string, peer: Parameters<typeof isSelfPeer>[0]) => {
-		if (!self) return false;
-		const memberId = selfMembers.get(threadId);
-		return isSelfPeer(
-			peer,
-			self,
-			new Set(
-				memberId
-					? [
-							memberId,
-						]
-					: [],
-			),
-		);
-	};
+	/** the caller in a thread: their member id there, when known, and their contact */
+	const ownerIn = (threadId: string) => ({
+		selfMemberId: selfMembers.get(threadId),
+		self,
+	});
 
 	// --- re-fetches: what the socket cannot tell
 
@@ -195,7 +185,7 @@ export function createThreadPreviews({
 			threadId,
 			preview,
 			message,
-			isSelf(threadId, message.sender),
+			isOwnMessage(ownerIn(threadId), message),
 		);
 		if (!next) return;
 		setThreads([
@@ -264,7 +254,7 @@ export function createThreadPreviews({
 		unreadCount,
 	}: SocketMessageStatusEventPayload) => {
 		// the caller read the thread, on this device or another
-		if (status !== 'read' || !isSelf(threadId, member)) return;
+		if (status !== 'read' || !isSelfPeer(member, ownerIn(threadId))) return;
 		const preview = getThread(threadId);
 		if (!preview) return;
 		if (unreadCount !== undefined) setUnread(preview, unreadCount);

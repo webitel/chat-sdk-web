@@ -1,6 +1,6 @@
 <template>
   <div
-    v-if="message.type === 'system'"
+    v-if="author === 'system'"
     class="system-row"
   >{{ systemLabel(message) }}</div>
   <div
@@ -9,6 +9,10 @@
   >
     <div class="meta">
       <span class="sender">{{ senderName }}</span>
+      <span
+        v-if="author === 'bot'"
+        class="time"
+      >bot</span>
       <span class="time">{{ formattedTime }}</span>
       <span
         v-if="message.editedAt"
@@ -222,9 +226,11 @@ import {
 	useActiveChat,
 } from '../composables/use-active-chat';
 
-const { startReply, retryMessage, systemLabel, deliveryOf } = useActiveChat();
+const { startReply, retryMessage, systemLabel, deliveryOf, authorOf } =
+	useActiveChat();
 
 const delivery = computed(() => deliveryOf(props.message));
+const author = computed(() => authorOf(props.message));
 
 const props = defineProps<{
 	message: ChatMessage;
@@ -282,10 +288,9 @@ const quotedSender = computed(() => {
 });
 
 const senderName = computed(() => {
+	if (author.value === 'self') return 'You';
 	const contact = props.message.sender?.contact;
-	if (contact) return contact.name || contact.username || 'Unknown';
-	// a message this client is still sending has no sender yet
-	return props.message.sendId ? 'You' : 'Unknown';
+	return contact?.name || contact?.username || 'Unknown';
 });
 
 /** a message not yet on the server, or deleted, has nothing to act on */

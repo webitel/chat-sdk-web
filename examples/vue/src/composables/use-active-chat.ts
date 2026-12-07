@@ -7,6 +7,7 @@ import {
 	createThreadsService,
 	createThreadTimeline,
 	createThreadTyping,
+	getMessageAuthor,
 	getMessageDelivery,
 	type IContact,
 	type IThread,
@@ -231,6 +232,16 @@ export function useActiveChat() {
 			msg,
 		);
 
+	/** system / self / bot / member: the bubble's row, name and badge */
+	const authorOf = (msg: ChatMessage) =>
+		getMessageAuthor(
+			{
+				selfMemberId: timelineSnapshot.value?.selfMemberId,
+				self: selfContact,
+			},
+			msg,
+		);
+
 	/** never sent: as it was; not delivered: with retryOf, replaced by the server */
 	const retryMessage = (msg: ChatMessage) =>
 		runAction(async () => timeline?.retry(msg.id));
@@ -351,5 +362,6 @@ export function useActiveChat() {
 		sendKind,
 		systemLabel,
 		deliveryOf,
+		authorOf,
 	};
 }

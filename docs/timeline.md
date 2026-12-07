@@ -115,6 +115,11 @@ import { getMessageAuthor } from '@webitel/chat-web-sdk';
 getMessageAuthor(timeline.getSnapshot(), message); // 'system' | 'self' | 'bot' | 'member'
 ```
 
+Without a timeline, pass `{ selfMemberId }` or `{ self }` (the caller's
+contact): the caller is matched by member id, or by contact when the
+thread's members are not known. `getMessageDelivery` and the thread previews
+tell the caller's messages apart by the same rule.
+
 | Author | When |
 | --- | --- |
 | `system` | `type` is `system`: the server wrote it (joined, left, handed over); render it with `toMemberChange` |
