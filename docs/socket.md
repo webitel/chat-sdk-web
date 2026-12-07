@@ -13,6 +13,7 @@ connected, and hands you typed events.
 - [Catching up after a reconnect](#catching-up-after-a-reconnect)
 - [Access tokens](#access-tokens)
 - [Browser offline / online](#browser-offline--online)
+- [Returning to the tab](#returning-to-the-tab)
 - [Delivery acknowledgements](#delivery-acknowledgements)
 - [Errors](#errors)
 - [Upgrading from 0.0.19](#upgrading-from-0019)
@@ -115,6 +116,7 @@ Everything besides the two configs is optional.
 | `reconnect.maxDelay`     | `30000` | The wait doubles per failed attempt, up to this.                                                                                                             |
 | `connectTimeout`         | `10000` | An attempt the server has not accepted within this many ms fails (and is retried). Includes resolving the token getter. `0` or `Infinity` turns it off.      |
 | `followBrowserNetwork`   | `false` | React to the browser's `offline` / `online` events right away. See [below](#browser-offline--online).                                                        |
+| `followPageVisibility`   | `true`  | Run a pending retry as soon as the tab is visible again. See [below](#returning-to-the-tab).                                                                  |
 | `ackDelivery`            | `true`  | Ack every `ThreadMessage` to the server, so it counts as delivered. See [below](#delivery-acknowledgements).                                                  |
 
 ## Connection states
@@ -231,6 +233,20 @@ look `connected` for a while. With `followBrowserNetwork: true`:
 Listeners are added on `connect()` / `reconnect()` and removed on
 `disconnect()`. Where there is no browser `window` (Node, SSR, workers, React
 Native) the option has no effect.
+
+## Returning to the tab
+
+Browsers slow down timers in a hidden tab, and a retry may be waiting out its
+backoff (up to `maxDelay`, 30s by default) when the user comes back. With
+`followPageVisibility` (on by default), the `visibilitychange` to visible runs
+a pending retry at once, with the backoff started over.
+
+- A **connected** socket is left alone: there is no ping to check it with,
+  and reconnecting a healthy socket would only cost a catch-up.
+- Nothing happens while the page is hidden; the retry keeps its schedule.
+- Listeners are added on `connect()` / `reconnect()` and removed on
+  `disconnect()`. Without a browser `document` the option has no effect.
+  `followPageVisibility: false` turns it off.
 
 ## Delivery acknowledgements
 

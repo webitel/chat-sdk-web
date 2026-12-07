@@ -46,6 +46,7 @@
 - CHANGED `timeline.discardUnsent(id)` removes only messages the server never got (still under their `sendId`); a message the server has stays, to retry, even one that failed before its `seq` arrived
 - ADDED `toMemberChange(message)` and `ChatSystemMessageType` — reads the `system` message im-thread-service writes for a join, leave or transfer (`member_added`, `member_removed`, `transferred`) as `{ type, member, from? }`; with the thread's `members` (`toMemberChange(message, { members })`) each member also has its `name`, for "Ann joined". `ChatMemberChange` / `ChatSystemMember` / `ChatNamedMember` types re-exported from the package root
 - ADDED `createTypingTracker({ socket })` — who is typing in every thread from one socket subscription (`getSnapshot().byThread`, `getThread(id)`), for "typing…" in a thread list. `createThreadTyping({ thread, tracker })` reads from it instead of subscribing itself; `{ thread, socket }` works as before. `ITypingTracker`, `TypingTrackerOptions`, `TypingTrackerSnapshot` types re-exported from the package root
+- ADDED `followPageVisibility` socket option, on by default — when the tab becomes visible again (`visibilitychange`), a pending retry runs at once instead of waiting out the backoff (up to 30s, longer with hidden tabs' throttled timers). A connected socket is left alone
 
 ### Fixes
 
@@ -87,6 +88,7 @@
 
 - TEST the socket acks a `ThreadMessage` by envelope id after its subscribers, not other events, frames without an id, with `ackDelivery: false` or after a subscriber disconnected; `ack()` frames and `false` without an accepted socket; the timeline acks fetched history and catch-up once, and retries on `Connected`
 - DOCS `docs/socket.md` "Delivery acknowledgements"; ADR 7
+- TEST a pending retry runs when the page becomes visible; not while hidden, not for a connected socket, not with the option off or after `disconnect()`
 - TEST the typing tracker: every thread with its own expiry, a member's message ends their typing in that thread only, a thread's array kept while others change, a thread store fed from it without its own subscription, `dispose`
 - TEST `toMemberChange` reads joins, leaves and transfers from wire and camelCased metadata keys, names members from the thread's members, and ignores other messages
 - TEST replies and retries reach every send; files by reference are not uploaded; the timeline shows replies, locations and contact cards at once, retries a never-sent message as it was and a server-failed one with `retryOf` (kept until `replacedBy`), and `discardUnsent` keeps a message the server has
