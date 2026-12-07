@@ -11,6 +11,7 @@ import type {
 } from '../../socket/types/models/SocketPeerModel.types';
 import type {
 	ChatMessage,
+	ChatMessageInteractive,
 	ChatMessageInteractiveAnswer,
 	ChatMessageReaction,
 	ChatMessageType,
@@ -156,7 +157,8 @@ const fromSocket = (
 	editedAt: editedAfter(message.editedAt, toNumber(message.createdAt) ?? 0),
 	images: message.images,
 	documents: message.documents,
-	interactive: message.interactive,
+	// passed through raw by the delivery service: the gateway's shape
+	interactive: message.interactive as ChatMessageInteractive | undefined,
 	contact: message.contact,
 	location: message.location,
 	system: message.system,
@@ -191,7 +193,7 @@ const fromRest = (message: MessageModel, threadId: string): ChatMessage => ({
 			url,
 		}),
 	),
-	interactive: message.interactive as Record<string, unknown> | undefined,
+	interactive: message.interactive,
 	interactiveAnswer: message.reactedMetadata?.buttonCode
 		? toInteractiveAnswer(
 				{

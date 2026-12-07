@@ -252,26 +252,9 @@ const quickReactions = [
 	'😂',
 ];
 
-/** the part of `interactive` the demo renders: callback buttons */
-type InteractiveMarkup = {
-	markup?: {
-		rows?: {
-			buttons?: {
-				id?: string;
-				label?: string;
-				callback?: {
-					data?: string;
-				};
-			}[];
-		}[];
-	};
-};
-
+/** the interactive message's callback buttons, typed by the SDK */
 const buttonRows = computed(() =>
-	(
-		(props.message.interactive as InteractiveMarkup | undefined)?.markup
-			?.rows ?? []
-	)
+	(props.message.interactive?.markup?.rows ?? [])
 		.map((row) =>
 			(row.buttons ?? [])
 				.filter((button) => button.id && button.callback)

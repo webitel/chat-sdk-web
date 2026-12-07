@@ -1,3 +1,5 @@
+import type { WebitelImApiGatewayV1Interactive } from '@webitel/api-services/gen/models';
+
 import type { SocketMessageType } from '../../socket/types/models/SocketMessageModel.types';
 import type { SocketPeerModel } from '../../socket/types/models/SocketPeerModel.types';
 
@@ -28,6 +30,14 @@ export interface ChatMessageDocument {
 	readonly size?: number;
 	readonly url?: string;
 }
+
+/**
+ * Buttons, a list reply or CTA of an interactive message: `markup.rows[].buttons[]`
+ * (`{ id, label, callback?: { data }, url?, … }`), `listReply`, `placement`,
+ * `singleUse`. The gateway's `Interactive`; the socket passes the same payload
+ * through, camelCased like the rest of the frame.
+ */
+export type ChatMessageInteractive = WebitelImApiGatewayV1Interactive;
 
 /** The button pressed on an interactive message. */
 export interface ChatMessageInteractiveAnswer {
@@ -73,8 +83,8 @@ export interface ChatMessage {
 	readonly version?: number;
 	readonly images?: readonly ChatMessageImage[];
 	readonly documents?: readonly ChatMessageDocument[];
-	/** buttons / lists / CTA, as sent */
-	readonly interactive?: Readonly<Record<string, unknown>>;
+	/** buttons / lists / CTA */
+	readonly interactive?: ChatMessageInteractive;
 	/** the button pressed on this interactive message, once one was */
 	readonly interactiveAnswer?: ChatMessageInteractiveAnswer;
 	readonly contact?: {
