@@ -1,5 +1,9 @@
 import type { ServiceConfig } from '../../../../configs';
 import { createContact } from '../../../../contacts/classes/Contact.class';
+import {
+	assignModelFields,
+	defineHiddenField,
+} from '../../../../shared/utils/entityFields';
 import type { ThreadModel } from '../../../types/Thread.types';
 import type {
 	IThreadMember,
@@ -17,7 +21,7 @@ import {
 import { removeMember } from '../utils/removeMember';
 
 class ThreadMember implements IThreadMember {
-	private readonly _serviceConfig: ServiceConfig;
+	private declare readonly _serviceConfig: ServiceConfig;
 	private readonly _threadId: ThreadModel['id'];
 	id;
 	contact;
@@ -32,11 +36,11 @@ class ThreadMember implements IThreadMember {
 			threadId: ThreadModel['id'];
 		},
 	) {
-		this._serviceConfig = serviceConfig;
+		defineHiddenField(this, '_serviceConfig', serviceConfig);
 		this._threadId = threadId;
 
 		const { id, contact, ...rest } = rawMember;
-		Object.assign(this, rest);
+		assignModelFields(this, rest);
 		this.id = id;
 		this.contact = createContact(contact, {
 			serviceConfig,

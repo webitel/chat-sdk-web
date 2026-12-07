@@ -10,6 +10,7 @@ Which parts to use for your app: [overview](overview.md).
 - [Paging](#paging)
 - [Errors](#errors)
 - [Account and contacts](#account-and-contacts)
+- [Data from the chat](#data-from-the-chat)
 
 ## Configs
 
@@ -145,3 +146,44 @@ await items[0].sendMessage({ body: 'Hello' });
 
 A contact's send methods address the message to the contact (`sub` / `iss`)
 rather than to a thread id.
+
+## Data from the chat
+
+Most of what the SDK returns was written by someone else in the chat: message
+bodies, contact and member names, file names, button labels, variables, and
+the URLs of attachments. Treat it as input to your app.
+
+- **Show it as text.** Render these values with text bindings (`{{ }}` in Vue,
+  `{value}` in JSX) or `textContent`. Do not pass them to `v-html`,
+  `innerHTML`, or a markdown renderer that keeps raw HTML.
+- **Check URLs before linking them.** A document's `url` or an image's `link`
+  is the sender's value. Before putting it into `href` or `src`, allow the
+  schemes you expect and drop the rest:
+
+  ```ts
+  const safeUrl = (value?: string): string | undefined => {
+  	try {
+  		const url = new URL(value ?? '', window.location.href);
+  		return ['https:', 'http:', 'blob:'].includes(url.protocol)
+  			? url.href
+  			: undefined;
+  	} catch {
+  		return undefined;
+  	}
+  };
+  ```
+
+- **Take ids from the SDK, not from the address bar alone.** When a thread or
+  message id comes from a route, a deep link or a form, match it against data
+  the SDK returned (the thread list, the thread you fetched) before calling
+  methods with it.
+- **Keep the token out of logs.** Entities (`IThread`, `IMessage`,
+  `IContact`, `IThreadMember`) keep their config out of `JSON.stringify` and
+  `Object.keys`, and a failed REST call's `error.config.headers` no longer
+  holds `X-Webitel-Access`. The configs themselves do hold the token: do not
+  log or serialize `serviceConfig` or `socketConfig`.
+- **Use `https://` and `wss://`.** The token goes with every request and on
+  every socket connect. The configs print a console warning when `baseUrl` is
+  `http://` or `ws://` on a host other than `localhost` / `127.0.0.1`.
+- **Prefer a token getter** (see [Configs](#configs)), so a short-lived token
+  is refreshed instead of kept for the config's life.

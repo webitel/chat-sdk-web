@@ -56,6 +56,10 @@
 - FIX docs and type comments named the updates endpoint `GET /v1/updates`; it is `POST /v1/updates`
 - FIX `IMessage.markRead()` (also on `ISocketMessage`) marks the thread read up to the message instead of throwing `Method not implemented`. It rejects when the message has no `threadId`
 - FIX message history paging: `IThread.fetchMessageHistory()` / `messagesService.fetchMessageHistory` (`GET /v1/{threadId}/messages`) and `ILeftThread.fetchMessageHistory()` / `messagesService.fetchLeftThreadMessageHistory` (`GET /v1/threads/{threadId}/left_threads/messages`) send `cursorId` / `cursorBefore` / `cursorAround` as the gateway's dotted `cursor.id` / `cursor.before` / `cursor.around`. They went out as `cursor_id` / `cursor_before` / `cursor_around`, which the gateway ignores, so every page came back as the first one
+- FIX `IThread`, `ILeftThread`, `IMessage`, `IContact` and `IThreadMember` keep their service config (and its access token) and services in non-enumerable fields: `JSON.stringify`, `Object.keys` and spread no longer include them. `entity.serviceConfig` works as before, also through a Vue `reactive()` proxy
+- FIX entities copy model fields without `__proto__`, `constructor`, `prototype` or names of their own methods and getters, so a response field can no longer replace the entity's prototype or a method
+- FIX a failed REST call's `AxiosError` no longer holds `X-Webitel-Access` in `error.config.headers`; a retry with `error.config` still sends the token
+- ADDED `createServiceConfig` / `createSocketConfig` print a console warning when `baseUrl` is `http://` or `ws://` on a host other than this machine
 
 ### Internals
 
@@ -68,6 +72,8 @@
 - TEST shared helpers: `testServiceConfig` / `mockAxios` for REST suites, `createFakeSocketClient` for code that subscribes to the socket, and timeline `peer` / `socketMessage` fixtures; `restoreMocks` in `vitest.config.ts` replaces each suite's `afterEach(vi.restoreAllMocks)`
 - TEST both history fetches send the cursor as dotted `cursor.*` params
 - TEST typing: expiry per member and refresh, ended by the member's message, other threads ignored, throttled sends, `dispose`
+- TEST entities without the token in `JSON.stringify`, through a Vue `reactive()` proxy, and with `__proto__` / method-named fields; `AxiosError` without the access header (static token and getter) and a retry from `error.config`; the `http://` / `ws://` warning
+- DOCS `docs/setup.md` "Data from the chat": rendering as text, checking attachment URLs, ids from routes, keeping the token out of logs, `https` / `wss`; linked from the README
 - TEST the timeline loads and pages history, applies its thread's events only, sends optimistically (echo first or response first, failure, discard), acts through the API, marks read once, catches up from the last cursor (not `Connected`'s) or reloads on `resync`, and stops listening on `dispose`
 - TEST one test per timeline rule: ordering and merging of history pages, socket events (edit versions, tombstones, `replacedBy`, whole-bar reactions, read positions, failed status), own actions (edit, delete, react, send / sent / failed) and `fetchUpdates` changes; other threads are ignored
 - TEST the same message from history and from the socket becomes the same `ChatMessage`; REST type codes, attachments, reactions and deletion map; a missing `threadId` is filled in
