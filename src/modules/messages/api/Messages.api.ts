@@ -4,6 +4,7 @@ import {
 	snakeToCamel,
 } from '@webitel/api-services/api/transformers';
 import type { ServiceConfig } from '../../configs';
+import { encodePathSegment } from '../../shared/utils/encodePathSegment';
 import type {
 	MessageHistorySearchParams,
 	MessageHistorySearchRawResponse,
@@ -64,9 +65,12 @@ export const getMessagesService = ({
 		threadId: string,
 		params: MessageHistorySearchParams = {},
 	): Promise<MessageHistorySearchRawResponse> {
-		const response = await axiosInstance.get(`/v1/${threadId}/messages`, {
-			params: toHistoryQueryParams(params),
-		});
+		const response = await axiosInstance.get(
+			`/v1/${encodePathSegment(threadId)}/messages`,
+			{
+				params: toHistoryQueryParams(params),
+			},
+		);
 		return applyTransform(response.data, [
 			snakeToCamel(),
 		]);
@@ -82,7 +86,7 @@ export const getMessagesService = ({
 		params: MessageHistorySearchParams = {},
 	): Promise<MessageHistorySearchRawResponse> {
 		const response = await axiosInstance.get(
-			`/v1/threads/${threadId}/left_threads/messages`,
+			`/v1/threads/${encodePathSegment(threadId)}/left_threads/messages`,
 			{
 				params: toHistoryQueryParams(params),
 			},
@@ -129,7 +133,7 @@ export const getMessagesService = ({
 		});
 
 		const response = await axiosInstance.post(
-			`/storage/file/${uploadKey}/upload`,
+			`/storage/file/${encodePathSegment(uploadKey)}/upload`,
 			formData,
 		);
 		return applyTransform(response.data, [

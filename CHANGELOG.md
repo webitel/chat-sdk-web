@@ -43,6 +43,7 @@
 - FIX docs and type comments named the updates endpoint `GET /v1/updates`; it is `POST /v1/updates`
 - FIX `IMessage.markRead()` (also on `ISocketMessage`) marks the thread read up to the message instead of throwing `Method not implemented`. It rejects when the message has no `threadId`
 - FIX message history paging: `IThread.fetchMessageHistory()` / `messagesService.fetchMessageHistory` (`GET /v1/{threadId}/messages`) and `ILeftThread.fetchMessageHistory()` / `messagesService.fetchLeftThreadMessageHistory` (`GET /v1/threads/{threadId}/left_threads/messages`) send `cursorId` / `cursorBefore` / `cursorAround` as the gateway's dotted `cursor.id` / `cursor.before` / `cursor.around`. They went out as `cursor_id` / `cursor_before` / `cursor_around`, which the gateway ignores, so every page came back as the first one
+- FIX every id and key a REST call puts in the URL path (thread, member, message, tag, tag id, upload key) goes out percent-encoded as one segment, so a value with `/`, `?`, `#` or `%` no longer changes the endpoint that is called. `''`, `.` and `..` are rejected before the request. Plain ids, `sub:iss` upload keys and values with `+`, `@` or `:` go out unchanged
 
 ### Internals
 
@@ -54,6 +55,7 @@
 - TEST shared helpers: `testServiceConfig` / `mockAxios` for REST suites, `createFakeSocketClient` for code that subscribes to the socket, and timeline `peer` / `socketMessage` fixtures; `restoreMocks` in `vitest.config.ts` replaces each suite's `afterEach(vi.restoreAllMocks)`
 - TEST both history fetches send the cursor as dotted `cursor.*` params
 - TEST typing: expiry per member and refresh, ended by the member's message, other threads ignored, throttled sends, `dispose`
+- TEST `encodePathSegment`, a crafted `threadId` on `unsnooze`, a dot-segment tag on `removeTag`, and upload keys on `uploadFiles`
 - TEST the timeline loads and pages history, applies its thread's events only, sends optimistically (echo first or response first, failure, discard), acts through the API, marks read once, catches up from the last cursor (not `Connected`'s) or reloads on `resync`, and stops listening on `dispose`
 - TEST one test per timeline rule: ordering and merging of history pages, socket events (edit versions, tombstones, `replacedBy`, whole-bar reactions, read positions, failed status), own actions (edit, delete, react, send / sent / failed) and `fetchUpdates` changes; other threads are ignored
 - TEST the same message from history and from the socket becomes the same `ChatMessage`; REST type codes, attachments, reactions and deletion map; a missing `threadId` is filled in
