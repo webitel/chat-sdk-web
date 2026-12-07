@@ -198,3 +198,32 @@ the peer is the target.
   `EDITED`, `DELETED`), and `body` is the text after that change. For a
   deletion, `body` is the text the message still had. Any member of the
   thread can read them; a message that never changed has none.
+
+## Replies, retries, files already uploaded
+
+`sendMessage` takes, besides `body` and `attachments`:
+
+- **`replyToMessageId`**: the message this one answers. The server stores a
+  snapshot of it (`replyTo`: its body, type, sender) on the reply.
+- **`retryOf`**: a message of the caller's that the server could not deliver
+  (`MessageStatus` `failed`, or `failures` in history). The server removes
+  it and announces it deleted with `replacedBy` set to the new message.
+
+`sendContact` and `sendLocation` take both as well.
+
+Files already in storage can be sent by reference instead of uploading them
+again, with their storage ids. The SDK keeps no record of uploads: take the
+ids from a message the server stored (a `ChatMessage`'s `documents[].id` /
+`images[].id`), such as the failed message you retry:
+
+```ts
+await thread.sendMessage({
+	attachments: {
+		type: MessageAttachmentType.Documents,
+		uploaded: [{ id: '42', fileName: 'contract.pdf', mimeType: 'application/pdf' }],
+	},
+	retryOf: failed.id,
+});
+```
+
+The [thread timeline](timeline.md)'s `retry(id)` does this for you.

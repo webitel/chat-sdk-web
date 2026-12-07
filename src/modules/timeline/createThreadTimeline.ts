@@ -1,6 +1,8 @@
 import { createMessagesService } from '../messages/messagesService';
 import type {
 	MessageInteractiveCallbackParams,
+	MessageSendContactParams,
+	MessageSendLocationParams,
 	MessageSendParams,
 } from '../messages/types/Message.types';
 import type {
@@ -22,8 +24,13 @@ import type {
 	ThreadTimelineState,
 	TimelineSocketEvent,
 } from './types/ThreadTimelineState.types';
+import { isUnsent } from './utils/isUnsent';
 import { toChatMessage } from './utils/toChatMessage';
-import { toPendingMessage } from './utils/toPendingMessage';
+import {
+	type TimelineSend,
+	toPendingMessage,
+	toRetrySend,
+} from './utils/toPendingMessage';
 
 /** What a timeline renders: the thread's state, and whether history is loading. */
 export interface ThreadTimelineSnapshot extends ThreadTimelineState {
@@ -37,7 +44,13 @@ export interface ThreadTimelineOptions {
 	/** the thread to follow; only what the timeline needs from an `IThread` */
 	thread: Pick<
 		IThread,
-		'id' | 'serviceConfig' | 'fetchMessageHistory' | 'sendMessage' | 'markRead'
+		| 'id'
+		| 'serviceConfig'
+		| 'fetchMessageHistory'
+		| 'sendMessage'
+		| 'sendLocation'
+		| 'sendContact'
+		| 'markRead'
 	>;
 	/** a connected (or connecting) socket client */
 	socket: Pick<IChatsSocketClient, 'onMessage' | 'onReconnected' | 'ack'>;
@@ -55,11 +68,28 @@ export interface IThreadTimeline {
 	/** Loads the page before the oldest message shown; nothing when `hasOlder` is false. */
 	loadOlder: () => Promise<void>;
 	/**
-	 * Sends a message. It shows at once as `sending`, becomes the server's
-	 * message when confirmed, or `failed`; the promise rejects on failure.
+	 * Sends a message: text, files, a reply (`replyToMessageId`). It shows at
+	 * once as `sending`, becomes the server's message when confirmed, or
+	 * `failed`; the promise rejects on failure.
 	 */
 	send: (params: MessageSendParams) => Promise<void>;
-	/** Removes an unsent (`sending` / `failed`) message; a sent one stays. */
+	/** Sends a location, shown at once like `send`. */
+	sendLocation: (params: MessageSendLocationParams) => Promise<void>;
+	/** Sends a contact card, shown at once like `send`. */
+	sendContact: (params: MessageSendContactParams) => Promise<void>;
+	/**
+	 * Sends a `failed` message again. One the server never got is sent as it
+	 * was, files included. One the server could not deliver is sent with
+	 * `retryOf`, its files by reference; the server then removes the old one.
+	 * Rejects for a message that is not `failed`, or of a kind the timeline
+	 * does not send (interactive, system).
+	 */
+	retry: (messageId: string) => Promise<void>;
+	/**
+	 * Removes a message the server never got (`sending` / `failed`, still
+	 * under its `sendId`).
+	 * A message on the server stays, failed or not: retry it instead.
+	 */
 	discardUnsent: (messageId: string) => void;
 	edit: (messageId: string, body: string) => Promise<void>;
 	delete: (messageId: string) => Promise<void>;
@@ -267,22 +297,44 @@ export function createThreadTimeline({
 		}
 	};
 
-	const send = async (params: MessageSendParams) => {
+	/** what each unsent message was, by `sendId`, to send it again as it was */
+	const unsentSends = new Map<string, TimelineSend>();
+
+	const dispatch = (send: TimelineSend, sendId: string) => {
+		switch (send.kind) {
+			case 'location':
+				return thread.sendLocation(send.params, {
+					sendId,
+				});
+			case 'contact':
+				return thread.sendContact(send.params, {
+					sendId,
+				});
+			default:
+				return thread.sendMessage(send.params, {
+					sendId,
+				});
+		}
+	};
+
+	const sendOptimistic = async (send: TimelineSend) => {
 		if (disposed) return;
 		const sendId = nextSendId();
+		const { replyToMessageId } = send.params;
+		unsentSends.set(sendId, send);
 		setState(
 			applyActionResult(state, {
 				action: TimelineAction.Send,
-				message: toPendingMessage(params, {
+				message: toPendingMessage(send, {
 					threadId: thread.id,
 					sendId,
+					quoted: state.messages.find(({ id }) => id === replyToMessageId),
 				}),
 			}),
 		);
 		try {
-			const response = await thread.sendMessage(params, {
-				sendId,
-			});
+			const response = await dispatch(send, sendId);
+			unsentSends.delete(sendId);
 			if (response?.id) {
 				setState(
 					applyActionResult(state, {
@@ -304,14 +356,30 @@ export function createThreadTimeline({
 	};
 
 	const discardUnsent = (messageId: string) => {
+		const message = state.messages.find(({ id }) => id === messageId);
+		if (!message || !isUnsent(message)) return;
+		if (message.sendId) unsentSends.delete(message.sendId);
 		setState({
 			...state,
-			messages: state.messages.filter(
-				(message) =>
-					message.id !== messageId ||
-					!(message.status === 'sending' || message.status === 'failed'),
-			),
+			messages: state.messages.filter((shown) => shown !== message),
 		});
+	};
+
+	const retry = async (messageId: string) => {
+		const message = state.messages.find(({ id }) => id === messageId);
+		if (message?.status !== 'failed') {
+			throw new Error(`Message ${messageId} has not failed`);
+		}
+		// the server never got it: the same send again, under a new sendId
+		if (isUnsent(message)) {
+			const send = message.sendId && unsentSends.get(message.sendId);
+			if (!send) throw new Error(`Message ${messageId} cannot be sent again`);
+			discardUnsent(messageId);
+			await sendOptimistic(send);
+			return;
+		}
+		// the server has it but could not deliver it: it replaces it on retryOf
+		await sendOptimistic(toRetrySend(message));
 	};
 
 	const edit = async (messageId: string, body: string) => {
@@ -445,7 +513,22 @@ export function createThreadTimeline({
 		},
 		load,
 		loadOlder,
-		send,
+		send: (params) =>
+			sendOptimistic({
+				kind: 'message',
+				params,
+			}),
+		sendLocation: (params) =>
+			sendOptimistic({
+				kind: 'location',
+				params,
+			}),
+		sendContact: (params) =>
+			sendOptimistic({
+				kind: 'contact',
+				params,
+			}),
+		retry,
 		discardUnsent,
 		edit,
 		delete: remove,

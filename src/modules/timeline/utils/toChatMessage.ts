@@ -176,14 +176,15 @@ const fromRest = (message: MessageModel, threadId: string): ChatMessage => ({
 	sender: toPeer(message.sender),
 	createdAt: toNumber(message.createdAt) ?? 0,
 	editedAt: restEditedAt(message),
+	// the storage file id, as the socket sends it and a resend needs it
 	images: message.images?.map(({ id, fileId, mime, url }) => ({
-		id: id ?? fileId,
+		id: fileId ?? id,
 		mime,
 		url,
 	})),
 	documents: message.documents?.map(
 		({ id, fileId, name, mime, size, url }) => ({
-			id: id ?? fileId,
+			id: fileId ?? id,
 			name,
 			mime,
 			size: toNumber(size),
@@ -223,6 +224,8 @@ const fromRest = (message: MessageModel, threadId: string): ChatMessage => ({
 	),
 	deleted: message.deleted || undefined,
 	deletedAt: toNumber(message.deletedAt),
+	// it did not reach some member: retryable, as after `MessageStatus` `failed`
+	status: message.failures?.length ? 'failed' : undefined,
 });
 
 /**

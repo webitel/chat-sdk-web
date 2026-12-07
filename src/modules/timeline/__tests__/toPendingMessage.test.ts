@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
 import { MessageAttachmentType } from '../../messages/enums/MessageAttachmentType.enum';
-import { toPendingMessage } from '../utils/toPendingMessage';
+import type { ChatMessage } from '../types/ChatMessage.types';
+import { toPendingMessage, toRetrySend } from '../utils/toPendingMessage';
+import { peer } from './helpers/fixtures';
 
 const ids = {
 	threadId: 't-1',
@@ -9,12 +11,27 @@ const ids = {
 	createdAt: 1000,
 };
 
+const shown = (extra: Partial<ChatMessage>) =>
+	({
+		id: 'm-1',
+		threadId: 't-1',
+		seq: 1,
+		type: 'text',
+		body: 'hello',
+		createdAt: 500,
+		sender: peer('ann'),
+		...extra,
+	}) as ChatMessage;
+
 describe('toPendingMessage', () => {
 	it('shows a text send under its sendId', () => {
 		expect(
 			toPendingMessage(
 				{
-					body: 'hi',
+					kind: 'message',
+					params: {
+						body: 'hi',
+					},
 				},
 				ids,
 			),
@@ -28,35 +45,241 @@ describe('toPendingMessage', () => {
 		});
 	});
 
-	it('types a send by its attachments, with an empty body when none', () => {
+	it('shows files by name, whether uploaded now or sent by reference', () => {
 		const files = [
-			new File([], 'a.png'),
+			new File(
+				[
+					'abc',
+				],
+				'a.pdf',
+				{
+					type: 'application/pdf',
+				},
+			),
 		];
 
 		expect(
 			toPendingMessage(
 				{
-					attachments: {
-						type: MessageAttachmentType.Images,
-						files,
+					kind: 'message',
+					params: {
+						attachments: {
+							type: MessageAttachmentType.Documents,
+							files,
+						},
+					},
+				},
+				ids,
+			),
+		).toMatchObject({
+			type: 'document',
+			body: '',
+			documents: [
+				{
+					name: 'a.pdf',
+					mime: 'application/pdf',
+					size: 3,
+				},
+			],
+		});
+		expect(
+			toPendingMessage(
+				{
+					kind: 'message',
+					params: {
+						attachments: {
+							type: MessageAttachmentType.Images,
+							uploaded: [
+								{
+									id: '42',
+									fileName: 'a.png',
+									mimeType: 'image/png',
+								},
+							],
+						},
 					},
 				},
 				ids,
 			),
 		).toMatchObject({
 			type: 'image',
-			body: '',
+			images: [
+				{
+					id: '42',
+					name: 'a.png',
+					mime: 'image/png',
+				},
+			],
+		});
+	});
+
+	it('shows a location and a contact card', () => {
+		expect(
+			toPendingMessage(
+				{
+					kind: 'location',
+					params: {
+						latitude: 50.45,
+						longitude: 30.52,
+						name: 'Office',
+					},
+				},
+				ids,
+			),
+		).toMatchObject({
+			type: 'location',
+			location: {
+				latitude: 50.45,
+				longitude: 30.52,
+				name: 'Office',
+			},
 		});
 		expect(
 			toPendingMessage(
 				{
-					attachments: {
-						type: MessageAttachmentType.Documents,
-						files,
+					kind: 'contact',
+					params: {
+						name: 'Ann',
+						phoneNumber: '+380',
 					},
 				},
 				ids,
-			).type,
-		).toBe('document');
+			),
+		).toMatchObject({
+			type: 'contact',
+			contact: {
+				name: 'Ann',
+				phone: '+380',
+			},
+		});
+	});
+
+	it('quotes the shown message a reply answers', () => {
+		const pending = toPendingMessage(
+			{
+				kind: 'message',
+				params: {
+					body: 'yes',
+					replyToMessageId: 'm-1',
+				},
+			},
+			{
+				...ids,
+				quoted: shown({}),
+			},
+		);
+
+		expect(pending.replyTo).toEqual({
+			messageId: 'm-1',
+			senderId: 'ann',
+			sender: peer('ann'),
+			type: 'text',
+			body: 'hello',
+			createdAt: 500,
+			isDeleted: undefined,
+		});
+	});
+});
+
+describe('toRetrySend', () => {
+	it('repeats a text reply with retryOf', () => {
+		expect(
+			toRetrySend(
+				shown({
+					replyTo: {
+						messageId: 'm-0',
+					},
+				}),
+			),
+		).toEqual({
+			kind: 'message',
+			params: {
+				body: 'hello',
+				replyToMessageId: 'm-0',
+				retryOf: 'm-1',
+			},
+		});
+	});
+
+	it('repeats files by their storage ids, without uploading them', () => {
+		expect(
+			toRetrySend(
+				shown({
+					type: 'document',
+					body: '',
+					documents: [
+						{
+							id: '42',
+							name: 'a.pdf',
+							mime: 'application/pdf',
+							size: 3,
+						},
+					],
+				}),
+			),
+		).toEqual({
+			kind: 'message',
+			params: {
+				body: undefined,
+				attachments: {
+					type: MessageAttachmentType.Documents,
+					uploaded: [
+						{
+							id: '42',
+							fileName: 'a.pdf',
+							mimeType: 'application/pdf',
+							sizeBytes: '3',
+						},
+					],
+				},
+				retryOf: 'm-1',
+			},
+		});
+	});
+
+	it('repeats a location and a contact card; throws for an interactive message', () => {
+		expect(
+			toRetrySend(
+				shown({
+					type: 'location',
+					location: {
+						latitude: 1,
+						longitude: 2,
+					},
+				}),
+			),
+		).toEqual({
+			kind: 'location',
+			params: {
+				latitude: 1,
+				longitude: 2,
+				retryOf: 'm-1',
+			},
+		});
+		expect(
+			toRetrySend(
+				shown({
+					type: 'contact',
+					contact: {
+						name: 'Ann',
+						phone: '+380',
+					},
+				}),
+			),
+		).toMatchObject({
+			kind: 'contact',
+			params: {
+				name: 'Ann',
+				phoneNumber: '+380',
+				retryOf: 'm-1',
+			},
+		});
+		expect(() =>
+			toRetrySend(
+				shown({
+					type: 'interactive',
+				}),
+			),
+		).toThrow('A message of type interactive cannot be retried');
 	});
 });
