@@ -4,6 +4,7 @@ import type { ServiceConfig, SocketConfig } from '../../configs';
 import { ChatsSocketConnectionStatus } from '../enums/ChatsSocketConnectionStatus.enum';
 import { ChatsSocketMessage } from '../enums/ChatsSocketMessage.enum';
 import { BrowserNetworkWatcher } from '../modules/browserNetwork/classes/BrowserNetworkWatcher.class';
+import { PageVisibilityWatcher } from '../modules/pageVisibility/classes/PageVisibilityWatcher.class';
 import { RetryScheduler } from '../modules/reconnect/classes/RetryScheduler.class';
 import { toRetryPolicy } from '../modules/reconnect/utils/toRetryPolicy';
 import type { ChatsSocketClientEventPayloadMap } from '../types/ChatsSocketClientEventsPayload.types';
@@ -87,6 +88,7 @@ class ChatsSocketClient implements IChatsSocketClient {
 	/** attempts made for the current outage */
 	private attempt = 0;
 	private network: BrowserNetworkWatcher | null;
+	private visibility: PageVisibilityWatcher | null;
 	private ackDelivery: boolean;
 	/** the socket the server accepted (`connectedEvent`); commands go only to it */
 	private acceptedSocket: WebSocket | null = null;
@@ -100,6 +102,7 @@ class ChatsSocketClient implements IChatsSocketClient {
 		connectTimeout = DEFAULT_CONNECT_TIMEOUT,
 		reconnect,
 		followBrowserNetwork = false,
+		followPageVisibility = true,
 		ackDelivery = true,
 	}: ChatsSocketClientOptions) {
 		this.ackDelivery = ackDelivery;
@@ -132,6 +135,18 @@ class ChatsSocketClient implements IChatsSocketClient {
 					},
 				})
 			: null;
+		this.visibility = followPageVisibility
+			? new PageVisibilityWatcher({
+					// a hidden tab's timers are throttled, and the user is back now:
+					// run a pending retry instead of waiting out the backoff. A live
+					// socket is left alone; there is no ping to check it with.
+					onVisible: () => {
+						if (this.retries.isPending) {
+							this.retries.runNow();
+						}
+					},
+				})
+			: null;
 	}
 
 	get connectionState(): ChatsSocketConnectionStatus {
@@ -153,6 +168,7 @@ class ChatsSocketClient implements IChatsSocketClient {
 
 	async connect(): Promise<void> {
 		this.network?.start();
+		this.visibility?.start();
 		return this.openSocket({
 			isRetry: false,
 		});
@@ -165,6 +181,7 @@ class ChatsSocketClient implements IChatsSocketClient {
 	 */
 	async reconnect(): Promise<void> {
 		this.network?.start();
+		this.visibility?.start();
 		this.attempt += 1;
 		return this.openSocket({
 			isRetry: true,
@@ -392,6 +409,7 @@ class ChatsSocketClient implements IChatsSocketClient {
 
 	async disconnect(): Promise<void> {
 		this.network?.stop();
+		this.visibility?.stop();
 		// the dropped socket's handlers read as stale, so only a pending retry
 		// can still reconnect it
 		this.retries.cancel();
