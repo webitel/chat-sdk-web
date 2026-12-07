@@ -9,9 +9,13 @@ import type {
 	ThreadModel,
 } from '../../../types/Thread.types';
 import type { ILeftThread } from '../types/LeftThread.types';
+import {
+	assignModelFields,
+	defineHiddenField,
+} from '../../../../shared/utils/entityFields';
 
 class LeftThread implements ILeftThread {
-	private readonly _messagesService: IMessagesService;
+	private declare readonly _messagesService: IMessagesService;
 	id;
 	members;
 
@@ -23,10 +27,14 @@ class LeftThread implements ILeftThread {
 			serviceConfig: ServiceConfig;
 		},
 	) {
-		this._messagesService = createMessagesService(serviceConfig);
+		defineHiddenField(
+			this,
+			'_messagesService',
+			createMessagesService(serviceConfig),
+		);
 
 		const { id, members, ...rest } = rawThread;
-		Object.assign(this, rest);
+		assignModelFields(this, rest);
 		this.id = id;
 		this.members = (members ?? []) as ThreadMemberModel[];
 	}

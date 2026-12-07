@@ -13,10 +13,14 @@ import type {
 import { routeMessageSend } from '../../messages/utils/routeMessageSend';
 import { createPeerSenders } from '../../messages/utils/sendToPeer';
 import type { ContactModel, IContact } from '../types/Contact.types';
+import {
+	assignModelFields,
+	defineHiddenField,
+} from '../../shared/utils/entityFields';
 
 class Contact implements IContact {
-	private readonly _serviceConfig: ServiceConfig;
-	private readonly _messagesService: IMessagesService;
+	private declare readonly _serviceConfig: ServiceConfig;
+	private declare readonly _messagesService: IMessagesService;
 	readonly sub;
 	readonly iss;
 
@@ -28,11 +32,15 @@ class Contact implements IContact {
 			serviceConfig: ServiceConfig;
 		},
 	) {
-		this._serviceConfig = serviceConfig;
-		this._messagesService = createMessagesService(serviceConfig);
+		defineHiddenField(this, '_serviceConfig', serviceConfig);
+		defineHiddenField(
+			this,
+			'_messagesService',
+			createMessagesService(serviceConfig),
+		);
 
 		const { sub, iss, ...rest } = rawContact;
-		Object.assign(this, rest);
+		assignModelFields(this, rest);
 		this.sub = sub;
 		this.iss = iss;
 	}
