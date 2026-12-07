@@ -58,6 +58,7 @@ function stopTypingTracker() {
 const threadPreviews = shallowRef<IThreadPreviews | null>(null);
 const previewsSnapshot = shallowRef<ThreadPreviewsSnapshot>({
 	byThread: {},
+	order: [],
 });
 
 async function startThreadPreviews(
@@ -93,6 +94,7 @@ function stopThreadPreviews() {
 	threadPreviews.value = null;
 	previewsSnapshot.value = {
 		byThread: {},
+		order: [],
 	};
 }
 

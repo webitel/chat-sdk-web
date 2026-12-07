@@ -611,7 +611,7 @@ describe('createThreadTimeline', () => {
 	it('tells the thread previews it read the thread', async () => {
 		const socket = createFakeSocketClient();
 		const previews = {
-			markRead: vi.fn(),
+			applyRead: vi.fn(),
 		};
 		const timeline = createThreadTimeline({
 			thread: {
@@ -631,7 +631,7 @@ describe('createThreadTimeline', () => {
 
 		await timeline.markRead();
 
-		expect(previews.markRead).toHaveBeenCalledWith('t-1', 2);
+		expect(previews.applyRead).toHaveBeenCalledWith('t-1', 2);
 	});
 
 	it('catches up from the last cursor after a reconnect', async () => {

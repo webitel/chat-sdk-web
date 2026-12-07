@@ -143,14 +143,18 @@ const threads = ref<IThread[]>([]);
 const loading = ref(false);
 const error = ref<string | null>(null);
 
-/** newest first, by what the previews last saw of each thread */
+/** newest message first, in the previews' order; ones they do not hold yet last */
 const sortedThreads = computed(() => {
-	const at = (thread: IThread) =>
-		previewsSnapshot.value.byThread[thread.id]?.updatedAt ??
-		Number(thread.updatedAt ?? 0);
+	const place = new Map(
+		previewsSnapshot.value.order.map((id, index) => [
+			id,
+			index,
+		]),
+	);
+	const at = (thread: IThread) => place.get(thread.id) ?? place.size;
 	return [
 		...threads.value,
-	].sort((a, b) => at(b) - at(a));
+	].sort((a, b) => at(a) - at(b));
 });
 
 /** the row's second line: the newest message, as far as text goes */

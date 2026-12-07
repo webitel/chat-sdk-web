@@ -38,8 +38,9 @@ The common case: an operator workspace or a customer chat.
 - **Thread list**: `threadsService.fetchThreads()` (with `tags` /
   `excludeTags` for tabs such as Snoozed), each page given to one
   `createThreadPreviews({ socket, self, threadsService, counters: true })`:
-  it keeps every row's newest message and unread count, and the tab
-  counters. Which threads are listed and in what order stays yours.
+  it keeps every row's newest message and unread count, their order
+  (newest message first) and the tab counters. Which threads a tab lists
+  stays yours.
   "Typing…" on the rows comes from one `createTypingTracker({ socket })`.
 - **Open conversation**: `createThreadTimeline({ thread, socket, previews })` for the
   messages and `createThreadTyping({ thread, tracker })` for "…is typing". One
@@ -160,9 +161,9 @@ a second, and the message list should not re-render with it
 
 - **Authentication.** You pass a token or a getter; refreshing it is your
   app's job.
-- **The thread list.** Fetching, and each row's data
-  (`createThreadPreviews`), are here; the list itself, its order and its
-  tabs are yours.
+- **The thread list.** Fetching, each row's data and the order
+  (`createThreadPreviews`) are here; which threads a tab shows, and paging,
+  are yours.
 - **Rendering.** `ChatMessage` is data. Markup, grouping by day, "edited"
   labels and avatars are your UI's.
 - **Persistence.** Nothing is cached between page loads; keep the

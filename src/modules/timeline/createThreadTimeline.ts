@@ -12,7 +12,6 @@ import type {
 import { ChatsSocketMessage } from '../socket/enums/ChatsSocketMessage.enum';
 import type { IThread } from '../threads/types/Thread.types';
 import { createUpdatesService } from '../updates/updatesService';
-import type { IThreadPreviews } from './createThreadPreviews';
 import { TimelineAction } from './enums/TimelineAction.enum';
 import {
 	applyActionResult,
@@ -22,6 +21,7 @@ import {
 	applyUpdates,
 	createTimelineState,
 } from './state/threadTimelineState';
+import type { IThreadPreviews } from './types/ThreadPreviews.types';
 import type {
 	ThreadTimelineState,
 	TimelineSocketEvent,
@@ -81,7 +81,7 @@ export interface ThreadTimelineOptions {
 	 * The app's thread previews: told when this timeline reads the thread, so
 	 * the thread list's unread count drops at once.
 	 */
-	previews?: Pick<IThreadPreviews, 'markRead'>;
+	previews?: Pick<IThreadPreviews, 'applyRead'>;
 }
 
 export interface IThreadTimeline {
@@ -489,7 +489,7 @@ export function createThreadTimeline({
 			await thread.markRead({
 				id: newest.id,
 			});
-			previews?.markRead(thread.id, newest.seq);
+			previews?.applyRead(thread.id, newest.seq);
 		} catch (err) {
 			lastReadId = undefined;
 			throw err;

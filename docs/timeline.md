@@ -215,8 +215,8 @@ logout.
 ## Thread previews
 
 Each thread's row in a thread list, kept current without opening the
-threads: its newest message, the caller's unread count and the update time
-(the sort key), plus the tab counters.
+threads: its newest message, the caller's unread count and the update time,
+the list order, plus the tab counters.
 
 ```ts
 import { createThreadPreviews, createThreadsService } from '@webitel/chat-web-sdk';
@@ -233,6 +233,7 @@ const { items } = await threadsService.fetchThreads({ size: 30 });
 previews.seed(items); // and every next page
 
 previews.subscribe(() => renderList(previews.getSnapshot()));
+// rows in order: previews.getSnapshot().order → thread ids, newest message first
 // a row: previews.getThread(id) → { lastMessage, unreadCount, updatedAt }
 // tab badges: previews.getSnapshot().counters
 ```
@@ -241,24 +242,48 @@ What moves each row:
 
 | Change | Preview |
 | --- | --- |
-| a `fetchThreads` page, `seed(threads)` | newest message, unread count, update time from the server |
+| a `fetchThreads` page, `seed(threads)` | starts (or resets) the row from the server: its `lastMsg`, `unreadCount`, `updatedAt`; a newer live message stays |
 | `ThreadMessage` | the newest message; unread + 1 unless it is the caller's (`self`) |
 | `MessageEdited` / `MessageDeleted` of the newest message | its body / `deleted` |
-| the caller read it here: `markRead(id, upToSeq?)`, or a timeline given `previews` | unread 0 when the read covers the newest message; re-fetched otherwise |
+| the caller read it here: a timeline given `previews`, or `applyRead(id, upToSeq?)` | unread 0 when the read covers the newest message; re-fetched otherwise |
 | the caller read it elsewhere: `MessageStatus` `read` from the caller | the event's `unreadCount` |
 | `ThreadCreated` / the caller's `MemberLeft` | added / removed |
 | reconnect, the tab visible again | every held thread re-fetched |
 
-What the socket cannot tell is re-fetched through `threadsService`, after
-changes settle (`refetchDelayMs`, 1 s): a thread first heard of live (its
-`unreadCount` is `undefined` until then), a read up to the middle of a
-thread, and the counters, which cover threads not loaded. Without
-`threadsService` the previews follow the socket only.
+The rows follow the socket. Only what it cannot tell is re-fetched through
+`threadsService`, after changes settle (`refetchDelayMs`, 1 s):
+
+- a thread first heard of live: no event carries its unread count, so it is
+  `undefined` until fetched;
+- a read up to the middle of a thread: how many are left after it is the
+  server's count;
+- every held thread after a reconnect or a return to the tab: the events
+  missed meanwhile;
+- the counters, when a thread became unread or read, was added or left:
+  they count threads the app has not loaded, and no event carries them.
+
+Without `threadsService` the previews follow the socket only.
+
+`applyRead` sends nothing: reading is `timeline.markRead()` or
+`thread.markRead()`, which tell the server. `applyRead` only tells the
+previews, for an app that reads without a timeline.
 
 `getThread(id)` returns the same object until that thread changes, so a row
-re-renders only for its own thread. The list itself (which threads, their
-order, tabs, paging) stays the app's: sort by `updatedAt`, and add a thread
-the previews hold that the list does not.
+re-renders only for its own thread. `getSnapshot().order` lists the held
+threads newest message first, the same array until the order changes; pass
+`sort` for another order, e.g. pinned threads first:
+
+```ts
+import { compareByLastMessage } from '@webitel/chat-web-sdk';
+
+createThreadPreviews({
+	socket,
+	sort: (a, b) => Number(isPinned(b.threadId)) - Number(isPinned(a.threadId)) || compareByLastMessage(a, b),
+});
+```
+
+Which threads are listed, tabs and paging stay the app's: show the ids of
+`order` that the current tab holds.
 
 Pass the store to the open thread's timeline so reading there clears the
 row at once:

@@ -146,6 +146,7 @@ export {
 	type ChatNamedMember,
 	type ChatSystemMember,
 	ChatSystemMessageType, // system.type of membership messages: member_added, …
+	compareByLastMessage, // thread previews' default order: newest message first
 	createThreadPreviews, // each thread's newest message and unread count, for a thread list
 	createThreadTimeline, // one thread's messages kept up to date (ADR 6)
 	createThreadTyping, // who is typing in a thread, and a throttled notifyTyping
@@ -162,6 +163,7 @@ export {
 	type ThreadPreview,
 	type ThreadPreviewsOptions,
 	type ThreadPreviewsSnapshot,
+	type ThreadPreviewsSort,
 	type ThreadTimelineOptions,
 	type ThreadTimelineSelf,
 	type ThreadTimelineSnapshot,

@@ -153,7 +153,7 @@ describe('createThreadPreviews', () => {
 			thread('t-1'),
 		]);
 
-		previews.markRead('t-1', 2);
+		previews.applyRead('t-1', 2);
 		expect(previews.getThread('t-1')?.unreadCount).toBe(2);
 		await vi.advanceTimersByTimeAsync(1000);
 		expect(threadsService.fetchThreads).toHaveBeenCalledWith({
@@ -164,7 +164,7 @@ describe('createThreadPreviews', () => {
 		});
 		expect(previews.getThread('t-1')?.unreadCount).toBe(1);
 
-		previews.markRead('t-1', 3);
+		previews.applyRead('t-1', 3);
 		expect(previews.getThread('t-1')?.unreadCount).toBe(0);
 	});
 
@@ -257,7 +257,7 @@ describe('createThreadPreviews', () => {
 		});
 	});
 
-	it('keeps the counters: fetched at start, again once changes settle', async () => {
+	it('keeps the counters: fetched at start, again when a thread becomes unread or read', async () => {
 		const { previews, threadsService, message } = setup({
 			counters: true,
 		});
@@ -269,13 +269,81 @@ describe('createThreadPreviews', () => {
 			},
 		});
 		previews.seed([
-			thread('t-1'),
+			thread('t-1', {
+				unreadCount: 0,
+			}),
+			thread('t-2'),
 		]);
 
+		// t-1 becomes unread: unreadChats may change, once per burst
 		message('t-1', 4);
 		message('t-1', 5);
 		await vi.advanceTimersByTimeAsync(1000);
 		expect(threadsService.fetchCounters).toHaveBeenCalledTimes(2);
+
+		// more unread in threads already unread: the counters stay
+		message('t-1', 6);
+		message('t-2', 4);
+		await vi.advanceTimersByTimeAsync(1000);
+		expect(threadsService.fetchCounters).toHaveBeenCalledTimes(2);
+
+		// read: t-1 no longer counts
+		previews.applyRead('t-1');
+		await vi.advanceTimersByTimeAsync(1000);
+		expect(threadsService.fetchCounters).toHaveBeenCalledTimes(3);
+		expect(threadsService.fetchThreads).not.toHaveBeenCalled();
+	});
+
+	it('orders the threads newest message first, the same array until the order changes', () => {
+		const { previews, message } = setup();
+		previews.seed([
+			thread('t-1', {
+				seq: 3,
+			}),
+			thread('t-2', {
+				seq: 5,
+			}),
+		]);
+		expect(previews.getSnapshot().order).toEqual([
+			't-2',
+			't-1',
+		]);
+
+		message('t-1', 6);
+		const { order } = previews.getSnapshot();
+		expect(order).toEqual([
+			't-1',
+			't-2',
+		]);
+
+		// a read moves nothing
+		previews.applyRead('t-1');
+		expect(previews.getSnapshot().order).toBe(order);
+	});
+
+	it('orders the threads by the sort option', () => {
+		const previews = createThreadPreviews({
+			socket: createFakeSocketClient(),
+			sort: (a, b) => a.threadId.localeCompare(b.threadId),
+			followPageVisibility: false,
+		});
+		previews.seed([
+			thread('t-2', {
+				seq: 1,
+			}),
+			thread('t-3', {
+				seq: 9,
+			}),
+			thread('t-1', {
+				seq: 5,
+			}),
+		]);
+
+		expect(previews.getSnapshot().order).toEqual([
+			't-1',
+			't-2',
+			't-3',
+		]);
 	});
 
 	it('re-fetches every held thread after a reconnect', async () => {
@@ -318,6 +386,7 @@ describe('createThreadPreviews', () => {
 			contactId: 'c-me',
 		});
 		expect(left.getThread('t-3')).toBeUndefined();
+		expect(left.getSnapshot().order).toEqual([]);
 	});
 
 	it('stops listening on dispose', () => {
