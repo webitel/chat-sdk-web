@@ -150,10 +150,12 @@ export {
 	createThreadTyping, // who is typing in a thread, and a throttled notifyTyping
 	createTimelineState,
 	createTypingTracker, // who is typing in every thread, for a thread list
+	getMessageAuthor, // system / self / bot / member: who a bubble is from
 	getMessageDelivery, // mine? sending / sent / delivered / read, and by whom
 	type IThreadTimeline,
 	type IThreadTyping,
 	type ITypingTracker,
+	type MessageAuthor,
 	type MessageDelivery,
 	type MessageDeliveryStatus,
 	type ThreadMemberReadState,

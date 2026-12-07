@@ -1,5 +1,6 @@
 import type { ChatMessage } from '../types/ChatMessage.types';
 import type { ThreadTimelineState } from '../types/ThreadTimelineState.types';
+import { isOwnMessage } from './isOwnMessage';
 
 /**
  * Where a message is on its way, as a chat shows it: `sending` / `failed`
@@ -41,11 +42,7 @@ export function getMessageDelivery(
 	message: ChatMessage,
 ): MessageDelivery {
 	const senderId = message.sender?.id;
-	const mine =
-		senderId !== undefined
-			? senderId === selfMemberId
-			: // not on the server yet: only this client's own sends have no sender
-				message.sendId !== undefined;
+	const mine = isOwnMessage(selfMemberId, message);
 	if (message.status === 'sending' || message.status === 'failed') {
 		return {
 			mine,

@@ -49,6 +49,7 @@
 - ADDED `followPageVisibility` socket option, on by default — when the tab becomes visible again (`visibilitychange`), a pending retry runs at once instead of waiting out the backoff (up to 30s, longer with hidden tabs' throttled timers). A connected socket is left alone
 - ADDED `getMessageDelivery(snapshot, message)` — `{ mine, status, readBy, deliveredTo }` with `status` `sending` / `failed` / `sent` / `delivered` / `read`, from the timeline's read states, the sender and the caller left out. `createThreadTimeline({ self })` takes the caller's contact (`getAccount().contact`) and finds their member (`snapshot.selfMemberId`) by contact id or `sub` + `iss`. `MessageDelivery`, `MessageDeliveryStatus`, `ThreadTimelineSelf` types re-exported from the package root
 - CHANGED `ChatMessage.interactive` is typed as the gateway's `Interactive` (`ChatMessageInteractive`: `markup.rows[].buttons[]`, `listReply`, `placement`, `singleUse`) instead of `Record<string, unknown>`; history and socket give the same shape
+- ADDED `getMessageAuthor(snapshot, message)` — `system` / `self` / `bot` / `member`: who a bubble is from, from a timeline snapshot (or the caller's member id). Neutral names: an app maps them to its own (a widget's client / operator). `MessageAuthor` type re-exported from the package root
 
 ### Fixes
 
@@ -79,6 +80,8 @@
 - TEST the timeline loads and pages history, applies its thread's events only, sends optimistically (echo first or response first, failure, discard), acts through the API, marks read once, catches up from the last cursor (not `Connected`'s) or reloads on `resync`, and stops listening on `dispose`
 - TEST one test per timeline rule: ordering and merging of history pages, socket events (edit versions, tombstones, `replacedBy`, whole-bar reactions, read positions, failed status), own actions (edit, delete, react, send / sent / failed) and `fetchUpdates` changes; other threads are ignored
 - TEST the same message from history and from the socket becomes the same `ChatMessage`; REST type codes, attachments, reactions and deletion map; a missing `threadId` is filled in
+- DOCS `docs/timeline.md` "Who wrote a message"
+- TEST `getMessageAuthor`: the caller, a bot, another member, a system message whoever its sender, this client's unsent message without the caller's member id
 - TEST an unsubscribed `onMessage` / `onState` / `onReconnected` subscriber is not called again, and the others still are
 - TEST search sends dotted cursor params and wraps hits as messages with their metadata as sent; revisions come back oldest first, `[]` for a message that never changed
 - TEST previews (give, remove, upgrade to an `IThreadMember`, reject an upgrade without a member) and member permissions (fetch; update as query params with no body) hit their endpoints
