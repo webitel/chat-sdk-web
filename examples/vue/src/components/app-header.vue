@@ -19,7 +19,7 @@
       <div class="status">
         <span
           class="dot"
-          :data-status="status"
+          :data-status="dotStatus"
         />
         <span class="status-label">{{ statusLabel }}</span>
       </div>
@@ -42,22 +42,46 @@
   setup
   lang="ts"
 >
-import { computed } from 'vue';
-import { ChatsSocketConnectionStatus } from '@webitel/chat-web-sdk';
+import { computed, onBeforeUnmount, ref } from 'vue';
+import {
+	type ChatsSocketConnection,
+	ChatsSocketConnectionStatus,
+} from '@webitel/chat-web-sdk';
 import AccountBadge from '../modules/account/account-badge.vue';
 
 const props = defineProps<{
-	status: ChatsSocketConnectionStatus;
+	connection: ChatsSocketConnection;
 }>();
 
 defineEmits<{
 	disconnect: [];
 }>();
 
+/** ticks the "reconnecting in N s" countdown */
+const now = ref(Date.now());
+const ticker = setInterval(() => {
+	now.value = Date.now();
+}, 1000);
+onBeforeUnmount(() => clearInterval(ticker));
+
+/** "connected" only once the server took the token */
+const dotStatus = computed(() => {
+	const { status, authenticated } = props.connection;
+	return status === ChatsSocketConnectionStatus.Connected && !authenticated
+		? ChatsSocketConnectionStatus.Connecting
+		: status;
+});
+
 const statusLabel = computed(() => {
-	switch (props.status) {
-		case ChatsSocketConnectionStatus.Connected:
-			return 'Connected';
+	const { status, authenticated, reconnecting, nextRetryAt } = props.connection;
+	if (authenticated) return 'Connected';
+	if (status === ChatsSocketConnectionStatus.Connected) return 'Signing in…';
+	if (nextRetryAt) {
+		const seconds = Math.max(0, Math.ceil((nextRetryAt - now.value) / 1000));
+		return `Reconnecting in ${seconds} s`;
+	}
+	if (reconnecting) return 'Reconnecting…';
+	switch (status) {
 		case ChatsSocketConnectionStatus.Connecting:
 			return 'Connecting…';
 		case ChatsSocketConnectionStatus.Disconnected:
