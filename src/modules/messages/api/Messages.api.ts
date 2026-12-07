@@ -1,9 +1,10 @@
-import {
-	applyTransform,
-	camelToSnake,
-	snakeToCamel,
-} from '@webitel/api-services/api/transformers';
+import { applyTransform } from '@webitel/api-services/api/transformers';
 import type { ServiceConfig } from '../../configs';
+import {
+	camelToSnakeKeys,
+	snakeToCamelKeys,
+	userDataKeys,
+} from '../../shared/utils/keysOnlyTransforms';
 import type {
 	MessageHistorySearchParams,
 	MessageHistorySearchRawResponse,
@@ -50,7 +51,12 @@ const toHistoryQueryParams = ({
 	...params
 }: MessageHistorySearchParams) => ({
 	...(applyTransform(params, [
-		camelToSnake(),
+		camelToSnakeKeys({
+			// `fields` names response fields, written in camelCase like the rest of the SDK
+			convertArrayValues: [
+				'fields',
+			],
+		}),
 	]) as Record<string, unknown>),
 	'cursor.id': cursorId,
 	'cursor.before': cursorBefore,
@@ -68,7 +74,9 @@ export const getMessagesService = ({
 			params: toHistoryQueryParams(params),
 		});
 		return applyTransform(response.data, [
-			snakeToCamel(),
+			snakeToCamelKeys({
+				skipKeys: userDataKeys,
+			}),
 		]);
 	}
 
@@ -88,7 +96,9 @@ export const getMessagesService = ({
 			},
 		);
 		return applyTransform(response.data, [
-			snakeToCamel(),
+			snakeToCamelKeys({
+				skipKeys: userDataKeys,
+			}),
 		]);
 	}
 
@@ -96,7 +106,9 @@ export const getMessagesService = ({
 		params: MessageSendTextParams,
 	): Promise<MessageSendTextRawResponse> {
 		const transformedParams = applyTransform(params, [
-			camelToSnake(),
+			camelToSnakeKeys({
+				skipKeys: userDataKeys,
+			}),
 		]);
 
 		const response = await axiosInstance.post(
@@ -104,7 +116,9 @@ export const getMessagesService = ({
 			transformedParams,
 		);
 		return applyTransform(response.data, [
-			snakeToCamel(),
+			snakeToCamelKeys({
+				skipKeys: userDataKeys,
+			}),
 		]);
 	}
 
@@ -133,7 +147,7 @@ export const getMessagesService = ({
 			formData,
 		);
 		return applyTransform(response.data, [
-			snakeToCamel(),
+			snakeToCamelKeys(),
 		]) as MessageStorageUploadedFile[];
 	}
 
@@ -146,7 +160,9 @@ export const getMessagesService = ({
 		params: MessageSendDocumentRequest,
 	): Promise<MessageSendDocumentRawResponse> {
 		const transformedParams = applyTransform(params, [
-			camelToSnake(),
+			camelToSnakeKeys({
+				skipKeys: userDataKeys,
+			}),
 		]);
 
 		const response = await axiosInstance.post(
@@ -154,7 +170,9 @@ export const getMessagesService = ({
 			transformedParams,
 		);
 		return applyTransform(response.data, [
-			snakeToCamel(),
+			snakeToCamelKeys({
+				skipKeys: userDataKeys,
+			}),
 		]);
 	}
 

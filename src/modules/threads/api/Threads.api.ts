@@ -1,10 +1,11 @@
-import {
-	applyTransform,
-	snakeToCamel,
-} from '@webitel/api-services/api/transformers';
+import { applyTransform } from '@webitel/api-services/api/transformers';
 
 import type { ServiceConfig } from '../../configs';
-import { camelToSnakeKeys } from '../../shared/utils/keysOnlyTransforms';
+import {
+	camelToSnakeKeys,
+	snakeToCamelKeys,
+	userDataKeys,
+} from '../../shared/utils/keysOnlyTransforms';
 import type {
 	ThreadModel,
 	ThreadSearchParams,
@@ -38,18 +39,18 @@ export const getThreadsService = ({
 			params: transformedParams,
 		});
 		return applyTransform(response.data, [
-			snakeToCamel([
-				'variables',
-			]),
+			snakeToCamelKeys({
+				skipKeys: userDataKeys,
+			}),
 		]);
 	},
 
 	getThread: async (threadId: string): Promise<ThreadModel> => {
 		const response = await axiosInstance.get(`/v1/threads/${threadId}`);
 		return applyTransform(response.data, [
-			snakeToCamel([
-				'variables',
-			]),
+			snakeToCamelKeys({
+				skipKeys: userDataKeys,
+			}),
 		]);
 	},
 });
