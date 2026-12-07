@@ -146,17 +146,22 @@ export {
 	type ChatNamedMember,
 	type ChatSystemMember,
 	ChatSystemMessageType, // system.type of membership messages: member_added, …
+	createThreadPreviews, // each thread's newest message and unread count, for a thread list
 	createThreadTimeline, // one thread's messages kept up to date (ADR 6)
 	createThreadTyping, // who is typing in a thread, and a throttled notifyTyping
 	createTimelineState,
 	createTypingTracker, // who is typing in every thread, for a thread list
 	getMessageDelivery, // mine? sending / sent / delivered / read, and by whom
+	type IThreadPreviews,
 	type IThreadTimeline,
 	type IThreadTyping,
 	type ITypingTracker,
 	type MessageDelivery,
 	type MessageDeliveryStatus,
 	type ThreadMemberReadState,
+	type ThreadPreview,
+	type ThreadPreviewsOptions,
+	type ThreadPreviewsSnapshot,
 	type ThreadTimelineOptions,
 	type ThreadTimelineSelf,
 	type ThreadTimelineSnapshot,

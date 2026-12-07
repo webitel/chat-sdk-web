@@ -12,6 +12,7 @@ import type {
 import { ChatsSocketMessage } from '../socket/enums/ChatsSocketMessage.enum';
 import type { IThread } from '../threads/types/Thread.types';
 import { createUpdatesService } from '../updates/updatesService';
+import type { IThreadPreviews } from './createThreadPreviews';
 import { TimelineAction } from './enums/TimelineAction.enum';
 import {
 	applyActionResult,
@@ -25,6 +26,7 @@ import type {
 	ThreadTimelineState,
 	TimelineSocketEvent,
 } from './types/ThreadTimelineState.types';
+import { findSelfMemberId } from './utils/findSelfMemberId';
 import { isUnsent } from './utils/isUnsent';
 import { toChatMessage } from './utils/toChatMessage';
 import {
@@ -75,6 +77,11 @@ export interface ThreadTimelineOptions {
 	 * and `iss`.
 	 */
 	self?: ThreadTimelineSelf;
+	/**
+	 * The app's thread previews: told when this timeline reads the thread, so
+	 * the thread list's unread count drops at once.
+	 */
+	previews?: Pick<IThreadPreviews, 'markRead'>;
 }
 
 export interface IThreadTimeline {
@@ -149,19 +156,6 @@ const nextSendId = () => {
 	return `local-${Date.now().toString(36)}-${sendCounter}`;
 };
 
-/** the member whose contact is `self`: by contact id, or by `sub` + `iss` */
-const findSelfMemberId = (
-	members: ThreadTimelineOptions['thread']['members'],
-	self: ThreadTimelineSelf,
-) =>
-	(members ?? []).find(
-		({ contact }) =>
-			(self.id !== undefined && contact?.id === self.id) ||
-			(self.sub !== undefined &&
-				contact?.sub === self.sub &&
-				contact?.iss === self.iss),
-	)?.id;
-
 const errorMessage = (err: unknown) =>
 	err instanceof Error ? err.message : String(err);
 
@@ -179,6 +173,7 @@ export function createThreadTimeline({
 	socket,
 	pageSize = DEFAULT_PAGE_SIZE,
 	self,
+	previews,
 }: ThreadTimelineOptions): IThreadTimeline {
 	const messagesService = createMessagesService(thread.serviceConfig);
 	const updatesService = createUpdatesService(thread.serviceConfig);
@@ -494,6 +489,7 @@ export function createThreadTimeline({
 			await thread.markRead({
 				id: newest.id,
 			});
+			previews?.markRead(thread.id, newest.seq);
 		} catch (err) {
 			lastReadId = undefined;
 			throw err;

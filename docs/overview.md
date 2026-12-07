@@ -21,7 +21,7 @@ From the wire up; each layer uses the ones below it.
 | **Live events** | `createChatsSocketClient` | typed events, reconnect, connection state | [socket](socket.md) |
 | **Catch-up** | `createUpdatesService().fetchUpdates` | what the socket missed, since a cursor | [updates](updates.md) |
 | **Message state** | `toChatMessage`, `applyHistoryPage`, `applySocketEvent`, `applyUpdates`, `applyActionResult` | one message shape, and pure functions that apply every change to a thread's messages | [timeline](timeline.md#your-own-store-the-update-functions) |
-| **Ready stores** | `createThreadTimeline`, `createThreadTyping`, `createTypingTracker` | one thread's messages and who is typing, kept current from all of the above; typing across all threads | [timeline](timeline.md) |
+| **Ready stores** | `createThreadTimeline`, `createThreadTyping`, `createTypingTracker`, `createThreadPreviews` | one thread's messages and who is typing, kept current from all of the above; typing and each thread's newest message and unread count across all threads | [timeline](timeline.md) |
 
 The lower you stay, the more you decide and the more you write. The higher
 you go, the more the SDK decides: ordering, merging, optimistic sends,
@@ -36,12 +36,12 @@ The common case: an operator workspace or a customer chat.
 - **Socket**: one `createChatsSocketClient` for the app, connected after
   login, `disconnect()` on logout.
 - **Thread list**: `threadsService.fetchThreads()` (with `tags` /
-  `excludeTags` for tabs such as Snoozed) and `fetchCounters()` for tab
-  badges. Keep it current yourself from `ThreadCreated`, `MemberAdded` /
-  `MemberLeft` and `ThreadMessage` (move the thread up, bump unread), and
-  re-fetch it on `onReconnected`. The SDK has no thread-list store.
+  `excludeTags` for tabs such as Snoozed), each page given to one
+  `createThreadPreviews({ socket, self, threadsService, counters: true })`:
+  it keeps every row's newest message and unread count, and the tab
+  counters. Which threads are listed and in what order stays yours.
   "Typing…" on the rows comes from one `createTypingTracker({ socket })`.
-- **Open conversation**: `createThreadTimeline({ thread, socket })` for the
+- **Open conversation**: `createThreadTimeline({ thread, socket, previews })` for the
   messages and `createThreadTyping({ thread, tracker })` for "…is typing". One
   of each per open thread; `dispose()` when it closes.
 - **Actions on a message** (send, edit, delete, react, mark read): call
@@ -160,8 +160,9 @@ a second, and the message list should not re-render with it
 
 - **Authentication.** You pass a token or a getter; refreshing it is your
   app's job.
-- **The thread list.** Fetching and the events to update it are here; the
-  list itself, its order and its tabs are yours.
+- **The thread list.** Fetching, and each row's data
+  (`createThreadPreviews`), are here; the list itself, its order and its
+  tabs are yours.
 - **Rendering.** `ChatMessage` is data. Markup, grouping by day, "edited"
   labels and avatars are your UI's.
 - **Persistence.** Nothing is cached between page loads; keep the

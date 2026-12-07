@@ -212,6 +212,65 @@ logout.
 - **Different consumers.** Typing without a timeline (thread list previews),
   and a timeline without typing (a read-only view) are both common.
 
+## Thread previews
+
+Each thread's row in a thread list, kept current without opening the
+threads: its newest message, the caller's unread count and the update time
+(the sort key), plus the tab counters.
+
+```ts
+import { createThreadPreviews, createThreadsService } from '@webitel/chat-web-sdk';
+
+const threadsService = createThreadsService(serviceConfig);
+const previews = createThreadPreviews({
+	socket,
+	self: (await getAccount()).contact,
+	threadsService,
+	counters: true,
+});
+
+const { items } = await threadsService.fetchThreads({ size: 30 });
+previews.seed(items); // and every next page
+
+previews.subscribe(() => renderList(previews.getSnapshot()));
+// a row: previews.getThread(id) → { lastMessage, unreadCount, updatedAt }
+// tab badges: previews.getSnapshot().counters
+```
+
+What moves each row:
+
+| Change | Preview |
+| --- | --- |
+| a `fetchThreads` page, `seed(threads)` | newest message, unread count, update time from the server |
+| `ThreadMessage` | the newest message; unread + 1 unless it is the caller's (`self`) |
+| `MessageEdited` / `MessageDeleted` of the newest message | its body / `deleted` |
+| the caller read it here: `markRead(id, upToSeq?)`, or a timeline given `previews` | unread 0 when the read covers the newest message; re-fetched otherwise |
+| the caller read it elsewhere: `MessageStatus` `read` from the caller | the event's `unreadCount` |
+| `ThreadCreated` / the caller's `MemberLeft` | added / removed |
+| reconnect, the tab visible again | every held thread re-fetched |
+
+What the socket cannot tell is re-fetched through `threadsService`, after
+changes settle (`refetchDelayMs`, 1 s): a thread first heard of live (its
+`unreadCount` is `undefined` until then), a read up to the middle of a
+thread, and the counters, which cover threads not loaded. Without
+`threadsService` the previews follow the socket only.
+
+`getThread(id)` returns the same object until that thread changes, so a row
+re-renders only for its own thread. The list itself (which threads, their
+order, tabs, paging) stays the app's: sort by `updatedAt`, and add a thread
+the previews hold that the list does not.
+
+Pass the store to the open thread's timeline so reading there clears the
+row at once:
+
+```ts
+const timeline = createThreadTimeline({ thread, socket, previews });
+```
+
+Whether the server sends the caller's own `read` to the caller's other
+sessions is not confirmed: if it does not, a read on another device shows
+after the next reconnect or return to the tab.
+
 ## In a framework
 
 The snapshot follows the external-store contract, so no adapter is needed.

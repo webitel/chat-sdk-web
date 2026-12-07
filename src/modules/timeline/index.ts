@@ -1,4 +1,11 @@
 export {
+	createThreadPreviews,
+	type IThreadPreviews,
+	type ThreadPreview,
+	type ThreadPreviewsOptions,
+	type ThreadPreviewsSnapshot,
+} from './createThreadPreviews';
+export {
 	createThreadTimeline,
 	type IThreadTimeline,
 	type ThreadTimelineOptions,

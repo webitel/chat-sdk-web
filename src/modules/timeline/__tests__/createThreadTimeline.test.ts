@@ -608,6 +608,32 @@ describe('createThreadTimeline', () => {
 		});
 	});
 
+	it('tells the thread previews it read the thread', async () => {
+		const socket = createFakeSocketClient();
+		const previews = {
+			markRead: vi.fn(),
+		};
+		const timeline = createThreadTimeline({
+			thread: {
+				id: 't-1',
+				serviceConfig,
+				fetchMessageHistory: vi.fn(async () => ({
+					items: [
+						restMessage('m-2', 2),
+					],
+				})),
+				markRead: vi.fn(async () => {}),
+			} as unknown as ThreadTimelineOptions['thread'],
+			socket,
+			previews,
+		});
+		await timeline.load();
+
+		await timeline.markRead();
+
+		expect(previews.markRead).toHaveBeenCalledWith('t-1', 2);
+	});
+
 	it('catches up from the last cursor after a reconnect', async () => {
 		const { timeline, socket, fetchMessageHistory } = setup([
 			restMessage('m-1', 1),

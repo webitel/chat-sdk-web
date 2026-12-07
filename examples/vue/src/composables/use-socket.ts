@@ -1,6 +1,7 @@
 import type {
 	ISocketMessage,
 	IThread,
+	IThreadPreviews,
 	ITypingTracker,
 	SocketMemberAddedEventPayload,
 	SocketMemberLeftEventPayload,
@@ -14,8 +15,12 @@ import type {
 import {
 	ChatsSocketConnectionStatus,
 	ChatsSocketMessage,
+	createAccountService,
 	createChatsSocketClient,
+	createThreadPreviews,
+	createThreadsService,
 	createTypingTracker,
+	type ThreadPreviewsSnapshot,
 	type TypingTrackerSnapshot,
 } from '@webitel/chat-web-sdk';
 import { ref, shallowRef } from 'vue';
@@ -47,6 +52,48 @@ function stopTypingTracker() {
 	typingTracker.value?.dispose();
 	typingTracker.value = null;
 	typingByThread.value = {};
+}
+
+/** each thread's newest message, unread count and the tab counters: the thread list reads it */
+const threadPreviews = shallowRef<IThreadPreviews | null>(null);
+const previewsSnapshot = shallowRef<ThreadPreviewsSnapshot>({
+	byThread: {},
+});
+
+async function startThreadPreviews(
+	socket: SocketClient,
+	serviceConfig: ReturnType<typeof makeServiceConfig>,
+) {
+	stopThreadPreviews();
+	// who the caller is, so their own messages are not counted unread
+	let self: Awaited<
+		ReturnType<ReturnType<typeof createAccountService>['getAccount']>
+	>['contact'];
+	try {
+		self = (await createAccountService(serviceConfig).getAccount()).contact;
+	} catch {
+		// without it, the caller's messages from other devices count as unread
+	}
+	if (client.value !== socket) return; // reconnected or logged out meanwhile
+	const previews = createThreadPreviews({
+		socket,
+		self,
+		threadsService: createThreadsService(serviceConfig),
+		counters: true,
+	});
+	previews.subscribe(() => {
+		previewsSnapshot.value = previews.getSnapshot();
+	});
+	threadPreviews.value = previews;
+	previewsSnapshot.value = previews.getSnapshot();
+}
+
+function stopThreadPreviews() {
+	threadPreviews.value?.dispose();
+	threadPreviews.value = null;
+	previewsSnapshot.value = {
+		byThread: {},
+	};
 }
 
 /** Payload per socket event, as the SDK emits it (its `onMessage` hands out `unknown`). */
@@ -126,6 +173,7 @@ export function useSocket() {
 		attachHandlers(c);
 		client.value = c;
 		startTypingTracker(c);
+		void startThreadPreviews(c, sc);
 
 		try {
 			await c.connect();
@@ -134,6 +182,7 @@ export function useSocket() {
 			await c.disconnect();
 			client.value = null;
 			stopTypingTracker();
+			stopThreadPreviews();
 			throw err;
 		}
 	}
@@ -144,6 +193,7 @@ export function useSocket() {
 		} catch {}
 		client.value = null;
 		stopTypingTracker();
+		stopThreadPreviews();
 	}
 
 	function onSocketEvent<Event extends SocketEventName>(
@@ -174,6 +224,8 @@ export function useSocket() {
 		client,
 		typingTracker,
 		typingByThread,
+		threadPreviews,
+		previewsSnapshot,
 		socketStatus,
 		serviceConfig: currentServiceConfig,
 		connect,
