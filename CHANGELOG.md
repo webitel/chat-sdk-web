@@ -53,6 +53,7 @@
 - ADDED `createThreadTimeline` option `previews`: its `markRead()` calls the thread previews' `applyRead`, so the list's unread count drops at once
 - ADDED `socket.getConnection()` / `onConnectionChange(callback)` — the connection in one object: `{ status, authenticated, reconnecting, attempt, nextRetryAt? }`, a new object only when a field changes. Tells "connecting", "signing in" (`connected`, not yet `authenticated`), "reconnecting in 8 s" (`nextRetryAt`) and a manual `disconnect()` apart without tracking the state history. `ChatsSocketConnection` type re-exported from the package root
 - ADDED `getMessageAuthor(snapshot, message)` — `system` / `self` / `bot` / `member`: who a bubble is from, from a timeline snapshot, or `{ selfMemberId }` / `{ self }` (the caller's contact). `getMessageDelivery` takes `self` too; both share one "mine" rule with the thread previews. Neutral names: an app maps them to its own (a widget's client / operator). `MessageAuthor` type re-exported from the package root
+- ADDED `MessageSendTextParams`, `MessageSendDocumentParams`, `MessageSendImageParams`, their `…RawResponse` types and `MessageSendAttachments` — re-exported from the package root, for apps that wrap `messagesService.sendTextMessage` / `sendDocumentMessage` / `sendImageMessage` or build `sendMessage` attachments
 
 ### Fixes
 
