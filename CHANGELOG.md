@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Breaking changes
+
+- CHANGED every REST endpoint converts keys only, as the newer ones already did. `fetchThreads` / `fetchThread` responses, message history (also of left threads), `searchLeft`, contacts, members, account, thread variables and the text / document sends no longer case-convert values: `metadata` (a message's, a system message's, a contact's) and `variables` keep their keys as sent (`{ order_id }` stays `order_id`, was `orderId`), and string array items stay as they are (a thread's `tags.items` of `vip_customer` was returned as `vipCustomer`; ids in `ids` / `senderIds` / `subjects` were snake_cased). Read `metadata` keys as the sender wrote them. `fields` names are still converted. `toMemberChange` reads either spelling
+
 ### New features
 
 - ADDED `IMessage.edit(body)`, `delete()` and `react(emoji, { sendId? })`, and the service methods `messagesService.editMessage`, `deleteMessages` and `setReaction` — `PATCH /v1/messages/{id}`, `POST /v1/messages/delete` (best-effort: returns `deletedIds` and `skipped`) and `POST /v1/messages/{id}/reaction` (`''` clears the reaction). Socket messages (`ISocketMessage`) carry the same methods
@@ -117,6 +121,7 @@
 - TEST REST `editedAt` by revisions (never changed, deleted only, edited then deleted), socket `editedAt` of `0`; `interactiveAnswer` from `reactedMetadata`, the event and the caller's response (the event's `reactedBy` survives a later response); `replyTo` sender from both wires
 - DOCS every guide and ADR checked against the code: key conversion of older endpoints, connection states and `onReconnected`, what `ackDelivery: false` leaves to the timeline, `sent` status, `catchUp` / `retry` / `delete` edge cases, typing options, left-thread history, revision actions, the first `fetchUpdates` cursor; ADR statuses and text updated to the current code; unreleased CHANGELOG lines moved out of 0.0.24
 - TEST `fetchThreads` keeps tag names and ids as given, converting only keys and `fields` names
+- TEST every older endpoint keeps `metadata`, `variables`, ids and tag names as sent and converts only keys and `fields` names: threads, history, left threads, text send, contacts, account, members, variables
 
 ## [0.0.24] - 2026-12-01
 

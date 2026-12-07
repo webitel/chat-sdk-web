@@ -1,9 +1,10 @@
-import {
-	applyTransform,
-	snakeToCamel,
-} from '@webitel/api-services/api/transformers';
+import { applyTransform } from '@webitel/api-services/api/transformers';
 
 import type { ServiceConfig } from '../../../../configs';
+import {
+	snakeToCamelKeys,
+	userDataKeys,
+} from '../../../../shared/utils/keysOnlyTransforms';
 import type {
 	ThreadFlushVariablesParams,
 	ThreadSearchVariablesParams,
@@ -37,9 +38,9 @@ export const getThreadVariablesService = ({
 			`/v1/threads/${threadId}/variables`,
 		);
 		return applyTransform(response.data, [
-			snakeToCamel([
-				'variables',
-			]),
+			snakeToCamelKeys({
+				skipKeys: userDataKeys,
+			}),
 		]);
 	},
 
@@ -52,9 +53,9 @@ export const getThreadVariablesService = ({
 			params,
 		);
 		return applyTransform(response.data, [
-			snakeToCamel([
-				'variables',
-			]),
+			snakeToCamelKeys({
+				skipKeys: userDataKeys,
+			}),
 		]);
 	},
 
@@ -72,9 +73,9 @@ export const getThreadVariablesService = ({
 			},
 		);
 		return applyTransform(response.data, [
-			snakeToCamel([
-				'variables',
-			]),
+			snakeToCamelKeys({
+				skipKeys: userDataKeys,
+			}),
 		]);
 	},
 
@@ -85,9 +86,9 @@ export const getThreadVariablesService = ({
 			params,
 		});
 		return applyTransform(response.data, [
-			snakeToCamel([
-				'variables',
-			]),
+			snakeToCamelKeys({
+				skipKeys: userDataKeys,
+			}),
 		]);
 	},
 });

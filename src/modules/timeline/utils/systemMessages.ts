@@ -61,8 +61,9 @@ export type ChatMemberChange =
 	  };
 
 /**
- * The metadata with camelCased keys: REST camelCases them, the socket sends
- * them as im-thread-service wrote them.
+ * The metadata with camelCased keys. Both wires send them as
+ * im-thread-service wrote them (snake_case); an app's own store may hold them
+ * camelCased. Either is read.
  *
  * `{ new_member_id: 'mem-2' }` → `{ newMemberId: 'mem-2' }`
  */
