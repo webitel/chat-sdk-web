@@ -12,11 +12,11 @@ import type {
 } from '../../messages/types/Message.types';
 import { routeMessageSend } from '../../messages/utils/routeMessageSend';
 import { createPeerSenders } from '../../messages/utils/sendToPeer';
-import type { ContactModel, IContact } from '../types/Contact.types';
 import {
 	assignModelFields,
 	defineHiddenField,
 } from '../../shared/utils/entityFields';
+import type { ContactModel, IContact } from '../types/Contact.types';
 
 class Contact implements IContact {
 	private declare readonly _serviceConfig: ServiceConfig;

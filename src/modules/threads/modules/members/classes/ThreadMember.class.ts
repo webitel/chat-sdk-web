@@ -1,5 +1,9 @@
 import type { ServiceConfig } from '../../../../configs';
 import { createContact } from '../../../../contacts/classes/Contact.class';
+import {
+	assignModelFields,
+	defineHiddenField,
+} from '../../../../shared/utils/entityFields';
 import type { ThreadModel } from '../../../types/Thread.types';
 import type {
 	IThreadMember,
@@ -15,10 +19,6 @@ import {
 	updateMemberPermissions,
 } from '../utils/memberAccess';
 import { removeMember } from '../utils/removeMember';
-import {
-	assignModelFields,
-	defineHiddenField,
-} from '../../../../shared/utils/entityFields';
 
 class ThreadMember implements IThreadMember {
 	private declare readonly _serviceConfig: ServiceConfig;

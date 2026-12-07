@@ -18,6 +18,10 @@ import type {
 } from '../../messages/types/Message.types';
 import { routeMessageSend } from '../../messages/utils/routeMessageSend';
 import { createPeerSenders } from '../../messages/utils/sendToPeer';
+import {
+	assignModelFields,
+	defineHiddenField,
+} from '../../shared/utils/entityFields';
 import { createThreadMember } from '../modules/members/classes/ThreadMember.class';
 import type {
 	ThreadGivePreviewParams,
@@ -61,10 +65,6 @@ import {
 	setCrmContact,
 	takeOverFromBot,
 } from '../utils/threadManagement';
-import {
-	assignModelFields,
-	defineHiddenField,
-} from '../../shared/utils/entityFields';
 
 class Thread implements IThread {
 	private declare readonly _serviceConfig: ServiceConfig;

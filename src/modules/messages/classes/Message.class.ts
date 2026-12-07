@@ -1,5 +1,9 @@
 import type { ServiceConfig } from '../../configs';
 import {
+	assignModelFields,
+	defineHiddenField,
+} from '../../shared/utils/entityFields';
+import {
 	createMessagesService,
 	type IMessagesService,
 } from '../messagesService';
@@ -18,10 +22,6 @@ import type {
 	MessageSetReactionParams,
 	MessageSetReactionResponse,
 } from '../types/Message.types';
-import {
-	assignModelFields,
-	defineHiddenField,
-} from '../../shared/utils/entityFields';
 
 class Message implements IMessage {
 	private declare readonly _serviceConfig: ServiceConfig;

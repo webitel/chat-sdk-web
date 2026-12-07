@@ -4,15 +4,15 @@ import {
 	type IMessagesService,
 	type MessageHistorySearchParams,
 } from '../../../../messages';
+import {
+	assignModelFields,
+	defineHiddenField,
+} from '../../../../shared/utils/entityFields';
 import type {
 	ThreadMemberModel,
 	ThreadModel,
 } from '../../../types/Thread.types';
 import type { ILeftThread } from '../types/LeftThread.types';
-import {
-	assignModelFields,
-	defineHiddenField,
-} from '../../../../shared/utils/entityFields';
 
 class LeftThread implements ILeftThread {
 	private declare readonly _messagesService: IMessagesService;
