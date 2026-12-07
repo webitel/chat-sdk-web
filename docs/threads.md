@@ -114,14 +114,18 @@ the caller's other sessions as `ThreadTagsChanged` with the full current set.
 
 - **Snooze** is the `snoozed` tag (`ThreadTag.Snoozed`): the thread moves to
   the caller's Snoozed tab and comes back on its own when anyone but the
-  caller writes to it. Both calls succeed when there is nothing to change.
+  caller writes to it, or when the caller leaves it. Both calls succeed when
+  there is nothing to change.
 - `addTag` returns the stored tag (`{ id, tag, threadId, createdAt }`);
   `removeTagById` takes that `id`. `removeTag` goes by name, is URL-encoded,
   and succeeds when the tag is absent.
 - `searchTags` lists the tag names the caller uses (`{ tags, next }`), e.g. for
   autocomplete. Filter threads on tags with `fetchThreads({ tags, excludeTags })`.
-- Tag names are sent and returned as they are: `vip_customer` stays
-  `vip_customer`.
+- The tag endpoints send and return tag names as they are: `vip_customer`
+  stays `vip_customer`. `fetchThreads` still case-converts the array values
+  of its params: a camelCase name in `tags` / `excludeTags` is sent
+  snake_cased (`vipCustomer` → `vip_customer`); names already in snake_case
+  or lowercase are unaffected.
 
 ## Creating threads, counters, CRM contact, bot handover
 

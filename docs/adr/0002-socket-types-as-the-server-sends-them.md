@@ -7,6 +7,12 @@ Date: 2026-12-01
 Accepted. Shipped in 0.0.24 (#38). Backend unification requested in
 [WMSG-529](https://webitel.atlassian.net/browse/WMSG-529).
 
+Since: the SDK normalises the two shapes itself. `toChatMessage` turns
+`IMessage` and `ISocketMessage` into one `ChatMessage` (ADR 6), so apps no
+longer need their own union. The `Pick<IMessage, …>` on `ISocketMessage`
+grew with #46–#53 to `edit`, `delete`, `react`, `markRead`,
+`sendInteractiveCallback`, `forward` and `fetchRevisions`.
+
 ## Context
 
 The same entities reach the SDK over two wires that disagree:

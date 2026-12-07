@@ -1,4 +1,4 @@
-# `@webitel/chat-web-sdk` Changlelog
+# `@webitel/chat-web-sdk` Changelog
 
 ## [Unreleased]
 
@@ -65,6 +65,7 @@
 - FIX docs and type comments named the updates endpoint `GET /v1/updates`; it is `POST /v1/updates`
 - FIX `IMessage.markRead()` (also on `ISocketMessage`) marks the thread read up to the message instead of throwing `Method not implemented`. It rejects when the message has no `threadId`
 - FIX message history paging: `IThread.fetchMessageHistory()` / `messagesService.fetchMessageHistory` (`GET /v1/{threadId}/messages`) and `ILeftThread.fetchMessageHistory()` / `messagesService.fetchLeftThreadMessageHistory` (`GET /v1/threads/{threadId}/left_threads/messages`) send `cursorId` / `cursorBefore` / `cursorAround` as the gateway's dotted `cursor.id` / `cursor.before` / `cursor.around`. They went out as `cursor_id` / `cursor_before` / `cursor_around`, which the gateway ignores, so every page came back as the first one
+- FIX `IChatsSocketClient` lists `connectionState`, and its `disconnect()` returns `Promise<void>`, as the client always did; the `reconnect` option's doc comment is on `reconnect` again
 
 ### Internals
 
@@ -99,9 +100,6 @@
 - TEST edit, delete, react and read hit their endpoints with snake_case bodies, keep ids as sent and camelCase the responses; the `Message` methods act on their own id and thread
 - TEST thread previews: seeding from fetched threads, live messages (unread, the caller's own, repeats and older ones), reads here and elsewhere, edits and deletions of the newest message, threads first heard of live, counters re-fetched only when a thread's unread state changes, list order (default and `sort`, kept while unchanged), reconnect, created and left threads, dispose; the timeline tells the previews it read
 - DOCS `docs/timeline.md` "Thread previews"; `docs/overview.md` thread list; ADR 9: thread previews follow the socket and re-fetch only what no event carries
-
-## [0.0.24] - 2026-12-01
-
 - TEST the socket acks a `ThreadMessage` by envelope id after its subscribers, not other events, frames without an id, with `ackDelivery: false` or after a subscriber disconnected; `ack()` frames and `false` without an accepted socket; the timeline acks fetched history and catch-up once, and retries on `Connected`
 - DOCS `docs/socket.md` "Delivery acknowledgements"; ADR 7
 - TEST interactive buttons have the same typed shape from history and from a socket frame
@@ -114,6 +112,10 @@
 - TEST `toMemberChange` reads joins, leaves and transfers from wire and camelCased metadata keys, names members from the thread's members, and ignores other messages
 - TEST replies and retries reach every send; files by reference are not uploaded; the timeline shows replies, locations and contact cards at once, retries a never-sent message as it was and a server-failed one with `retryOf` (kept until `replacedBy`), and `discardUnsent` keeps a message the server has
 - TEST REST `editedAt` by revisions (never changed, deleted only, edited then deleted), socket `editedAt` of `0`; `interactiveAnswer` from `reactedMetadata`, the event and the caller's response (the event's `reactedBy` survives a later response); `replyTo` sender from both wires
+- DOCS every guide and ADR checked against the code: key conversion of older endpoints, connection states and `onReconnected`, what `ackDelivery: false` leaves to the timeline, `sent` status, `catchUp` / `retry` / `delete` edge cases, typing options, left-thread history, revision actions, the first `fetchUpdates` cursor, an Upgrading section; ADR statuses and "Since" notes; unreleased CHANGELOG lines moved out of 0.0.24
+
+## [0.0.24] - 2026-12-01
+
 ### Breaking changes
 
 - CHANGED `ChatsSocketMessage.ThreadMessage` hands out an `ISocketMessage` instead of an `IMessage`: it always carried the socket's shape (`createdAt` / `editedAt` as Unix ms numbers, `type` as `text` / `image` / …, `sender` as a peer), which the REST `IMessage` type hid. History still returns `IMessage`

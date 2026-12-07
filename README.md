@@ -3,8 +3,9 @@
 > **Beta:** This SDK is in beta. APIs and behavior may change between releases; pin versions in production and review the changelog when upgrading.
 
 Webitel chats in the browser: the IM gateway's REST API as typed services and
-entities, its WebSocket as typed events with automatic reconnect, and a
-ready-made store that keeps a thread's messages up to date.
+entities, its WebSocket with typed event payloads and automatic reconnect,
+and ready-made stores that keep a thread's messages, typing and a thread
+list up to date.
 
 ## Install
 
@@ -13,6 +14,10 @@ npm install @webitel/chat-web-sdk
 ```
 
 ESM only. Runs in browsers and in Node 22+ (it uses the global `WebSocket`).
+
+The guides describe `main`. What the [changelog](https://github.com/webitel/chat-sdk-web/blob/main/CHANGELOG.md)
+lists under **Unreleased** (the thread timeline, typing, thread previews,
+delivery acks, …) is not on npm yet.
 
 ## Quick start
 
@@ -24,6 +29,7 @@ import {
 	createSocketConfig,
 	createThreadsService,
 	createThreadTimeline,
+	type IThread,
 	ThreadTag,
 } from '@webitel/chat-web-sdk';
 
@@ -41,7 +47,8 @@ const socket = createChatsSocketClient({
 });
 
 // 2. live events; it reconnects by itself until disconnect()
-socket.onMessage(ChatsSocketMessage.ThreadCreated, (thread) => {
+socket.onMessage(ChatsSocketMessage.ThreadCreated, (data) => {
+	const thread = data as IThread; // payloads arrive as `unknown`; docs/socket.md lists each type
 	/* add it to the list */
 });
 await socket.connect();
@@ -53,6 +60,7 @@ const { items: threads } = await threadsService.fetchThreads({
 });
 
 // 4. an open thread's messages, kept current from history, events and your actions
+// (pass `self: (await getAccount()).contact` too, for which messages are mine and ✓ / ✓✓)
 const timeline = createThreadTimeline({ thread: threads[0], socket });
 timeline.subscribe(() => render(timeline.getSnapshot().messages));
 await timeline.load();
@@ -69,10 +77,10 @@ await socket.disconnect();
 | --- | --- |
 | [Overview: what to use when](https://github.com/webitel/chat-sdk-web/blob/main/docs/overview.md) | **start here**: how the parts fit, which to pick for a chat UI, your own store, a badge, scripts; tools that overlap compared |
 | [Setup and conventions](https://github.com/webitel/chat-sdk-web/blob/main/docs/setup.md) | configs and tokens, entities vs services, data shapes, paging, errors, account and contacts |
-| [Socket](https://github.com/webitel/chat-sdk-web/blob/main/docs/socket.md) | events, reconnecting, connection states, catching up, tokens, offline / online, errors |
-| [Thread timeline](https://github.com/webitel/chat-sdk-web/blob/main/docs/timeline.md) | `createThreadTimeline`, `createThreadTyping`, use in React / Vue, the pure update functions for your own store |
+| [Socket](https://github.com/webitel/chat-sdk-web/blob/main/docs/socket.md) | events, connection states and the connection object, reconnecting, catching up, tokens, offline / online, returning to the tab, delivery acks, unsubscribing, errors |
+| [Thread timeline](https://github.com/webitel/chat-sdk-web/blob/main/docs/timeline.md) | `createThreadTimeline`: delivery and read status, who wrote a message, actions; system messages; typing in a thread and in a thread list; thread previews; use in React / Vue; the pure update functions for your own store |
 | [Threads](https://github.com/webitel/chat-sdk-web/blob/main/docs/threads.md) | listing, members and transfer, variables, left threads, tags and snooze, counters, bot handover, previews and permissions |
-| [Messages](https://github.com/webitel/chat-sdk-web/blob/main/docs/messages.md) | sending text and files, history paging, edit / delete / react / read, typing, other message kinds, forwarding, search |
+| [Messages](https://github.com/webitel/chat-sdk-web/blob/main/docs/messages.md) | sending text and files, replies and retries, files already uploaded, history paging, edit / delete / react / read, typing, interactive buttons and other message kinds, forwarding, search |
 | [Updates](https://github.com/webitel/chat-sdk-web/blob/main/docs/updates.md) | catching up on what the socket missed with `fetchUpdates` |
 
 Design decisions are recorded in [docs/adr](https://github.com/webitel/chat-sdk-web/tree/main/docs/adr).

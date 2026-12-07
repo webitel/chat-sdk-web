@@ -4,7 +4,11 @@ Date: 2026-12-07
 
 ## Status
 
-Accepted.
+Accepted. Implemented in #73.
+
+Since #67, "unsent" means a message still under its `sendId` (the server
+never got it). Any message whose `status` is `sending` / `failed` reports
+it, including one the server has but could not deliver to a member.
 
 ## Context
 

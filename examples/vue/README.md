@@ -4,14 +4,19 @@ A Vue 3 chat client built on this SDK:
 
 - **Connect form**: gateway URLs and token, `createSocketConfig` /
   `createServiceConfig`, `createChatsSocketClient` with reconnect and
-  connection state (`src/composables/use-socket.ts`).
+  `followBrowserNetwork` (`src/composables/use-socket.ts`). The header shows
+  `getConnection()`: "Signing in…", "Reconnecting in 4 s"; a drop keeps the
+  chat on screen.
 - **Threads, contacts and account** panels from their services. The thread
   list's last message, unread count, order and unread total come from
-  `createThreadPreviews`, and "…is typing" from `createTypingTracker`
+  `createThreadPreviews`, and "…is typing" from one `createTypingTracker`
   (`src/modules/threads/threads-panel.vue`).
 - **Open thread** on `createThreadTimeline` and `createThreadTyping`: history
-  with "load older", optimistic send (a failed one can be discarded), edit,
-  delete, react, mark read, typing indicator
+  with "load older", optimistic send, retry of a failed message (one the
+  server never got can also be discarded), replies, location and contact
+  cards, edit, delete, react, interactive buttons (the pressed one
+  highlighted), ✓ / ✓✓ from `getMessageDelivery`, "Ann joined / left" rows
+  from `toMemberChange`, mark read, typing indicator
   (`src/composables/use-active-chat.ts`).
 - **Members and variables** of the open thread, through the entity methods.
 - The caller's own `MemberAdded` / `MemberLeft` events.

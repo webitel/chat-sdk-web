@@ -4,7 +4,12 @@ Date: 2026-12-03
 
 ## Status
 
-Accepted.
+Accepted. Implemented in #65; not released yet (CHANGELOG, Unreleased).
+
+Since: `ackDelivery: false` stops only the client's live acks. The
+timeline's `ack({ threadId, seq })` after a load or catch-up still confirms,
+so an observer that uses the timeline gives it a socket whose `ack` does
+nothing ([socket](../socket.md#delivery-acknowledgements)).
 
 ## Context
 

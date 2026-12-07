@@ -4,9 +4,20 @@ Date: 2026-12-01
 
 ## Status
 
-Accepted. Implemented in #57–#62, stacked on #54. It follows the endpoints wrapped in #46–#54 (edit, delete, react, read,
+Accepted. Implemented in #57–#62 (merged). It follows the endpoints wrapped in #46–#54 (edit, delete, react, read,
 typing, `fetchUpdates`). The question came up in the review of #46: should
 `message.edit()` update the message it was called on?
+
+Since: the sketches below differ from what shipped. #59 settled the update
+functions as `applyHistoryPage(state, page, { replace?, hasOlder? })`,
+`applySocketEvent(state, { name, payload })` and
+`applyActionResult(state, { action, … })`, with read positions kept per
+member in `readStates`. The timeline grew: delivery acks (#65, ADR 7),
+`answerInteractive` and `TimelineAction` (#66), replies, `retry`,
+`sendLocation` / `sendContact` (#67), `createTypingTracker` (#70),
+`applyReadStates` (#72), `self` and `getMessageDelivery` (#73, ADR 8),
+thread previews (#76, ADR 9). [docs/timeline.md](../timeline.md) describes
+the current API.
 
 ## Context
 
