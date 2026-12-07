@@ -13,12 +13,13 @@ interface SelfCandidate {
 
 const isSelfContact = (
 	contact: SelfCandidate['contact'],
-	self: ThreadTimelineSelf,
+	self: ThreadTimelineSelf | undefined,
 ) =>
-	(self.id !== undefined && contact?.id === self.id) ||
-	(self.sub !== undefined &&
-		contact?.sub === self.sub &&
-		contact?.iss === self.iss);
+	!!self &&
+	((self.id !== undefined && contact?.id === self.id) ||
+		(self.sub !== undefined &&
+			contact?.sub === self.sub &&
+			contact?.iss === self.iss));
 
 /** the member whose contact is `self`: by contact id, or by `sub` + `iss` */
 export const findSelfMemberId = (
@@ -28,12 +29,19 @@ export const findSelfMemberId = (
 	(members ?? []).find(({ contact }) => isSelfContact(contact, self))?.id;
 
 /**
- * Whether a socket peer is the caller: one of `selfMemberIds`, or a contact
- * with `self`'s `sub` + `iss` (socket contacts carry no contact id).
+ * Whether a socket peer is the caller: the member `selfMemberId`, or a
+ * contact with `self`'s `sub` + `iss` (socket contacts carry no contact id).
  */
 export const isSelfPeer = (
 	peer: SocketPeerModel | undefined,
-	self: ThreadTimelineSelf,
-	selfMemberIds: ReadonlySet<string> = new Set(),
+	{
+		selfMemberId,
+		self,
+	}: {
+		selfMemberId?: string;
+		self?: ThreadTimelineSelf;
+	},
 ): boolean =>
-	!!peer && (selfMemberIds.has(peer.id) || isSelfContact(peer.contact, self));
+	!!peer &&
+	((selfMemberId !== undefined && peer.id === selfMemberId) ||
+		isSelfContact(peer.contact, self));

@@ -52,6 +52,7 @@ export type {
 	TimelineActionResult,
 	TimelineSocketEvent,
 } from './types/ThreadTimelineState.types';
+export { getMessageAuthor, type MessageAuthor } from './utils/messageAuthor';
 export {
 	getMessageDelivery,
 	type MessageDelivery,

@@ -96,6 +96,33 @@ It reads `readStates`, which the timeline keeps from the thread's read states,
 the caller's member id as `selfMemberId`. Why it is a function and not a
 field of the message: [ADR 8](adr/0008-delivery-status-derived-not-stored.md).
 
+### Who wrote a message
+
+`getMessageAuthor` sorts bubbles by who they are from, with the same
+snapshot:
+
+```ts
+import { getMessageAuthor } from '@webitel/chat-web-sdk';
+
+getMessageAuthor(timeline.getSnapshot(), message); // 'system' | 'self' | 'bot' | 'member'
+```
+
+Without a timeline, pass `{ selfMemberId }` or `{ self }` (the caller's
+contact): the caller is matched by member id, or by contact when the
+thread's members are not known. `getMessageDelivery` and the thread previews
+tell the caller's messages apart by the same rule.
+
+| Author | When |
+| --- | --- |
+| `system` | `type` is `system`: the server wrote it (joined, left, handed over); render it with `toMemberChange` |
+| `self` | the caller's member sent it, or this client is sending it |
+| `bot` | another member whose contact `isBot` |
+| `member` | anyone else |
+
+The names are neutral on purpose: in a site widget `self` is the client and
+`member` the operator, in an operator's workspace the other way round. The
+member's `role` and contact are on `message.sender` for finer labels.
+
 ### Actions
 
 | Method | What happens |
