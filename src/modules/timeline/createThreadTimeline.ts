@@ -16,6 +16,7 @@ import { TimelineAction } from './enums/TimelineAction.enum';
 import {
 	applyActionResult,
 	applyHistoryPage,
+	applyReadStates,
 	applySocketEvent,
 	applyUpdates,
 	createTimelineState,
@@ -51,6 +52,7 @@ export interface ThreadTimelineOptions {
 		| 'sendLocation'
 		| 'sendContact'
 		| 'markRead'
+		| 'readStates'
 	>;
 	/** a connected (or connecting) socket client */
 	socket: Pick<IChatsSocketClient, 'onMessage' | 'onReconnected' | 'ack'>;
@@ -151,7 +153,12 @@ export function createThreadTimeline({
 	const updatesService = createUpdatesService(thread.serviceConfig);
 	const listeners = new Set<() => void>();
 
-	let state: ThreadTimelineState = createTimelineState(thread.id);
+	// who read what is on the thread already: shown from the start, then moved
+	// forward by MessageStatus and catch-up
+	let state: ThreadTimelineState = applyReadStates(
+		createTimelineState(thread.id),
+		thread.readStates ?? [],
+	);
 	let loading = false;
 	let error: string | undefined;
 	let snapshot: ThreadTimelineSnapshot = {

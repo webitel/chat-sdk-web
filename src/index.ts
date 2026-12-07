@@ -131,6 +131,7 @@ export {
 	// pure timeline updates (ADR 6): state in, new state out
 	applyActionResult,
 	applyHistoryPage,
+	applyReadStates, // members' read positions from a thread or fetchUpdates
 	applySocketEvent,
 	applyUpdates,
 	type ChatMemberChange, // who joined or left, from a membership system message

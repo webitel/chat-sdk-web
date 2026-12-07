@@ -38,7 +38,7 @@ one: safe for `===` checks and memoised rendering.
 | Field | |
 | --- | --- |
 | `messages` | `ChatMessage[]`, oldest first by `seq`; messages still being sent come last |
-| `readStates` | members' `readUpToSeq` / `deliveredUpToSeq`, by member id |
+| `readStates` | members' `readUpToSeq` / `deliveredUpToSeq`, by member id: from the thread's `readStates` at once, then moved forward by `MessageStatus` and catch-up. A member's read position counts as delivered too |
 | `hasOlder` | there may be history before the first message |
 | `loading` / `error` | a history page is loading / the last load failed |
 
@@ -220,6 +220,7 @@ messages it did not change.
 | `applyHistoryPage(state, page, { replace?, hasOlder? })` | a page of `ChatMessage`s (`toChatMessage` converts `IMessage` / `ISocketMessage`) |
 | `applySocketEvent(state, { name, payload })` | `ThreadMessage`, `MessageEdited`, `MessageDeleted`, `MessageReaction`, `MessageStatus`, `InteractiveCallback` |
 | `applyUpdates(state, threadChanges)` | one thread's entry from `fetchUpdates` |
+| `applyReadStates(state, readStates)` | members' read positions as REST sends them: `thread.readStates`, or an updates entry's |
 | `applyActionResult(state, { action, … })` | the caller's own `edit` / `delete` / `react` / `answerInteractive` from their response, and `send` / `sent` / `sendFailed`; `action` is a `TimelineAction` |
 
 Events and changes for other threads return the state unchanged. The rules

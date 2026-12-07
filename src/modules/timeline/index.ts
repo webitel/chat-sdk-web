@@ -21,6 +21,7 @@ export { TimelineAction } from './enums/TimelineAction.enum';
 export {
 	applyActionResult,
 	applyHistoryPage,
+	applyReadStates,
 	applySocketEvent,
 	applyUpdates,
 	createTimelineState,
