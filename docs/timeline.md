@@ -9,7 +9,7 @@ There are three ways to use it, from most to least done for you:
 1. **`createThreadTimeline`**: a ready store for one open thread.
 2. **The update functions** (`applySocketEvent`, …) inside your own store
    (Pinia, Redux, Zustand).
-3. **Entities and services only** (`IMessage`, `messagesService`, …), with
+3. **Entities and services only** (`IMessage`, `createMessagesService`, …), with
    your own state. Their methods return the response and never change the
    object they were called on.
 
@@ -37,7 +37,8 @@ one: safe for `===` checks and memoised rendering.
 
 | Field | |
 | --- | --- |
-| `messages` | `ChatMessage[]`, oldest first by `seq`; messages still being sent come last |
+| `threadId` | the thread this state follows |
+| `messages` | `ChatMessage[]`, oldest first by `seq`; messages without a `seq` yet (sending, just sent, never sent) come last |
 | `readStates` | members' `readUpToSeq` / `deliveredUpToSeq`, by member id: from the thread's `readStates` at once, then moved forward by `MessageStatus` and catch-up. A member's read position counts as delivered too |
 | `hasOlder` | there may be history before the first message |
 | `loading` / `error` | a history page is loading / the last load failed |
@@ -62,13 +63,14 @@ ms), `type` is `text` / `image` / … , `sender` is `{ id, contact, role }`.
 
 It also carries what the timeline maintains:
 
-- `reactions`: the bar, `{ emoji, count, reactedByMe }`;
+- `reactions`: the bar, `{ emoji, count, reactedByMe, reactorIds? }`;
 - `deleted` / `deletedAt`: a tombstone. Hide it or show "deleted". A failed
   message replaced by its retry is removed instead;
 - `status`: `sending` until the server confirms a message this client
-  sent; `failed` when the send was rejected (its `id` is still the `sendId`:
-  the server never got it) or the server could not deliver the message to a
-  member (it has the server's `id`). Both can be retried.
+  sent; `sent` once confirmed but before the server's copy (with its `seq`)
+  arrives, then none; `failed` when the send was rejected (its `id` is still
+  the `sendId`: the server never got it) or the server could not deliver the
+  message to a member (it has the server's `id`). Both can be retried.
 
 ### Delivery and read status
 
@@ -76,7 +78,11 @@ Pass the caller as `self` (the account's contact fits) and ask
 `getMessageDelivery` about any message:
 
 ```ts
-import { createAccountService, getMessageDelivery } from '@webitel/chat-web-sdk';
+import {
+	createAccountService,
+	createThreadTimeline,
+	getMessageDelivery,
+} from '@webitel/chat-web-sdk';
 
 const { contact } = await createAccountService(serviceConfig).getAccount();
 const timeline = createThreadTimeline({ thread, socket, self: contact });
@@ -85,9 +91,11 @@ const { mine, status, readBy } = getMessageDelivery(timeline.getSnapshot(), mess
 // mine: show ✓ for 'sent' / 'delivered', ✓✓ for 'read'; in a group, readBy.length
 ```
 
-- `mine`: the caller's member sent it, or this client is sending it.
-- `status`: `sending` / `failed` from this client, then `sent`, `delivered`
-  once another member received it, `read` once another member read it. The
+- `mine`: the caller's member sent it, or this client is sending it
+  (without a `self` that matches a member, only the latter).
+- `status`: the message's own `sending` / `failed` (rejected, or not
+  delivered to a member) when it has one, else `sent`, `delivered` once
+  another member received it, `read` once another member read it. The
   sender and the caller are left out, so "read" always means someone else.
 - `readBy` / `deliveredTo`: those members' ids, for "read by 2 of 3".
 
@@ -131,17 +139,20 @@ member's `role` and contact are on `message.sender` for finer labels.
 | `loadOlder()` | the page before the oldest message; nothing when `hasOlder` is false |
 | `send(params)` | shown at once as `sending`, swapped for the server's message by `sendId`, or marked `failed` (the promise rejects). `replyToMessageId` makes it a reply, shown quoting the message on screen |
 | `sendLocation(params)` / `sendContact(params)` | a location or a contact card, shown at once like `send` |
-| `retry(id)` | sends a `failed` message again. One the server never got goes out as it was, files included; one it could not deliver goes out with `retryOf`, files by reference, and the server then replaces the old one (`replacedBy`) |
+| `retry(id)` | sends a `failed` message again. One the server never got goes out as it was, files included; one it could not deliver goes out with `retryOf`, files by reference, and the server then replaces the old one (`replacedBy`). Rejects for a message that is not `failed`, or of a kind the timeline does not send (interactive, system) |
 | `discardUnsent(id)` | removes a message the server never got (`sending` / `failed`, still under its `sendId`); one on the server stays: retry it |
-| `edit(id, body)` / `delete(id)` / `react(id, emoji)` | through the API; the result shows from the response, even if the socket never echoes the caller's own action. `react(id, '')` clears |
+| `edit(id, body)` / `delete(id)` / `react(id, emoji)` | through the API; the result shows from the response, even if the socket never echoes the caller's own action. `react(id, '')` clears. `delete` is best-effort: a message the server skipped (not in `deletedIds`) stays, and the promise still resolves |
 | `answerInteractive(id, { buttonCode, callbackData? })` | presses a button of an interactive message; shown as its `interactiveAnswer` |
 | `markRead()` | reads the thread up to its newest message; sent once per newest message |
-| `catchUp(cursor?)` | `fetchUpdates` from the last cursor seen, merged in; a full reload when the server says `resync`. Runs by itself on `Resync` and after the socket reconnects |
+| `catchUp(cursor?)` | `fetchUpdates` from the last cursor seen, merged in; a full reload when the server says `resync`, when there is no cursor yet, or when `fetchUpdates` fails. Runs by itself on `Resync` and after the socket reconnects |
 | `dispose()` | stops listening to the socket; later events change nothing |
 
 After each load and catch-up the timeline acks the newest message as
-delivered (`socket.ack`); live messages the socket acks itself
-([socket](socket.md#delivery-acknowledgements)).
+delivered (`socket.ack`), and again on `Connected` if the socket had not
+been accepted yet; live messages the socket acks itself
+([socket](socket.md#delivery-acknowledgements)). It acks whatever the
+socket's `ackDelivery`: an observer gives the timeline a socket whose `ack`
+does nothing.
 
 The timeline takes its catch-up cursor from history and from every event's
 `updatesCursor`. It takes `Connected`'s cursor only when it has none yet:
@@ -197,8 +208,10 @@ typing.stopTyping();
 
 `getSnapshot().typing` lists who is typing, `{ member, previewText? }`. Each
 entry lasts the event's `timeoutMs`, or until that member's message arrives.
-`notifyTyping()` can be called on every keystroke: it sends at most once per
-`resendMs` (default 4s), with a `timeoutMs` of 6s.
+`notifyTyping(previewText?)` can be called on every keystroke: it sends at
+most once per `resendMs` (option, default 4000 ms), with the `timeoutMs`
+option (default 6000 ms, server max 30000). A failed send lets the next
+keystroke try again.
 
 ### Typing in a thread list
 
@@ -360,7 +373,7 @@ messages it did not change.
 | Function | Applies |
 | --- | --- |
 | `createTimelineState(threadId)` | an empty state |
-| `applyHistoryPage(state, page, { replace?, hasOlder? })` | a page of `ChatMessage`s (`toChatMessage` converts `IMessage` / `ISocketMessage`) |
+| `applyHistoryPage(state, page, { replace?, hasOlder? })` | a page of `ChatMessage`s (`toChatMessage(message, { threadId })` converts `IMessage` / `ISocketMessage`; pass `threadId`, since items of another thread are ignored) |
 | `applySocketEvent(state, { name, payload })` | `ThreadMessage`, `MessageEdited`, `MessageDeleted`, `MessageReaction`, `MessageStatus`, `InteractiveCallback` |
 | `applyUpdates(state, threadChanges)` | one thread's entry from `fetchUpdates` |
 | `applyReadStates(state, readStates)` | members' read positions as REST sends them: `thread.readStates`, or an updates entry's |

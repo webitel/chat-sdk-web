@@ -20,7 +20,7 @@ From the wire up; each layer uses the ones below it.
 | **REST** | services (`createThreadsService`, `createMessagesService`, `createContactsService`, `createAccountService`) and the entities they return (`IThread`, `IMessage`, `IContact`, …) | one request per call; the response, nothing kept | [setup](setup.md#entities-and-services), [threads](threads.md), [messages](messages.md) |
 | **Live events** | `createChatsSocketClient` | typed events, reconnect, connection state | [socket](socket.md) |
 | **Catch-up** | `createUpdatesService().fetchUpdates` | what the socket missed, since a cursor | [updates](updates.md) |
-| **Message state** | `toChatMessage`, `applyHistoryPage`, `applySocketEvent`, `applyUpdates`, `applyActionResult` | one message shape, and pure functions that apply every change to a thread's messages | [timeline](timeline.md#your-own-store-the-update-functions) |
+| **Message state** | `toChatMessage`, `createTimelineState`, `applyHistoryPage`, `applySocketEvent`, `applyUpdates`, `applyActionResult`, `applyReadStates`; `getMessageDelivery`, `getMessageAuthor`, `toMemberChange` | one message shape, pure functions that apply every change to a thread's messages, and what to show for a message (✓ / ✓✓, whose it is, "Ann joined") | [timeline](timeline.md#your-own-store-the-update-functions) |
 | **Ready stores** | `createThreadTimeline`, `createThreadTyping`, `createTypingTracker`, `createThreadPreviews` | one thread's messages and who is typing, kept current from all of the above; typing and each thread's newest message and unread count across all threads | [timeline](timeline.md) |
 
 The lower you stay, the more you decide and the more you write. The higher
@@ -42,11 +42,14 @@ The common case: an operator workspace or a customer chat.
   (newest message first) and the tab counters. Which threads a tab lists
   stays yours.
   "Typing…" on the rows comes from one `createTypingTracker({ socket })`.
-- **Open conversation**: `createThreadTimeline({ thread, socket, previews })` for the
-  messages and `createThreadTyping({ thread, tracker })` for "…is typing". One
-  of each per open thread; `dispose()` when it closes.
-- **Actions on a message** (send, edit, delete, react, mark read): call
-  them on the timeline, so the screen updates from the response.
+- **Open conversation**: `createThreadTimeline({ thread, socket, self, previews })`
+  for the messages (`self`, the account's contact, tells which are the
+  caller's; ✓ / ✓✓ from `getMessageDelivery`) and
+  `createThreadTyping({ thread, tracker })` for "…is typing". One of each per
+  open thread; `dispose()` when it closes.
+- **Actions on a message** (send, reply, retry, edit, delete, react, answer
+  a button, mark read): call them on the timeline, so the screen updates
+  from the response.
 
 The [Vue example](../examples/vue/README.md) is built this way.
 
@@ -59,8 +62,10 @@ react, `applyUpdates` after `fetchUpdates`. You get the same rules the
 timeline uses (edit versions, tombstones, read positions, optimistic sends)
 without its lifecycle. You own loading, paging and catch-up.
 
-Use `toChatMessage` to turn `IMessage` and `ISocketMessage` into the
-`ChatMessage` these functions take.
+Start a thread's state with `createTimelineState(threadId)` and
+`applyReadStates(state, thread.readStates ?? [])`. Use
+`toChatMessage(message, { threadId })` to turn `IMessage` and
+`ISocketMessage` into the `ChatMessage` these functions take.
 
 ### A notification badge or a counter, no conversation view
 

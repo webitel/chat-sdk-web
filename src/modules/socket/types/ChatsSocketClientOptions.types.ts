@@ -27,12 +27,6 @@ export type ChatsSocketClientOptions = {
 	 */
 	followPageVisibility?: boolean;
 	/**
-	 * A dropped socket — or a first `connect()` that failed — is connected again
-	 * after `initialDelay` (default 1s), doubling up to `maxDelay` (default 30s)
-	 * while attempts fail. Retries never give up on their own: call
-	 * `disconnect()` when the socket is no longer needed. `false` turns this off.
-	 */
-	/**
 	 * Ack every `ThreadMessage` to the server once subscribers have had it
 	 * (default `true`). The server counts a message as delivered, and moves
 	 * the sender's `delivered` status, only on an ack; without it, recipients
@@ -40,6 +34,12 @@ export type ChatsSocketClientOptions = {
 	 * for clients that must not confirm delivery, such as an observer.
 	 */
 	ackDelivery?: boolean;
+	/**
+	 * A dropped socket — or a first `connect()` that failed — is connected again
+	 * after `initialDelay` (default 1s), doubling up to `maxDelay` (default 30s)
+	 * while attempts fail. Retries never give up on their own: call
+	 * `disconnect()` when the socket is no longer needed. `false` turns this off.
+	 */
 	reconnect?:
 		| false
 		| {

@@ -25,7 +25,7 @@ const serviceConfig = createServiceConfig({
 	accessToken: () => auth.token,
 });
 
-// WebSocket: createChatsSocketClient only
+// WebSocket: passed to createChatsSocketClient, together with serviceConfig
 const socketConfig = createSocketConfig({
 	baseUrl: 'wss://your-host/chat/ws',
 	accessToken: () => auth.token,
@@ -37,7 +37,8 @@ read on every request and on every socket (re)connect, so a refreshed token is
 picked up without recreating anything. A string is fixed for the config's
 life.
 
-The token goes out as the `X-Webitel-Access` header. `serviceConfig` owns an
+REST requests carry the token as the `X-Webitel-Access` header; the socket
+sends it in its first frame after opening. `serviceConfig` owns an
 axios instance, `serviceConfig.axiosInstance`; add interceptors to it for
 cross-cutting concerns such as logging or handling `401`:
 
@@ -68,9 +69,9 @@ methods that act on that object, so you do not pass its id around.
 
 | Entity | From | Acts on |
 | --- | --- | --- |
-| `IThread` | `fetchThreads`, `fetchThread`, `createThread`, the socket's `ThreadCreated` | the thread: send, history, members, tags, read… |
-| `IThreadMember` | `thread.members` | one member: remove, permissions |
-| `IMessage` | `thread.fetchMessageHistory()`, `searchMessages` | one message: edit, delete, react, read, forward… |
+| `IThread` | `fetchThreads`, `fetchThread`, `createThread`, `fetchUpdates` (`threads[].dialog`), the socket's `ThreadCreated` | the thread: send, history, members, tags, read… |
+| `IThreadMember` | `thread.members`, `upgradePreviewToFullMember` | one member: remove, permissions |
+| `IMessage` | `thread.fetchMessageHistory()`, `searchMessages`, `fetchUpdates` | one message: edit, delete, react, read, forward… |
 | `ISocketMessage` | the socket's `ThreadMessage` | the same actions as `IMessage` |
 | `IContact` | `createContactsService(…).fetchContacts()` | sending to a contact without a thread |
 | `ILeftThread` | `searchLeft`, `findLeftThread` | a thread the caller left: read only |
@@ -89,10 +90,16 @@ responses and the socket's events, or let the
 ## Data shapes
 
 - **Keys are camelCase.** The gateway speaks snake_case; the SDK converts
-  keys both ways. Values are never converted: tag names, variable names,
-  `metadata` and ids stay as sent (`vip_customer` stays `vip_customer`).
-- **REST int64 fields are strings**: `seq`, `createdAt`, `unreadCount`,
-  `durationMs` and other timestamps and counters. Convert with `Number(...)`
+  keys both ways. The socket and most endpoints keep values as sent: tag
+  names, variable names, `metadata` and ids (`vip_customer` stays
+  `vip_customer`). `fetchThreads` / `fetchThread`, message history,
+  contacts, left threads, members and account use the converter's
+  defaults: nested keys in responses are camelCased, `metadata` included,
+  and string array items in params are snake_cased (a `tags` filter of
+  `vipCustomer` is sent as `vip_customer`). Variables are exempt.
+- **REST int64 fields are strings**: `seq`, `createdAt`, `updatedAt`,
+  `durationMs` and other timestamps. Counts such as `unreadCount` are
+  numbers. Convert with `Number(...)`
   when you need arithmetic; Unix-ms timestamps fit safely in a JS number.
 - **Socket payloads use numbers** for the same fields, and string message
   `type`s (`text`, `image`, …) where REST history has numeric codes. This is
@@ -108,7 +115,7 @@ Lists use one of two styles:
 | Style | Used by | Request | Response |
 | --- | --- | --- | --- |
 | **Page** | `fetchThreads`, `fetchContacts`, `searchLeft`, `searchTags` | `{ page, size }`, `page` from 1 | `next: true` while there is another page |
-| **Cursor** | `fetchMessageHistory`, `searchMessages` | `{ cursorId, cursorBefore?, cursorAround?, size }` | `nextCursor` / `prevCursor` |
+| **Cursor** | `fetchMessageHistory`, `searchMessages` | `{ cursorId?, cursorBefore?, cursorAround?, size? }`; the first page has no cursor | `nextCursor.id` / `prevCursor.id` |
 
 A cursor is a message id to page from, so new messages arriving between
 calls do not shift the page. See [messages](messages.md#history).
@@ -120,7 +127,8 @@ calls do not shift the page. See [messages](messages.md#history).
   `error.response.data`. A few methods also reject before sending, with a
   plain `Error`, when a required argument is missing (for example a file
   upload without files, or `message.markRead()` on a message without
-  `threadId`).
+  `threadId`), or after it, when the response lacks the entity it should
+  create (`createThread`, `upgradePreviewToFullMember`).
 - **Best-effort batch calls** succeed even when some items did not:
   `deleteMessages` and `forwardMessages` return `skipped` with a reason per
   item. Check it.

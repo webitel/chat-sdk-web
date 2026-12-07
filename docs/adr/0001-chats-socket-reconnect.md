@@ -70,5 +70,5 @@ apps that did not ask for them.
   is the only way to release it.
 - Recovering by hand should use `reconnect()`, not `connect()`, so
   `onReconnected` still fires.
-- Not covered: heartbeat-based dead-socket detection, a retry limit, an
-  `off()` / unsubscribe API, network events in workers.
+- Not covered: heartbeat-based dead-socket detection, a retry limit,
+  network events in workers.

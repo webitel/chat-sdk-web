@@ -21,6 +21,7 @@ const messagesService = createMessagesService(serviceConfig);
 - [Interactive buttons](#interactive-buttons)
 - [Contact cards, locations, interactive messages, notes, forwarding](#contact-cards-locations-interactive-messages-notes-forwarding)
 - [Search and edit history](#search-and-edit-history)
+- [Replies, retries, files already uploaded](#replies-retries-files-already-uploaded)
 
 ## Sending
 
@@ -37,13 +38,14 @@ await thread.sendMessage({
 	body: 'The contract', // caption, optional
 	attachments: {
 		type: MessageAttachmentType.Documents, // or MessageAttachmentType.Images
-		files: input.files[0], // a File or File[]
+		files: [...(input.files ?? [])], // a File or File[]
 	},
 });
 ```
 
 - Files are uploaded to storage first, then sent as one message. Images go
-  out as a document message too: the gateway has no image endpoint (ADR 5).
+  out as a document message too: the gateway has no image endpoint
+  ([ADR 5](adr/0005-images-sent-as-documents.md)).
   An empty `files` rejects before anything is sent.
 - **`sendId`** is your own id for the send. The server's `ThreadMessage`
   echo carries it back, so you can replace an optimistic "sending…" bubble
@@ -52,6 +54,9 @@ await thread.sendMessage({
   the socket as `ThreadMessage`, for the sender too.
 - Other kinds (contact cards, locations, interactive, internal notes) have
   their own methods: see [below](#contact-cards-locations-interactive-messages-notes-forwarding).
+- Without an entity, `messagesService.sendTextMessage({ to, body })`,
+  `sendDocumentMessage({ to, … })` and `sendImageMessage(…)` take the
+  recipient as `to`: `{ threadId }` or `{ contact: { sub, iss } }`.
 
 ## History
 
@@ -82,8 +87,13 @@ const older = await thread.fetchMessageHistory({
 The response has `items` (order them by `seq` to show them); `nextCursor` /
 `prevCursor`, to continue from the page's oldest / newest message; and
 `updatesCursor`, the cursor to
-[catch up](updates.md) from. A thread the caller has left
-(`ILeftThread`) has the same `fetchMessageHistory`.
+[catch up](updates.md) from. `nextCursor` / `prevCursor` are `{ id }`: pass
+`.id` as the next `cursorId`.
+
+A thread the caller has left (`ILeftThread`) has `fetchMessageHistory` too
+(`messagesService.fetchLeftThreadMessageHistory`,
+`GET /v1/threads/{id}/left_threads/messages`): the messages of the periods
+the caller was a member, with the same params except `cursorAround`.
 
 ## Edit, delete, react, read
 
@@ -92,7 +102,7 @@ The response has `items` (order them by `seq` to show them); `nextCursor` /
 | `message.edit(body)` | `editMessage(id, { body })` | `PATCH /v1/messages/{id}` | `MessageEdited` |
 | `message.delete()` | `deleteMessages(ids)` | `POST /v1/messages/delete` | `MessageDeleted` |
 | `message.react(emoji, { sendId? })` | `setReaction(id, { emoji, sendId? })` | `POST /v1/messages/{id}/reaction` | `MessageReaction` |
-| `message.markRead()` | `markRead(threadId, { id } \| { upToSeq })` | `POST /v1/threads/{threadId}/read` | `MessageStatus` (`read`) |
+| `message.markRead()` | `markRead(threadId, { id?, upToSeq? })` | `POST /v1/threads/{threadId}/read` | `MessageStatus` (`read`) |
 
 - **Edit** replaces the `body`, which must not be empty. Only the sender or an
   authorized user may edit. The response carries the new `version` and
@@ -107,8 +117,9 @@ The response has `items` (order them by `seq` to show them); `nextCursor` /
   match it.
 - **Read** marks the thread read up to the message, inclusive. `upToSeq` wins
   over `id` when both are set. The read position only moves forward, so
-  reading an older message changes nothing. `message.markRead()` needs the
-  message's `threadId`, which history and socket messages both carry.
+  reading an older message changes nothing. `message.markRead()` uses the
+  message's `threadId` and rejects when it has none (a hand-made message,
+  say).
 
 ```ts
 socket.onMessage(ChatsSocketMessage.ThreadMessage, (data) => {
@@ -192,10 +203,12 @@ the peer is the target.
   to the hit by passing its id as the history cursor. Page with `nextCursor` /
   `prevCursor` from the response. The SDK sends `cursorId` / `cursorBefore` /
   `cursorAround` as the gateway's `cursor.id` / `cursor.before` /
-  `cursor.around`.
+  `cursor.around`; the gateway applies `cursorAround` to history only, so
+  open a hit in context there.
 - **Revisions** list a message's edits and deletion, oldest first: `version`
-  1 is the original, `action` is a `MessageRevisionAction` (`CREATED`,
-  `EDITED`, `DELETED`), and `body` is the text after that change. For a
+  1 is the original, `action` is a `MessageRevisionAction`
+  (`MessageRevisionActionCreated` / `…Edited` / `…Deleted`; the values are
+  `MESSAGE_REVISION_ACTION_CREATED`, …), and `body` is the text after that change. For a
   deletion, `body` is the text the message still had. Any member of the
   thread can read them; a message that never changed has none.
 

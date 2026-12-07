@@ -15,8 +15,8 @@ connected, and hands you typed events.
 - [Browser offline / online](#browser-offline--online)
 - [Returning to the tab](#returning-to-the-tab)
 - [Delivery acknowledgements](#delivery-acknowledgements)
+- [Unsubscribing](#unsubscribing)
 - [Errors](#errors)
-- [Upgrading from 0.0.19](#upgrading-from-0019)
 - [FAQ](#faq)
 
 ## Quick start
@@ -63,13 +63,15 @@ await socket.disconnect();
 
 ## Events
 
-Subscribe with `socket.onMessage(ChatsSocketMessage.X, callback)`. Payload
-fields are camelCased; each payload type is exported from the package root.
+Subscribe with `socket.onMessage(ChatsSocketMessage.X, callback)`. The
+callback receives the payload as `unknown`: cast it to the type below. Payload
+fields are camelCased; the payload types named below are exported from the
+package root (`Connected`, `Disconnected` and `Error` are plain objects).
 
 | `ChatsSocketMessage`            | Payload                                                          | Means                                                                                         | Handle                                                                                                                                    |
 | ------------------------------- | ---------------------------------------------------------------- | --------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
 | `Connected`                     | `{ ok, connectionId, serverVersion, updatesCursor? }`            | The server accepted the socket.                                                               | `updatesCursor` equal to your saved one: nothing was missed; otherwise catch up with `fetchUpdates(savedCursor)` ([updates](updates.md)). |
-| `Disconnected`                  | `{ code, reason, status }`                                       | The server is about to close the socket.                                                      | Nothing: the client reconnects by itself, unless created with `reconnect: false`.                                                         |
+| `Disconnected`                  | `{ code, reason, status }`                                       | The server is about to close the socket.                                                      | Usually nothing: the client reconnects by itself, unless created with `reconnect: false`. It retries whatever the `status`: on `UNAUTHORIZED` make sure the token getter returns a fresh token; on `FORBIDDEN` / `EVICTED` call `disconnect()` if this session should stop. |
 | `Resync`                        | `SocketResyncEventPayload`                                       | Live events for this connection were dropped.                                                 | Catch up with `fetchUpdates(cursor)` (your saved cursor when missing); see [updates](updates.md).                                         |
 | `ThreadMessage`                 | `ISocketMessage`                                                 | A new message, in the socket's shape: `createdAt` in Unix ms, `type` as `text` / `image` / …. | Add it to its thread. History returns `IMessage`: `toChatMessage` turns both into one shape ([timeline](timeline.md)).                                            |
 | `MessageEdited`                 | `SocketMessageEditedEventPayload`                                | A message's content changed.                                                                  | Replace the content of the message matched by `id`; ignore an older `version`.                                                            |
@@ -114,10 +116,10 @@ Everything besides the two configs is optional.
 | `reconnect`              | on      | `false` turns automatic reconnect off. `{ initialDelay, maxDelay }` tunes the backoff (ms). A delay that is not a positive number falls back to its default. |
 | `reconnect.initialDelay` | `1000`  | Wait before the first retry after a drop.                                                                                                                    |
 | `reconnect.maxDelay`     | `30000` | The wait doubles per failed attempt, up to this.                                                                                                             |
-| `connectTimeout`         | `10000` | An attempt the server has not accepted within this many ms fails (and is retried). Includes resolving the token getter. `0` or `Infinity` turns it off.      |
+| `connectTimeout`         | `10000` | An attempt the server has not accepted within this many ms fails (and is retried). Includes resolving the token getter. `0` or `Infinity` turns it off; a negative value or `NaN` falls back to the default. |
 | `followBrowserNetwork`   | `false` | React to the browser's `offline` / `online` events right away. See [below](#browser-offline--online).                                                        |
 | `followPageVisibility`   | `true`  | Run a pending retry as soon as the tab is visible again. See [below](#returning-to-the-tab).                                                                  |
-| `ackDelivery`            | `true`  | Ack every `ThreadMessage` to the server, so it counts as delivered. See [below](#delivery-acknowledgements).                                                  |
+| `ackDelivery`            | `true`  | Ack every live `ThreadMessage` to the server, so it counts as delivered. See [below](#delivery-acknowledgements).                                             |
 
 ## Connection states
 
@@ -142,8 +144,11 @@ for (const state of Object.values(ChatsSocketConnectionStatus)) {
 }
 ```
 
-A drop typically reads `connected → error → disconnected → connecting →
-connected`.
+A drop reads `connected → disconnected → connecting → connected`, with
+`error` before `disconnected` when the socket reports an error (a network
+failure, a server that is down); a clean close by the server, or
+`followBrowserNetwork` seeing the browser go offline, skips it. A failing
+retry repeats `connecting → error → disconnected`.
 
 ### The connection in one object
 
@@ -191,8 +196,9 @@ own.
   retrying in the background.
 - **`reconnect()`** connects again right away, cancelling a pending retry. Use it
   for a "Reconnect now" button, or after you know the network is back.
-- `connect()` while a socket is open or connecting replaces it; the earlier
-  `connect()` call rejects with `socket connect superseded`.
+- `connect()` while a socket is open or connecting replaces it. An earlier
+  `connect()` / `reconnect()` still waiting for the server rejects with
+  `socket connect superseded`.
 - `reconnect: false` turns automatic retries off; `reconnect()` still works and
   a failed call just rejects.
 
@@ -205,8 +211,10 @@ retryButton.onclick = () => {
 ## Catching up after a reconnect
 
 While the socket was down, nothing was pushed to you. `onReconnected` fires
-each time the server accepts the socket again after a drop, and after every
-accepted `reconnect()` — never for `connect()`. That is the moment to re-fetch:
+each time the server accepts the socket again after a drop, after a failed
+first `connect()` once a retry is accepted, and after every accepted
+`reconnect()`; never for an accepted `connect()`. That is the moment to
+re-fetch:
 
 ```ts
 socket.onReconnected(({ attempt }) => {
@@ -295,9 +303,14 @@ for it.
   a supervisor watching other people's chats.
 - **Fetched messages** (history, `fetchUpdates` after a reconnect) never
   came over the socket. Confirm them with `socket.ack({ threadId, seq })`:
-  everything in the thread up to that `seq` counts as delivered. The
+  everything in the thread up to that `seq` counts as delivered
+  (`{ eventId }` acks one live frame by its envelope id). The
   [thread timeline](timeline.md) does this for its thread after every load
   and catch-up.
+- **`ackDelivery: false` stops only the live acks.** `ack()` calls,
+  including the timeline's, still confirm. An observer that uses the
+  timeline gives it a socket whose `ack` does nothing:
+  `{ onMessage: socket.onMessage.bind(socket), onReconnected: socket.onReconnected.bind(socket), ack: () => false }`.
 - `ack()` returns `false`, and sends nothing, while the socket is not
   connected and accepted by the server. Try again after the next
   `Connected`.
@@ -335,25 +348,12 @@ stop();
 | `socket connect superseded`   | Another `connect()` / `reconnect()` replaced this attempt.                     |
 | `browser went offline`        | `followBrowserNetwork` saw the browser go offline.                             |
 | _(your getter's error)_       | The `accessToken` getter threw or rejected.                                    |
+| `Invalid URL` (`TypeError`)   | `socketConfig.baseUrl` is not a valid URL. Not retried.                        |
 
 With reconnect on, a rejected call is not the end: the client keeps retrying.
 Server-side errors arrive as `ChatsSocketMessage.Error` messages, as do frames
 the SDK fails to parse or does not know; subscriber exceptions are logged, not
 reported there.
-
-## Upgrading from 0.0.19
-
-- **Remove your own reconnect loop.** If you reconnected on
-  `ChatsSocketConnectionStatus.Disconnected` / `Error`, delete that code — the
-  client does it now — or pass `reconnect: false` to keep yours.
-- **Call `disconnect()` when giving up** on a failed `connect()` (login form,
-  "server unavailable" screen); it keeps retrying otherwise.
-- **Silent servers now time out**: `connect()` rejects after 10s instead of
-  hanging. Raise `connectTimeout` for slow networks, or pass `0`.
-- **A second `connect()` rejects the first** with `socket connect superseded`
-  (it used to leak a socket). Handle the rejection if you call it twice.
-- **Token getters work now** (they were sent as an empty value before).
-- See the [CHANGELOG](../CHANGELOG.md) for the full list.
 
 ## FAQ
 
@@ -366,9 +366,9 @@ Yes — it uses the global `WebSocket` (Node 22+ has one). `followBrowserNetwork
 does nothing there.
 
 **How do I know a retry is pending?**
-`connectionState` is `disconnected` (or `connecting`) and you have not called
-`disconnect()`. Show "Reconnecting…" in that case.
+`getConnection().reconnecting` is `true`, and `nextRetryAt` says when it
+runs. See [the connection in one object](#the-connection-in-one-object).
 
 **Why does `onReconnected` not fire after my `connect()`?**
-`connect()` is "start fresh". Use `reconnect()` to recover a dropped socket by
-hand.
+An accepted `connect()` is "start fresh". Use `reconnect()` to recover a
+dropped socket by hand.
