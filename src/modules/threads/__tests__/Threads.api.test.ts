@@ -32,4 +32,57 @@ describe('getThreadsService', () => {
 			},
 		});
 	});
+
+	it('keeps tag names and ids as given, converting only keys and field names', async () => {
+		const serviceConfig = testServiceConfig();
+		const get = mockAxios(serviceConfig, 'get', {
+			items: [],
+		});
+
+		await getThreadsService(serviceConfig).getThreadsList({
+			tags: [
+				'vipCustomer',
+			],
+			excludeTags: [
+				'doNotDisturb',
+			],
+			ids: [
+				'thrAbC',
+			],
+			contactIds: [
+				'cntXyZ',
+			],
+			types: [
+				'DIRECT',
+			],
+			fields: [
+				'lastMsg',
+				'unreadCount',
+			],
+		});
+
+		expect(get).toHaveBeenCalledWith('/v1/threads', {
+			params: {
+				tags: [
+					'vipCustomer',
+				],
+				exclude_tags: [
+					'doNotDisturb',
+				],
+				ids: [
+					'thrAbC',
+				],
+				contact_ids: [
+					'cntXyZ',
+				],
+				types: [
+					'DIRECT',
+				],
+				fields: [
+					'last_msg',
+					'unread_count',
+				],
+			},
+		});
+	});
 });

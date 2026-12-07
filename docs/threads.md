@@ -121,11 +121,9 @@ the caller's other sessions as `ThreadTagsChanged` with the full current set.
   and succeeds when the tag is absent.
 - `searchTags` lists the tag names the caller uses (`{ tags, next }`), e.g. for
   autocomplete. Filter threads on tags with `fetchThreads({ tags, excludeTags })`.
-- The tag endpoints send and return tag names as they are: `vip_customer`
-  stays `vip_customer`. `fetchThreads` still case-converts the array values
-  of its params: a camelCase name in `tags` / `excludeTags` is sent
-  snake_cased (`vipCustomer` → `vip_customer`); names already in snake_case
-  or lowercase are unaffected.
+- Tag names are sent and returned as they are, by the tag endpoints and by
+  the `fetchThreads` filter: `vipCustomer` stays `vipCustomer`,
+  `vip_customer` stays `vip_customer`.
 
 ## Creating threads, counters, CRM contact, bot handover
 

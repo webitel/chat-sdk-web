@@ -1,10 +1,10 @@
 import {
 	applyTransform,
-	camelToSnake,
 	snakeToCamel,
 } from '@webitel/api-services/api/transformers';
 
 import type { ServiceConfig } from '../../configs';
+import { camelToSnakeKeys } from '../../shared/utils/keysOnlyTransforms';
 import type {
 	ThreadModel,
 	ThreadSearchParams,
@@ -24,8 +24,14 @@ export const getThreadsService = ({
 	getThreadsList: async (
 		params: ThreadSearchParams = {},
 	): Promise<ThreadSearchRawResult> => {
+		// keys only: tag names and ids are sent as given; `fields` names
+		// response fields, written in camelCase like the rest of the SDK
 		const transformedParams = applyTransform(params, [
-			camelToSnake(),
+			camelToSnakeKeys({
+				convertArrayValues: [
+					'fields',
+				],
+			}),
 		]);
 
 		const response = await axiosInstance.get('/v1/threads', {
