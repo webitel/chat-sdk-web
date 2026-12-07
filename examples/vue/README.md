@@ -5,7 +5,10 @@ A Vue 3 chat client built on this SDK:
 - **Connect form**: gateway URLs and token, `createSocketConfig` /
   `createServiceConfig`, `createChatsSocketClient` with reconnect and
   connection state (`src/composables/use-socket.ts`).
-- **Threads, contacts and account** panels from their services.
+- **Threads, contacts and account** panels from their services. The thread
+  list's last message, unread count, order and unread total come from
+  `createThreadPreviews`, and "…is typing" from `createTypingTracker`
+  (`src/modules/threads/threads-panel.vue`).
 - **Open thread** on `createThreadTimeline` and `createThreadTyping`: history
   with "load older", optimistic send (a failed one can be discarded), edit,
   delete, react, mark read, typing indicator
