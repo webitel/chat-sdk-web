@@ -83,4 +83,29 @@ describe('getMessageAuthor', () => {
 			),
 		).toBe('member');
 	});
+
+	it('reads the caller by contact when the member id is not known, as a store of its own does', () => {
+		expect(
+			getMessageAuthor(
+				{
+					self: {
+						sub: 'sub-me',
+					},
+				},
+				message({
+					sender: peer('me'),
+				}),
+			),
+		).toBe('self');
+		expect(
+			getMessageAuthor(
+				{
+					self: {
+						sub: 'sub-me',
+					},
+				},
+				message(),
+			),
+		).toBe('member');
+	});
 });

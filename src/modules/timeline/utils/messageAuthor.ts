@@ -1,5 +1,5 @@
 import type { ChatMessage } from '../types/ChatMessage.types';
-import { isOwnMessage } from './isOwnMessage';
+import { isOwnMessage, type MessageOwnerContext } from './isOwnMessage';
 
 /**
  * Who a message is from, as a chat tells bubbles apart:
@@ -17,20 +17,16 @@ export type MessageAuthor = 'system' | 'self' | 'bot' | 'member';
 
 /**
  * Who `message` is from. Pass a timeline snapshot (it carries
- * `selfMemberId` when the timeline has `self`), or your own state with the
- * caller's member id; without it nothing reads as `self` except this
- * client's unsent messages.
+ * `selfMemberId` when the timeline has `self`), or `{ selfMemberId }` /
+ * `{ self }` (the caller's contact) from your own state; without either,
+ * nothing reads as `self` except this client's unsent messages.
  */
 export function getMessageAuthor(
-	{
-		selfMemberId,
-	}: {
-		selfMemberId?: string;
-	},
+	owner: MessageOwnerContext,
 	message: ChatMessage,
 ): MessageAuthor {
 	if (message.type === 'system') return 'system';
-	if (isOwnMessage(selfMemberId, message)) return 'self';
+	if (isOwnMessage(owner, message)) return 'self';
 	if (message.sender?.contact?.isBot) return 'bot';
 	return 'member';
 }
