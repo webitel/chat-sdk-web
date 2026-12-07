@@ -130,13 +130,15 @@ describe('ChatsSocketClient against a real socket server', () => {
 		await expect(client.connect()).rejects.toThrow('socket disconnected');
 		currentToken = 'token-2';
 
+		// the client reports Connected once the socket opens, before its auth
+		// frame reaches the server: wait for the frame too
 		await waitUntil(() => {
 			expect(client.connectionState).toBe(
 				ChatsSocketConnectionStatus.Connected,
 			);
+			expect(server.receivedTokens.at(-1)).toBe('token-2');
 		});
 		expect(server.receivedTokens[0]).toBe('token-1');
-		expect(server.receivedTokens.at(-1)).toBe('token-2');
 	});
 
 	it('stops connecting after disconnect()', async () => {
