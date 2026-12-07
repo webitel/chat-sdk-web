@@ -116,7 +116,8 @@ type MessageSendAttachments = {
 /**
  * Files to upload, or files already in storage sent by reference (no upload):
  * `{ id }` is the storage file id, as `ChatMessage` documents and images carry
- * it. Used to resend a message's files, e.g. on a retry.
+ * it. The SDK keeps no record of what was uploaded: the ids come from a
+ * message the server stored, e.g. the failed message `timeline.retry` resends.
  */
 type MessageSendFiles =
 	| {

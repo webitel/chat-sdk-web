@@ -43,7 +43,7 @@
 - ADDED files by reference: `attachments: { type, uploaded: [{ id, fileName?, mimeType?, sizeBytes? }] }` sends files already in storage without uploading them again. `MessageSendFiles` and `MessageUploadedFile` types re-exported from the package root
 - ADDED `timeline.sendLocation(params)` and `sendContact(params)`, shown at once like `send`; replies (`send({ replyToMessageId })`) show quoting the message on screen
 - ADDED `timeline.retry(id)` for a `failed` message: one the server never got is sent again as it was, files included; one the server could not deliver is sent with `retryOf`, files by reference, and replaced by the server (`replacedBy`)
-- CHANGED `timeline.discardUnsent(id)` removes only messages the server never got (no `seq`); a message the server could not deliver stays, to retry
+- CHANGED `timeline.discardUnsent(id)` removes only messages the server never got (still under their `sendId`); a message the server has stays, to retry, even one that failed before its `seq` arrived
 
 ### Fixes
 

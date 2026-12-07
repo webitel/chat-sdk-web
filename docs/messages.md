@@ -212,8 +212,9 @@ the peer is the target.
 `sendContact` and `sendLocation` take both as well.
 
 Files already in storage can be sent by reference instead of uploading them
-again, with their storage ids (a `ChatMessage`'s `documents[].id` /
-`images[].id`):
+again, with their storage ids. The SDK keeps no record of uploads: take the
+ids from a message the server stored (a `ChatMessage`'s `documents[].id` /
+`images[].id`), such as the failed message you retry:
 
 ```ts
 await thread.sendMessage({

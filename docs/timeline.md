@@ -62,9 +62,9 @@ It also carries what the timeline maintains:
 - `deleted` / `deletedAt`: a tombstone. Hide it or show "deleted". A failed
   message replaced by its retry is removed instead;
 - `status`: `sending` until the server confirms a message this client
-  sent; `failed` when the send was rejected (no `seq`: the server never got
-  it) or the server could not deliver the message to a member (it has a
-  `seq`). Both can be retried.
+  sent; `failed` when the send was rejected (its `id` is still the `sendId`:
+  the server never got it) or the server could not deliver the message to a
+  member (it has the server's `id`). Both can be retried.
 
 ### Actions
 
@@ -75,7 +75,7 @@ It also carries what the timeline maintains:
 | `send(params)` | shown at once as `sending`, swapped for the server's message by `sendId`, or marked `failed` (the promise rejects). `replyToMessageId` makes it a reply, shown quoting the message on screen |
 | `sendLocation(params)` / `sendContact(params)` | a location or a contact card, shown at once like `send` |
 | `retry(id)` | sends a `failed` message again. One the server never got goes out as it was, files included; one it could not deliver goes out with `retryOf`, files by reference, and the server then replaces the old one (`replacedBy`) |
-| `discardUnsent(id)` | removes a message the server never got (`sending` / `failed`, no `seq`); one on the server stays: retry it |
+| `discardUnsent(id)` | removes a message the server never got (`sending` / `failed`, still under its `sendId`); one on the server stays: retry it |
 | `edit(id, body)` / `delete(id)` / `react(id, emoji)` | through the API; the result shows from the response, even if the socket never echoes the caller's own action. `react(id, '')` clears |
 | `answerInteractive(id, { buttonCode, callbackData? })` | presses a button of an interactive message; shown as its `interactiveAnswer` |
 | `markRead()` | reads the thread up to its newest message; sent once per newest message |

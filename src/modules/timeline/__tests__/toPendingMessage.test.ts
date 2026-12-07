@@ -237,7 +237,7 @@ describe('toRetrySend', () => {
 		});
 	});
 
-	it('repeats a location and a contact card; not an interactive message', () => {
+	it('repeats a location and a contact card; throws for an interactive message', () => {
 		expect(
 			toRetrySend(
 				shown({
@@ -274,12 +274,12 @@ describe('toRetrySend', () => {
 				retryOf: 'm-1',
 			},
 		});
-		expect(
+		expect(() =>
 			toRetrySend(
 				shown({
 					type: 'interactive',
 				}),
 			),
-		).toBeUndefined();
+		).toThrow('A message of type interactive cannot be retried');
 	});
 });

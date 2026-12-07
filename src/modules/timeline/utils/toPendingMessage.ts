@@ -140,9 +140,9 @@ export const toPendingMessage = (
 /**
  * A message the server could not deliver, as the send that repeats it with
  * `retryOf`: the same content, files by their storage ids (no upload).
- * `undefined` for a kind the timeline does not send.
+ * Throws for a kind the timeline does not send (interactive, system).
  */
-export const toRetrySend = (message: ChatMessage): TimelineSend | undefined => {
+export const toRetrySend = (message: ChatMessage): TimelineSend => {
 	const reply = message.replyTo?.messageId
 		? {
 				replyToMessageId: message.replyTo.messageId,
@@ -208,6 +208,6 @@ export const toRetrySend = (message: ChatMessage): TimelineSend | undefined => {
 				},
 			};
 		default:
-			return undefined;
+			throw new Error(`A message of type ${message.type} cannot be retried`);
 	}
 };

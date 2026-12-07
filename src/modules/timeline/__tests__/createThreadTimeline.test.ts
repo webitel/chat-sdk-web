@@ -362,6 +362,40 @@ describe('createThreadTimeline', () => {
 		await expect(timeline.retry('m-server')).rejects.toThrow('has not failed');
 	});
 
+	it('retries a confirmed send that failed before its seq arrived with retryOf, not as unsent', async () => {
+		const { timeline, sendMessage, socket } = setup();
+		sendMessage.mockResolvedValueOnce({
+			id: 'm-confirmed',
+		});
+		await timeline.send({
+			body: 'hi',
+		});
+		socket.emit(ChatsSocketMessage.MessageStatus, {
+			threadId: 't-1',
+			messageId: 'm-confirmed',
+			status: 'failed',
+			member: peer(),
+		});
+		expect(timeline.getSnapshot().messages[0]).toMatchObject({
+			id: 'm-confirmed',
+			status: 'failed',
+		});
+
+		timeline.discardUnsent('m-confirmed');
+		expect(ids(timeline)).toEqual([
+			'm-confirmed',
+		]);
+
+		await timeline.retry('m-confirmed');
+		expect(sendMessage).toHaveBeenLastCalledWith(
+			{
+				body: 'hi',
+				retryOf: 'm-confirmed',
+			},
+			expect.anything(),
+		);
+	});
+
 	it('edits, deletes and reacts through the API and shows the result', async () => {
 		const { timeline } = setup([
 			restMessage('m-1', 1),

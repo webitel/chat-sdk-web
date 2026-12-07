@@ -20,11 +20,11 @@ import {
 	applyUpdates,
 	createTimelineState,
 } from './state/threadTimelineState';
-import type { ChatMessage } from './types/ChatMessage.types';
 import type {
 	ThreadTimelineState,
 	TimelineSocketEvent,
 } from './types/ThreadTimelineState.types';
+import { isUnsent } from './utils/isUnsent';
 import { toChatMessage } from './utils/toChatMessage';
 import {
 	type TimelineSend,
@@ -86,7 +86,8 @@ export interface IThreadTimeline {
 	 */
 	retry: (messageId: string) => Promise<void>;
 	/**
-	 * Removes a message the server never got (`sending` / `failed`, no `seq`).
+	 * Removes a message the server never got (`sending` / `failed`, still
+	 * under its `sendId`).
 	 * A message on the server stays, failed or not: retry it instead.
 	 */
 	discardUnsent: (messageId: string) => void;
@@ -327,9 +328,7 @@ export function createThreadTimeline({
 				message: toPendingMessage(send, {
 					threadId: thread.id,
 					sendId,
-					quoted: replyToMessageId
-						? state.messages.find(({ id }) => id === replyToMessageId)
-						: undefined,
+					quoted: state.messages.find(({ id }) => id === replyToMessageId),
 				}),
 			}),
 		);
@@ -356,10 +355,6 @@ export function createThreadTimeline({
 		}
 	};
 
-	const isUnsent = (message: ChatMessage) =>
-		message.seq === undefined &&
-		(message.status === 'sending' || message.status === 'failed');
-
 	const discardUnsent = (messageId: string) => {
 		const message = state.messages.find(({ id }) => id === messageId);
 		if (!message || !isUnsent(message)) return;
@@ -376,7 +371,7 @@ export function createThreadTimeline({
 			throw new Error(`Message ${messageId} has not failed`);
 		}
 		// the server never got it: the same send again, under a new sendId
-		if (message.seq === undefined) {
+		if (isUnsent(message)) {
 			const send = message.sendId && unsentSends.get(message.sendId);
 			if (!send) throw new Error(`Message ${messageId} cannot be sent again`);
 			discardUnsent(messageId);
@@ -384,11 +379,7 @@ export function createThreadTimeline({
 			return;
 		}
 		// the server has it but could not deliver it: it replaces it on retryOf
-		const send = toRetrySend(message);
-		if (!send) {
-			throw new Error(`A ${message.type} message cannot be retried`);
-		}
-		await sendOptimistic(send);
+		await sendOptimistic(toRetrySend(message));
 	};
 
 	const edit = async (messageId: string, body: string) => {
