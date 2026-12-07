@@ -41,6 +41,7 @@ one: safe for `===` checks and memoised rendering.
 | `readStates` | members' `readUpToSeq` / `deliveredUpToSeq`, by member id: from the thread's `readStates` at once, then moved forward by `MessageStatus` and catch-up. A member's read position counts as delivered too |
 | `hasOlder` | there may be history before the first message |
 | `loading` / `error` | a history page is loading / the last load failed |
+| `selfMemberId` | the caller's member id, when the `self` option matched a member |
 
 A `ChatMessage` is plain read-only data, the same shape whether it came from
 history or the socket: `createdAt`, `editedAt` and `seq` are numbers (Unix
@@ -65,6 +66,31 @@ It also carries what the timeline maintains:
   sent; `failed` when the send was rejected (its `id` is still the `sendId`:
   the server never got it) or the server could not deliver the message to a
   member (it has the server's `id`). Both can be retried.
+
+### Delivery and read status
+
+Pass the caller as `self` (the account's contact fits) and ask
+`getMessageDelivery` about any message:
+
+```ts
+import { createAccountService, getMessageDelivery } from '@webitel/chat-web-sdk';
+
+const { contact } = await createAccountService(serviceConfig).getAccount();
+const timeline = createThreadTimeline({ thread, socket, self: contact });
+
+const { mine, status, readBy } = getMessageDelivery(timeline.getSnapshot(), message);
+// mine: show ✓ for 'sent' / 'delivered', ✓✓ for 'read'; in a group, readBy.length
+```
+
+- `mine`: the caller's member sent it, or this client is sending it.
+- `status`: `sending` / `failed` from this client, then `sent`, `delivered`
+  once another member received it, `read` once another member read it. The
+  sender and the caller are left out, so "read" always means someone else.
+- `readBy` / `deliveredTo`: those members' ids, for "read by 2 of 3".
+
+It reads `readStates`, which the timeline keeps from the thread's read states,
+`MessageStatus` and catch-up; it works on your own store's state too, with
+the caller's member id as `selfMemberId`.
 
 ### Actions
 

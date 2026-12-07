@@ -19,6 +19,12 @@
         class="time"
       >sending…</span>
       <span
+        v-else-if="delivery.mine && delivery.status !== 'failed'"
+        class="ticks"
+        :class="{ read: delivery.status === 'read' }"
+        :title="delivery.readBy.length ? `read by ${delivery.readBy.length}` : delivery.status"
+      >{{ delivery.status === 'sent' ? '✓' : '✓✓' }}</span>
+      <span
         v-else-if="message.status === 'failed'"
         class="failed"
       >
@@ -216,7 +222,9 @@ import {
 	useActiveChat,
 } from '../composables/use-active-chat';
 
-const { startReply, retryMessage, systemLabel } = useActiveChat();
+const { startReply, retryMessage, systemLabel, deliveryOf } = useActiveChat();
+
+const delivery = computed(() => deliveryOf(props.message));
 
 const props = defineProps<{
 	message: ChatMessage;
@@ -324,6 +332,15 @@ function formatSize(bytes: number | string) {
 </script>
 
 <style scoped>
+.ticks {
+  font-size: 11px;
+  color: #9ca3af;
+}
+
+.ticks.read {
+  color: #1f7aff;
+}
+
 .system-row {
   align-self: center;
   font-size: 12px;

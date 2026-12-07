@@ -39,6 +39,15 @@ export interface ThreadTimelineSnapshot extends ThreadTimelineState {
 	readonly loading: boolean;
 	/** the last history load that failed, until the next one succeeds */
 	readonly error?: string;
+	/** the caller's member id in this thread, when `self` matched a member */
+	readonly selfMemberId?: string;
+}
+
+/** Who the caller is: the account's contact (`getAccount().contact`) fits. */
+export interface ThreadTimelineSelf {
+	readonly id?: string;
+	readonly sub?: string;
+	readonly iss?: string;
 }
 
 export interface ThreadTimelineOptions {
@@ -53,11 +62,19 @@ export interface ThreadTimelineOptions {
 		| 'sendContact'
 		| 'markRead'
 		| 'readStates'
+		| 'members'
 	>;
 	/** a connected (or connecting) socket client */
 	socket: Pick<IChatsSocketClient, 'onMessage' | 'onReconnected' | 'ack'>;
 	/** history page size; default 50 */
 	pageSize?: number;
+	/**
+	 * The caller, to tell their messages apart and read delivery from the
+	 * other members (`getMessageDelivery`): `(await getAccount()).contact`.
+	 * Matched to a member of `thread.members` by contact `id`, or by `sub`
+	 * and `iss`.
+	 */
+	self?: ThreadTimelineSelf;
 }
 
 export interface IThreadTimeline {
@@ -132,6 +149,19 @@ const nextSendId = () => {
 	return `local-${Date.now().toString(36)}-${sendCounter}`;
 };
 
+/** the member whose contact is `self`: by contact id, or by `sub` + `iss` */
+const findSelfMemberId = (
+	members: ThreadTimelineOptions['thread']['members'],
+	self: ThreadTimelineSelf,
+) =>
+	(members ?? []).find(
+		({ contact }) =>
+			(self.id !== undefined && contact?.id === self.id) ||
+			(self.sub !== undefined &&
+				contact?.sub === self.sub &&
+				contact?.iss === self.iss),
+	)?.id;
+
 const errorMessage = (err: unknown) =>
 	err instanceof Error ? err.message : String(err);
 
@@ -148,6 +178,7 @@ export function createThreadTimeline({
 	thread,
 	socket,
 	pageSize = DEFAULT_PAGE_SIZE,
+	self,
 }: ThreadTimelineOptions): IThreadTimeline {
 	const messagesService = createMessagesService(thread.serviceConfig);
 	const updatesService = createUpdatesService(thread.serviceConfig);
@@ -161,9 +192,15 @@ export function createThreadTimeline({
 	);
 	let loading = false;
 	let error: string | undefined;
+	const selfMemberId = self
+		? findSelfMemberId(thread.members, self)
+		: undefined;
 	let snapshot: ThreadTimelineSnapshot = {
 		...state,
 		loading,
+		...(selfMemberId && {
+			selfMemberId,
+		}),
 	};
 	let disposed = false;
 	/** the caller's catch-up cursor: from history and every event that carries one */
@@ -180,6 +217,9 @@ export function createThreadTimeline({
 			loading,
 			...(error !== undefined && {
 				error,
+			}),
+			...(selfMemberId && {
+				selfMemberId,
 			}),
 		};
 		snapshot = next;

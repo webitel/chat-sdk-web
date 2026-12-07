@@ -2,6 +2,7 @@ export {
 	createThreadTimeline,
 	type IThreadTimeline,
 	type ThreadTimelineOptions,
+	type ThreadTimelineSelf,
 	type ThreadTimelineSnapshot,
 } from './createThreadTimeline';
 export {
@@ -41,6 +42,11 @@ export type {
 	TimelineActionResult,
 	TimelineSocketEvent,
 } from './types/ThreadTimelineState.types';
+export {
+	getMessageDelivery,
+	type MessageDelivery,
+	type MessageDeliveryStatus,
+} from './utils/messageDelivery';
 export {
 	type ChatMemberChange,
 	type ChatNamedMember,

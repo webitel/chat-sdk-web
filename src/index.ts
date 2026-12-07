@@ -149,11 +149,15 @@ export {
 	createThreadTyping, // who is typing in a thread, and a throttled notifyTyping
 	createTimelineState,
 	createTypingTracker, // who is typing in every thread, for a thread list
+	getMessageDelivery, // mine? sending / sent / delivered / read, and by whom
 	type IThreadTimeline,
 	type IThreadTyping,
 	type ITypingTracker,
+	type MessageDelivery,
+	type MessageDeliveryStatus,
 	type ThreadMemberReadState,
 	type ThreadTimelineOptions,
+	type ThreadTimelineSelf,
 	type ThreadTimelineSnapshot,
 	type ThreadTimelineState,
 	type ThreadTypingMember,

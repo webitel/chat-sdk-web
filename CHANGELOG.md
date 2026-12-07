@@ -47,6 +47,7 @@
 - ADDED `toMemberChange(message)` and `ChatSystemMessageType` — reads the `system` message im-thread-service writes for a join, leave or transfer (`member_added`, `member_removed`, `transferred`) as `{ type, member, from? }`; with the thread's `members` (`toMemberChange(message, { members })`) each member also has its `name`, for "Ann joined". `ChatMemberChange` / `ChatSystemMember` / `ChatNamedMember` types re-exported from the package root
 - ADDED `createTypingTracker({ socket })` — who is typing in every thread from one socket subscription (`getSnapshot().byThread`, `getThread(id)`), for "typing…" in a thread list. `createThreadTyping({ thread, tracker })` reads from it instead of subscribing itself; `{ thread, socket }` works as before. `ITypingTracker`, `TypingTrackerOptions`, `TypingTrackerSnapshot` types re-exported from the package root
 - ADDED `followPageVisibility` socket option, on by default — when the tab becomes visible again (`visibilitychange`), a pending retry runs at once instead of waiting out the backoff (up to 30s, longer with hidden tabs' throttled timers). A connected socket is left alone
+- ADDED `getMessageDelivery(snapshot, message)` — `{ mine, status, readBy, deliveredTo }` with `status` `sending` / `failed` / `sent` / `delivered` / `read`, from the timeline's read states, the sender and the caller left out. `createThreadTimeline({ self })` takes the caller's contact (`getAccount().contact`) and finds their member (`snapshot.selfMemberId`) by contact id or `sub` + `iss`. `MessageDelivery`, `MessageDeliveryStatus`, `ThreadTimelineSelf` types re-exported from the package root
 
 ### Fixes
 
@@ -64,6 +65,7 @@
 
 - CHANGED endpoints added from here on convert keys only between camelCase and snake_case (`camelToSnakeKeys` / `snakeToCamelKeys` in `src/modules/shared`): ids and other strings in arrays stay as sent. Existing endpoints keep the api-services defaults
 - `examples/vue`: the open thread runs on `createThreadTimeline` and `createThreadTyping`. The demo's own event handling, edit versions, catch-up cursor and typing timers are gone (`use-active-chat.ts` 409 → 236 lines); messages are `ChatMessage`s with reactions, tombstones, `sending` / `failed` status and "Load older messages"
+- `examples/vue`: ✓ / ✓✓ on the caller's messages from `getMessageDelivery`, with the account's contact as the timeline's `self`
 - `examples/vue`: "Ann is typing…" in the thread list from one `createTypingTracker`, which the open thread's typing reads too
 - `examples/vue`: reply from a message's menu (quoted with the sender's name), retry a failed message ("not sent" or "not delivered"), send a location or a contact card, the pressed interactive button highlighted, "edited" only on edited messages, and "Ann joined / left" rows from system messages
 - `examples/vue`: edit, delete and react from a message's hover menu, interactive callback buttons, typing sent while composing (at most every 4s), the open thread marked read, and `fetchUpdates` on `Resync` / `onReconnected` instead of reloading history. Also fixes the example's type errors when adding a member
@@ -89,6 +91,7 @@
 
 - TEST the socket acks a `ThreadMessage` by envelope id after its subscribers, not other events, frames without an id, with `ackDelivery: false` or after a subscriber disconnected; `ack()` frames and `false` without an accepted socket; the timeline acks fetched history and catch-up once, and retries on `Connected`
 - DOCS `docs/socket.md` "Delivery acknowledgements"; ADR 7
+- TEST `getMessageDelivery` from other members' read states (caller and sender left out), unsent messages; the timeline finds the caller by contact id or `sub` + `iss`
 - TEST the timeline starts from the thread's read states and moves them forward; `applyReadStates` by member id, forward only, read implies delivered
 - TEST the integration test for a retry's token waits for the server to receive it: `connected` is set on open, before the token goes out, so it failed now and then
 - TEST a pending retry runs when the page becomes visible; not while hidden, not for a connected socket, not with the option off or after `disconnect()`

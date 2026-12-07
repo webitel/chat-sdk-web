@@ -1,10 +1,13 @@
 import {
+	type AccountModel,
 	type ChatMessage,
 	ChatSystemMessageType,
+	createAccountService,
 	createMessagesService,
 	createThreadsService,
 	createThreadTimeline,
 	createThreadTyping,
+	getMessageDelivery,
 	type IContact,
 	type IThread,
 	type IThreadTimeline,
@@ -46,6 +49,8 @@ const actionError = ref<string | null>(null);
 const replyingTo = shallowRef<ChatMessage | null>(null);
 
 let timeline: IThreadTimeline | null = null;
+/** who the caller is, for the timeline to tell their messages apart; fetched once */
+let selfContact: AccountModel['contact'] | undefined;
 let typing: IThreadTyping | null = null;
 
 const errorMessage = (err: unknown) =>
@@ -77,6 +82,7 @@ export function useActiveChat() {
 		const nextTimeline = createThreadTimeline({
 			thread,
 			socket,
+			self: selfContact,
 		});
 		// reads the app's tracker, which the thread list shows too
 		const tracker = typingTracker.value;
@@ -111,6 +117,15 @@ export function useActiveChat() {
 			item: thread,
 		};
 		closeStores();
+		if (!selfContact) {
+			try {
+				selfContact = (
+					await createAccountService(serviceConfig.value).getAccount()
+				).contact;
+			} catch {
+				// without it, delivery ticks just do not show
+			}
+		}
 		let full = thread;
 		try {
 			full = await createThreadsService(serviceConfig.value).fetchThread(
@@ -204,6 +219,15 @@ export function useActiveChat() {
 		});
 
 	const discardMessage = (msg: ChatMessage) => timeline?.discardUnsent(msg.id);
+
+	/** mine? sent / delivered / read, from the open thread's read states */
+	const deliveryOf = (msg: ChatMessage) =>
+		getMessageDelivery(
+			timelineSnapshot.value ?? {
+				readStates: {},
+			},
+			msg,
+		);
 
 	/** never sent: as it was; not delivered: with retryOf, replaced by the server */
 	const retryMessage = (msg: ChatMessage) =>
@@ -324,5 +348,6 @@ export function useActiveChat() {
 		cancelReply,
 		sendKind,
 		systemLabel,
+		deliveryOf,
 	};
 }
