@@ -209,26 +209,21 @@ export function useActiveChat() {
 		replyingTo.value = null;
 	};
 
-	/** a member of the open thread by member id; a new one shows once the thread is refetched */
-	const memberName = (memberId?: string) => {
-		const chat = activeChat.value;
-		const member =
-			chat?.kind === 'thread'
-				? chat.item.members.find(({ id }) => id === memberId)
-				: undefined;
-		return member?.contact.name || member?.contact.username || 'Someone';
-	};
-
 	/** "Ann joined" for a membership system message; its body otherwise */
 	const systemLabel = (msg: ChatMessage) => {
-		const change = toMemberChange(msg);
+		const chat = activeChat.value;
+		// named from the open thread's members; one who just joined once the thread is refetched
+		const change = toMemberChange(msg, {
+			members: chat?.kind === 'thread' ? chat.item.members : [],
+		});
+		const name = (member: { name?: string }) => member.name ?? 'Someone';
 		switch (change?.type) {
 			case ChatSystemMessageType.MemberAdded:
-				return `${memberName(change.member.id)} joined`;
+				return `${name(change.member)} joined`;
 			case ChatSystemMessageType.MemberRemoved:
-				return `${memberName(change.member.id)} left`;
+				return `${name(change.member)} left`;
 			case ChatSystemMessageType.Transferred:
-				return `${memberName(change.from.id)} handed the chat to ${memberName(change.member.id)}`;
+				return `${name(change.from)} handed the chat to ${name(change.member)}`;
 			default:
 				return msg.body || msg.system?.type || 'System message';
 		}
