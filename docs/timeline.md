@@ -91,6 +91,40 @@ The timeline takes its catch-up cursor from history and from every event's
 after a drop, `Connected` arrives before `onReconnected`, and its cursor would
 skip exactly what was missed.
 
+## System messages
+
+Joins, leaves and transfers are messages too: im-thread-service writes a
+`system` message for each, stored in history and sent live as
+`ThreadMessage`, so the timeline already has them in order. Their `type` is
+`system`, and `system.type` says which change:
+
+| `ChatSystemMessageType` | `system.type` |
+| --- | --- |
+| `MemberAdded` | `member_added` |
+| `MemberRemoved` | `member_removed` |
+| `Transferred` | `transferred` |
+
+The metadata names members by id only. `toMemberChange(message)` reads it as
+`{ type, member, from? }`; look the name up in the thread's members:
+
+```ts
+import { ChatSystemMessageType, toMemberChange } from '@webitel/chat-web-sdk';
+
+const change = toMemberChange(message);
+const name = (id?: string) =>
+	thread.members.find((member) => member.id === id)?.contact.name ?? 'Someone';
+
+if (change?.type === ChatSystemMessageType.MemberAdded) {
+	label = `${name(change.member.id)} joined`;
+}
+```
+
+A member who just joined is not in a `thread` fetched earlier: fetch the
+thread again on `MemberAdded` (every member receives it) to have the name.
+The socket's `MemberAdded` / `MemberLeft` events carry no name, time or
+`seq`, so the timeline does not show them as entries: the system message is
+the entry, and it survives a reload.
+
 ## Typing
 
 ```ts
