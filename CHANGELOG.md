@@ -91,7 +91,7 @@
 - TEST typing, thread read and interactive callbacks hit their endpoints with snake_case bodies, from the service and from `Thread` / `Message`
 - TEST edit, delete, react and read hit their endpoints with snake_case bodies, keep ids as sent and camelCase the responses; the `Message` methods act on their own id and thread
 - TEST thread previews: seeding from fetched threads, live messages (unread, the caller's own, repeats and older ones), reads here and elsewhere, edits and deletions of the newest message, threads first heard of live, counters re-fetched only when a thread's unread state changes, list order (default and `sort`, kept while unchanged), reconnect, created and left threads, dispose; the timeline tells the previews it read
-- DOCS `docs/timeline.md` "Thread previews"; `docs/overview.md` thread list
+- DOCS `docs/timeline.md` "Thread previews"; `docs/overview.md` thread list; ADR 9: thread previews follow the socket and re-fetch only what no event carries
 
 ## [0.0.24] - 2026-12-01
 

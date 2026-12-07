@@ -285,6 +285,8 @@ createThreadPreviews({
 Which threads are listed, tabs and paging stay the app's: show the ids of
 `order` that the current tab holds.
 
+Why one store over the socket, and what it re-fetches: [ADR 9](adr/0009-thread-previews-follow-the-socket.md).
+
 Pass the store to the open thread's timeline so reading there clears the
 row at once:
 
