@@ -182,14 +182,14 @@
           :key="button.id"
           type="button"
           class="interactive-button"
-          :class="{ pressed: message.interactiveReply?.buttonCode === button.id }"
+          :class="{ pressed: message.interactiveAnswer?.buttonCode === button.id }"
           @click="$emit('press', button.id, button.data)"
         >{{ button.label }}</button>
       </div>
       <span
-        v-if="message.interactiveReply"
+        v-if="message.interactiveAnswer"
         class="time"
-      >answered{{ message.interactiveReply.reactedBy?.contact?.name ? ` by ${message.interactiveReply.reactedBy.contact.name}` : '' }}</span>
+      >answered{{ message.interactiveAnswer.reactedBy?.contact?.name ? ` by ${message.interactiveAnswer.reactedBy.contact.name}` : '' }}</span>
     </div>
     <div
       v-if="message.reactions?.length"

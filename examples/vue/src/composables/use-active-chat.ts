@@ -189,7 +189,7 @@ export function useActiveChat() {
 				buttonCode,
 				callbackData,
 			};
-			if (timeline) await timeline.sendInteractiveCallback(msg.id, params);
+			if (timeline) await timeline.answerInteractive(msg.id, params);
 			else
 				await createMessagesService(
 					serviceConfig.value,
