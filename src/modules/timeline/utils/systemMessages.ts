@@ -1,4 +1,8 @@
+import camelCase from 'lodash/camelCase';
+import mapKeys from 'lodash/mapKeys';
+
 import type { ChatMessage } from '../types/ChatMessage.types';
+import { omitUndefined } from './omitUndefined';
 
 /**
  * `system.type` of the messages im-thread-service writes when membership
@@ -42,33 +46,36 @@ export type ChatMemberChange =
 			readonly from: ChatSystemMember;
 	  };
 
-const toCamel = (key: string) =>
-	key.replace(/_([a-z])/g, (_, letter: string) => letter.toUpperCase());
+/**
+ * The metadata with camelCased keys: REST camelCases them, the socket sends
+ * them as im-thread-service wrote them.
+ *
+ * `{ new_member_id: 'mem-2' }` → `{ newMemberId: 'mem-2' }`
+ */
+const camelKeys = (metadata: Readonly<Record<string, unknown>>) =>
+	mapKeys(metadata, (_value, key) => camelCase(key));
 
-/** a metadata value under its wire name or camelCased: the wires differ in what they convert */
-const readString = (
-	metadata: Readonly<Record<string, unknown>>,
-	key: string,
-): string | undefined => {
-	const value = metadata[key] ?? metadata[toCamel(key)];
-	return value === undefined || value === null || value === ''
+/** a set value as a string; unset, `null` and `''` are none */
+const asString = (value: unknown) =>
+	value === undefined || value === null || value === ''
 		? undefined
 		: String(value);
-};
 
+/**
+ * The member a system message names under a key prefix.
+ *
+ * `{ newMemberId: 'mem-2', newMemberContactId: 'c-2', newMemberRole: 'ROLE_MEMBER' }`
+ * with `'newMember'` → `{ id: 'mem-2', contactId: 'c-2', role: 'ROLE_MEMBER' }`
+ */
 const readMember = (
 	metadata: Readonly<Record<string, unknown>>,
-	prefix: string,
-): ChatSystemMember => {
-	const member = {
-		id: readString(metadata, `${prefix}_id`),
-		contactId: readString(metadata, `${prefix}_contact_id`),
-		role: readString(metadata, `${prefix}_role`),
-	};
-	return Object.fromEntries(
-		Object.entries(member).filter(([, value]) => value !== undefined),
-	);
-};
+	prefix: 'newMember' | 'removedMember' | 'transferredMember',
+): ChatSystemMember =>
+	omitUndefined({
+		id: asString(metadata[`${prefix}Id`]),
+		contactId: asString(metadata[`${prefix}ContactId`]),
+		role: asString(metadata[`${prefix}Role`]),
+	});
 
 /**
  * The membership change a system message records, or `undefined` for any
@@ -78,23 +85,23 @@ const readMember = (
 export const toMemberChange = (
 	message: ChatMessage,
 ): ChatMemberChange | undefined => {
-	const metadata = message.system?.metadata ?? {};
+	const metadata = camelKeys(message.system?.metadata ?? {});
 	switch (message.system?.type) {
 		case ChatSystemMessageType.MemberAdded:
 			return {
 				type: ChatSystemMessageType.MemberAdded,
-				member: readMember(metadata, 'new_member'),
+				member: readMember(metadata, 'newMember'),
 			};
 		case ChatSystemMessageType.MemberRemoved:
 			return {
 				type: ChatSystemMessageType.MemberRemoved,
-				member: readMember(metadata, 'removed_member'),
+				member: readMember(metadata, 'removedMember'),
 			};
 		case ChatSystemMessageType.Transferred:
 			return {
 				type: ChatSystemMessageType.Transferred,
-				member: readMember(metadata, 'new_member'),
-				from: readMember(metadata, 'transferred_member'),
+				member: readMember(metadata, 'newMember'),
+				from: readMember(metadata, 'transferredMember'),
 			};
 		default:
 			return undefined;
