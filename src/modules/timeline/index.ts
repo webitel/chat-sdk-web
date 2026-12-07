@@ -11,6 +11,12 @@ export {
 	type ThreadTypingOptions,
 	type ThreadTypingSnapshot,
 } from './createThreadTyping';
+export {
+	createTypingTracker,
+	type ITypingTracker,
+	type TypingTrackerOptions,
+	type TypingTrackerSnapshot,
+} from './createTypingTracker';
 export { TimelineAction } from './enums/TimelineAction.enum';
 export {
 	applyActionResult,

@@ -1,6 +1,7 @@
 import type {
 	ISocketMessage,
 	IThread,
+	ITypingTracker,
 	SocketMemberAddedEventPayload,
 	SocketMemberLeftEventPayload,
 	SocketMessageDeletedEventPayload,
@@ -14,6 +15,8 @@ import {
 	ChatsSocketConnectionStatus,
 	ChatsSocketMessage,
 	createChatsSocketClient,
+	createTypingTracker,
+	type TypingTrackerSnapshot,
 } from '@webitel/chat-web-sdk';
 import { ref, shallowRef } from 'vue';
 import { makeServiceConfig, makeSocketConfig } from '../configs';
@@ -25,6 +28,26 @@ const socketStatus = ref<ChatsSocketConnectionStatus>(
 	ChatsSocketConnectionStatus.Idle,
 );
 const currentServiceConfig = shallowRef(makeServiceConfig('', ''));
+/** who is typing in every thread, one per socket: the thread list and the open thread read it */
+const typingTracker = shallowRef<ITypingTracker | null>(null);
+const typingByThread = shallowRef<TypingTrackerSnapshot['byThread']>({});
+
+function startTypingTracker(socket: SocketClient) {
+	stopTypingTracker();
+	const tracker = createTypingTracker({
+		socket,
+	});
+	tracker.subscribe(() => {
+		typingByThread.value = tracker.getSnapshot().byThread;
+	});
+	typingTracker.value = tracker;
+}
+
+function stopTypingTracker() {
+	typingTracker.value?.dispose();
+	typingTracker.value = null;
+	typingByThread.value = {};
+}
 
 /** Payload per socket event, as the SDK emits it (its `onMessage` hands out `unknown`). */
 export type SocketEventPayloads = {
@@ -102,6 +125,7 @@ export function useSocket() {
 		});
 		attachHandlers(c);
 		client.value = c;
+		startTypingTracker(c);
 
 		try {
 			await c.connect();
@@ -109,6 +133,7 @@ export function useSocket() {
 			// the form shows the error and the user retries: stop the background retries
 			await c.disconnect();
 			client.value = null;
+			stopTypingTracker();
 			throw err;
 		}
 	}
@@ -118,6 +143,7 @@ export function useSocket() {
 			await client.value?.disconnect();
 		} catch {}
 		client.value = null;
+		stopTypingTracker();
 	}
 
 	function onSocketEvent<Event extends SocketEventName>(
@@ -146,6 +172,8 @@ export function useSocket() {
 	return {
 		/** the connected client, for SDK stores that follow it (timeline, typing) */
 		client,
+		typingTracker,
+		typingByThread,
 		socketStatus,
 		serviceConfig: currentServiceConfig,
 		connect,

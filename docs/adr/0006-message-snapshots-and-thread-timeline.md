@@ -127,6 +127,21 @@ particular frameworks stay out of the SDK; the docs show both.
 now, with expiry. Its `notifyTyping()` sends `sendTyping` at most once per
 window.
 
+Typing is a store of its own, not part of the timeline snapshot:
+
+- it changes several times a second, and in the timeline every change would
+  be a new snapshot and a re-render of the message list;
+- it is never stored and has no `seq`, so it does not fit the pure update
+  functions over history and catch-up;
+- thread lists need typing without a timeline, read-only views a timeline
+  without typing.
+
+Added later: **`createTypingTracker({ socket })`** follows typing in every
+thread from one subscription, for "typing…" on thread previews. Its
+`getThread(id)` keeps the same array until that thread changes. A thread's
+`createThreadTyping({ thread, tracker })` reads from it instead of the
+socket.
+
 **Prerequisite:** `onMessage`, `onState` and `onReconnected` return an
 unsubscribe function. Going from `void` to a function breaks nobody.
 

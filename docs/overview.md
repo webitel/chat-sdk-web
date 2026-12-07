@@ -21,7 +21,7 @@ From the wire up; each layer uses the ones below it.
 | **Live events** | `createChatsSocketClient` | typed events, reconnect, connection state | [socket](socket.md) |
 | **Catch-up** | `createUpdatesService().fetchUpdates` | what the socket missed, since a cursor | [updates](updates.md) |
 | **Message state** | `toChatMessage`, `applyHistoryPage`, `applySocketEvent`, `applyUpdates`, `applyActionResult` | one message shape, and pure functions that apply every change to a thread's messages | [timeline](timeline.md#your-own-store-the-update-functions) |
-| **Ready stores** | `createThreadTimeline`, `createThreadTyping` | one thread's messages and who is typing, kept current from all of the above | [timeline](timeline.md) |
+| **Ready stores** | `createThreadTimeline`, `createThreadTyping`, `createTypingTracker` | one thread's messages and who is typing, kept current from all of the above; typing across all threads | [timeline](timeline.md) |
 
 The lower you stay, the more you decide and the more you write. The higher
 you go, the more the SDK decides: ordering, merging, optimistic sends,
@@ -40,8 +40,9 @@ The common case: an operator workspace or a customer chat.
   badges. Keep it current yourself from `ThreadCreated`, `MemberAdded` /
   `MemberLeft` and `ThreadMessage` (move the thread up, bump unread), and
   re-fetch it on `onReconnected`. The SDK has no thread-list store.
+  "Typing…" on the rows comes from one `createTypingTracker({ socket })`.
 - **Open conversation**: `createThreadTimeline({ thread, socket })` for the
-  messages and `createThreadTyping({ thread, socket })` for "…is typing". One
+  messages and `createThreadTyping({ thread, tracker })` for "…is typing". One
   of each per open thread; `dispose()` when it closes.
 - **Actions on a message** (send, edit, delete, react, mark read): call
   them on the timeline, so the screen updates from the response.
@@ -143,10 +144,17 @@ All three send the same request; the read position only moves forward.
 
 ### Typing
 
-- `createThreadTyping`: who is typing (from the socket, with expiry) and a
-  `notifyTyping()` you can call on every keystroke; it throttles the sends.
+- `createTypingTracker`: who is typing in **every** thread, from one socket
+  subscription. One per app; use it for "typing…" in the thread list.
+- `createThreadTyping`: who is typing in one thread, and a `notifyTyping()`
+  you can call on every keystroke; it throttles the sends. Pass it the
+  app's `tracker` to read from it.
 - `thread.sendTyping()`: one request. Throttle it yourself to about once per
   4 seconds.
+
+Typing is kept apart from the timeline on purpose: it changes several times
+a second, and the message list should not re-render with it
+([timeline](timeline.md#why-typing-is-not-part-of-the-timeline)).
 
 ## What the SDK leaves to you
 

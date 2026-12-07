@@ -143,6 +143,45 @@ entry lasts the event's `timeoutMs`, or until that member's message arrives.
 `notifyTyping()` can be called on every keystroke: it sends at most once per
 `resendMs` (default 4s), with a `timeoutMs` of 6s.
 
+### Typing in a thread list
+
+To show "typing…" on thread previews without opening each thread, create one
+`createTypingTracker` for the app, next to the socket. It follows the
+`Typing` events of every thread from one subscription:
+
+```ts
+import { createTypingTracker } from '@webitel/chat-web-sdk';
+
+const tracker = createTypingTracker({ socket });
+tracker.subscribe(() => renderList(tracker.getSnapshot().byThread));
+
+// in a row: who is typing in this thread
+tracker.getThread(thread.id); // [] when nobody is
+```
+
+`getThread(id)` returns the same array until that thread changes, so a
+memoised row re-renders only for its own thread. Give the tracker to the open
+thread too, so both read the same state and the thread adds no subscription
+of its own:
+
+```ts
+const typing = createThreadTyping({ thread, tracker });
+```
+
+The thread's `dispose()` leaves the tracker running; `tracker.dispose()` on
+logout.
+
+### Why typing is not part of the timeline
+
+- **Rendering.** Typing changes several times a second (events, expiries);
+  the message list should not re-render with it. A separate store re-renders
+  only the "…is typing" line.
+- **Different data.** The timeline keeps stored, ordered messages (`seq`,
+  history, catch-up) with pure update functions. Typing is never stored, has
+  no order and is gone after a reload.
+- **Different consumers.** Typing without a timeline (thread list previews),
+  and a timeline without typing (a read-only view) are both common.
+
 ## In a framework
 
 The snapshot follows the external-store contract, so no adapter is needed.

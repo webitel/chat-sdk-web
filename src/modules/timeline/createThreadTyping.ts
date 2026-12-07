@@ -1,14 +1,10 @@
-import type {
-	ChatsSocketUnsubscribe,
-	IChatsSocketClient,
-} from '../socket/classes/ChatsSocketClient';
-import { ChatsSocketMessage } from '../socket/enums/ChatsSocketMessage.enum';
-import type {
-	ISocketMessage,
-	SocketTypingEventPayload,
-} from '../socket/types/ChatsSocketClientEventsPayload.types';
+import type { IChatsSocketClient } from '../socket/classes/ChatsSocketClient';
 import type { SocketPeerModel } from '../socket/types/models/SocketPeerModel.types';
 import type { IThread } from '../threads/types/Thread.types';
+import {
+	createTypingTracker,
+	type ITypingTracker,
+} from './createTypingTracker';
 
 /** Someone typing in the thread right now. */
 export interface ThreadTypingMember {
@@ -22,14 +18,27 @@ export interface ThreadTypingSnapshot {
 	readonly typing: readonly ThreadTypingMember[];
 }
 
-export interface ThreadTypingOptions {
+export type ThreadTypingOptions = {
 	thread: Pick<IThread, 'id' | 'sendTyping'>;
-	socket: Pick<IChatsSocketClient, 'onMessage'>;
 	/** how long others show the caller's indicator; default 6000 ms (server max 30000) */
 	timeoutMs?: number;
 	/** `notifyTyping` sends at most once per this window; default 4000 ms */
 	resendMs?: number;
-}
+} & (
+	| {
+			/**
+			 * The app's tracker: the thread reads who is typing from it, with no
+			 * socket subscription of its own. Not disposed with the thread.
+			 */
+			tracker: ITypingTracker;
+			socket?: Pick<IChatsSocketClient, 'onMessage'>;
+	  }
+	| {
+			/** without a `tracker`, the thread follows the socket itself */
+			socket: Pick<IChatsSocketClient, 'onMessage'>;
+			tracker?: undefined;
+	  }
+);
 
 export interface IThreadTyping {
 	getSnapshot: () => ThreadTypingSnapshot;
@@ -50,78 +59,39 @@ const DEFAULT_RESEND_MS = 4000;
 /**
  * Who is typing in one thread, with expiry, and a throttled way to say the
  * caller is (ADR 6). Same contract as the timeline: `getSnapshot` /
- * `subscribe` / `dispose`.
+ * `subscribe` / `dispose`. Pass the app's `createTypingTracker` as `tracker`
+ * when a thread list shows typing too: one socket subscription for both.
  */
 export function createThreadTyping({
 	thread,
 	socket,
+	tracker: sharedTracker,
 	timeoutMs = DEFAULT_TIMEOUT_MS,
 	resendMs = DEFAULT_RESEND_MS,
 }: ThreadTypingOptions): IThreadTyping {
+	// without the app's tracker, one of its own: the same rules either way
+	const tracker =
+		sharedTracker ??
+		createTypingTracker({
+			socket: socket as Pick<IChatsSocketClient, 'onMessage'>,
+		});
 	const listeners = new Set<() => void>();
-	const timers = new Map<string, ReturnType<typeof setTimeout>>();
 	let snapshot: ThreadTypingSnapshot = {
-		typing: [],
+		typing: tracker.getThread(thread.id),
 	};
 	/** when typing was last sent; `undefined`: not sent since the last stop */
 	let lastSentAt: number | undefined;
 	let disposed = false;
 
-	const setTyping = (typing: readonly ThreadTypingMember[]) => {
-		if (disposed) return;
+	// the tracker changes for every thread; this one tells only about its own
+	const unsubscribe = tracker.subscribe(() => {
+		const typing = tracker.getThread(thread.id);
+		if (disposed || typing === snapshot.typing) return;
 		snapshot = {
 			typing,
 		};
 		for (const listener of listeners) listener();
-	};
-
-	const stop = (memberId: string) => {
-		clearTimeout(timers.get(memberId));
-		timers.delete(memberId);
-		if (snapshot.typing.some(({ member }) => member.id === memberId)) {
-			setTyping(snapshot.typing.filter(({ member }) => member.id !== memberId));
-		}
-	};
-
-	const onTyping = (payload: SocketTypingEventPayload) => {
-		if (payload.threadId !== thread.id || !payload.from) return;
-		const { from, previewText } = payload;
-		const entry: ThreadTypingMember = {
-			member: from,
-			...(previewText !== undefined && {
-				previewText,
-			}),
-		};
-		const index = snapshot.typing.findIndex(
-			({ member }) => member.id === from.id,
-		);
-		setTyping(
-			index === -1
-				? [
-						...snapshot.typing,
-						entry,
-					]
-				: snapshot.typing.map((typing, i) => (i === index ? entry : typing)),
-		);
-		clearTimeout(timers.get(from.id));
-		timers.set(
-			from.id,
-			setTimeout(() => stop(from.id), payload.timeoutMs),
-		);
-	};
-
-	const unsubscribes: ChatsSocketUnsubscribe[] = [
-		socket.onMessage(ChatsSocketMessage.Typing, (payload) => {
-			onTyping(payload as SocketTypingEventPayload);
-		}),
-		// a member's message ends their typing
-		socket.onMessage(ChatsSocketMessage.ThreadMessage, (payload) => {
-			const message = payload as ISocketMessage;
-			if (message.threadId === thread.id && message.sender) {
-				stop(message.sender.id);
-			}
-		}),
-	];
+	});
 
 	return {
 		getSnapshot: () => snapshot,
@@ -154,9 +124,8 @@ export function createThreadTyping({
 		dispose: () => {
 			if (disposed) return;
 			disposed = true;
-			for (const unsubscribe of unsubscribes) unsubscribe();
-			for (const timer of timers.values()) clearTimeout(timer);
-			timers.clear();
+			unsubscribe();
+			if (!sharedTracker) tracker.dispose();
 			listeners.clear();
 		},
 	};
