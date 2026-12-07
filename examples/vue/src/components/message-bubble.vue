@@ -1,10 +1,17 @@
 <template>
-  <div class="bubble">
+  <div
+    v-if="message.type === 'system'"
+    class="system-row"
+  >{{ systemLabel(message) }}</div>
+  <div
+    v-else
+    class="bubble"
+  >
     <div class="meta">
       <span class="sender">{{ senderName }}</span>
       <span class="time">{{ formattedTime }}</span>
       <span
-        v-if="Number(message.editedAt) > 0"
+        v-if="message.editedAt"
         class="time"
       >edited</span>
       <span
@@ -15,8 +22,15 @@
         v-else-if="message.status === 'failed'"
         class="failed"
       >
-        not sent ·
+        {{ message.seq === undefined ? 'not sent' : 'not delivered' }} ·
         <button
+          type="button"
+          class="action"
+          @click="retryMessage(message)"
+        >retry</button>
+        <!-- only a message the server never got can be dropped -->
+        <button
+          v-if="message.seq === undefined"
           type="button"
           class="action"
           @click="$emit('discard')"
@@ -37,6 +51,12 @@
         <button
           type="button"
           class="action"
+          title="Reply"
+          @click="startReply(message)"
+        >↩</button>
+        <button
+          type="button"
+          class="action"
           title="Edit"
           @click="askEdit"
         >✎</button>
@@ -47,6 +67,17 @@
           @click="askDelete"
         >✕</button>
       </span>
+    </div>
+    <div
+      v-if="message.replyTo"
+      class="quote"
+    >
+      <span class="quote-sender">{{ quotedSender }}</span>
+      <span class="quote-body">{{
+        message.replyTo.isDeleted
+          ? 'Message deleted'
+          : message.replyTo.body || message.replyTo.attachmentName || message.replyTo.type
+      }}</span>
     </div>
     <div
       v-if="message.deleted"
@@ -118,6 +149,26 @@
       </ul>
     </div>
     <div
+      v-if="message.location"
+      class="card"
+    >
+      📍 {{ message.location.name || 'Location' }}
+      <span v-if="message.location.address">· {{ message.location.address }}</span>
+      <a
+        :href="`https://www.openstreetmap.org/?mlat=${message.location.latitude}&mlon=${message.location.longitude}`"
+        target="_blank"
+        rel="noopener noreferrer"
+      >map</a>
+    </div>
+    <div
+      v-if="message.contact"
+      class="card"
+    >
+      👤 {{ message.contact.name || 'Contact' }}
+      <span v-if="message.contact.phone">· {{ message.contact.phone }}</span>
+      <span v-if="message.contact.email">· {{ message.contact.email }}</span>
+    </div>
+    <div
       v-if="buttonRows.length"
       class="buttons"
     >
@@ -131,9 +182,14 @@
           :key="button.id"
           type="button"
           class="interactive-button"
+          :class="{ pressed: message.interactiveAnswer?.buttonCode === button.id }"
           @click="$emit('press', button.id, button.data)"
         >{{ button.label }}</button>
       </div>
+      <span
+        v-if="message.interactiveAnswer"
+        class="time"
+      >answered{{ message.interactiveAnswer.reactedBy?.contact?.name ? ` by ${message.interactiveAnswer.reactedBy.contact.name}` : '' }}</span>
     </div>
     <div
       v-if="message.reactions?.length"
@@ -155,7 +211,12 @@
 >
 import { computed } from 'vue';
 
-import type { ChatMessage } from '../composables/use-active-chat';
+import {
+	type ChatMessage,
+	useActiveChat,
+} from '../composables/use-active-chat';
+
+const { startReply, retryMessage, systemLabel } = useActiveChat();
 
 const props = defineProps<{
 	message: ChatMessage;
@@ -224,6 +285,11 @@ function askDelete() {
 	if (window.confirm('Delete this message?')) emit('delete');
 }
 
+const quotedSender = computed(() => {
+	const contact = props.message.replyTo?.sender?.contact;
+	return contact?.name || contact?.username || 'Someone';
+});
+
 const senderName = computed(() => {
 	const contact = props.message.sender?.contact;
 	if (contact) return contact.name || contact.username || 'Unknown';
@@ -258,6 +324,42 @@ function formatSize(bytes: number | string) {
 </script>
 
 <style scoped>
+.system-row {
+  align-self: center;
+  font-size: 12px;
+  color: #6b7280;
+  padding: 2px 10px;
+}
+
+.quote {
+  display: flex;
+  flex-direction: column;
+  border-left: 3px solid #93c5fd;
+  padding: 2px 8px;
+  font-size: 12px;
+  color: #4b5563;
+}
+
+.quote-sender {
+  font-weight: 600;
+}
+
+.quote-body {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.card {
+  font-size: 13px;
+  color: #374151;
+}
+
+.interactive-button.pressed {
+  background: #1d4ed8;
+  color: #fff;
+}
+
 .failed {
   font-size: 11px;
   color: #b91c1c;

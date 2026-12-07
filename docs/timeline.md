@@ -104,23 +104,23 @@ Joins, leaves and transfers are messages too: im-thread-service writes a
 | `MemberRemoved` | `member_removed` |
 | `Transferred` | `transferred` |
 
-The metadata names members by id only. `toMemberChange(message)` reads it as
-`{ type, member, from? }`; look the name up in the thread's members:
+The metadata names members by id only. `toMemberChange(message, { members })`
+reads it as `{ type, member, from? }` and names each member from the
+thread's `members` (contact name, else username):
 
 ```ts
 import { ChatSystemMessageType, toMemberChange } from '@webitel/chat-web-sdk';
 
-const change = toMemberChange(message);
-const name = (id?: string) =>
-	thread.members.find((member) => member.id === id)?.contact.name ?? 'Someone';
+const change = toMemberChange(message, { members: thread.members });
 
 if (change?.type === ChatSystemMessageType.MemberAdded) {
-	label = `${name(change.member.id)} joined`;
+	label = `${change.member.name ?? 'Someone'} joined`;
 }
 ```
 
-A member who just joined is not in a `thread` fetched earlier: fetch the
-thread again on `MemberAdded` (every member receives it) to have the name.
+A member who just joined is not in a `thread` fetched earlier, so has no
+`name` yet: fetch the thread again on `MemberAdded` (every member receives
+it).
 The socket's `MemberAdded` / `MemberLeft` events carry no name, time or
 `seq`, so the timeline does not show them as entries: the system message is
 the entry, and it survives a reload.

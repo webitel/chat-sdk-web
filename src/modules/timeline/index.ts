@@ -36,6 +36,7 @@ export type {
 } from './types/ThreadTimelineState.types';
 export {
 	type ChatMemberChange,
+	type ChatNamedMember,
 	type ChatSystemMember,
 	ChatSystemMessageType,
 	toMemberChange,

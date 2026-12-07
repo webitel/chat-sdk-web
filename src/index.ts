@@ -141,6 +141,7 @@ export {
 	type ChatMessageReaction,
 	type ChatMessageStatus,
 	type ChatMessageType,
+	type ChatNamedMember,
 	type ChatSystemMember,
 	ChatSystemMessageType, // system.type of membership messages: member_added, …
 	createThreadTimeline, // one thread's messages kept up to date (ADR 6)

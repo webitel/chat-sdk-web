@@ -6,8 +6,37 @@
     >
       {{ error }}
     </p>
+    <div
+      v-if="replyingTo"
+      class="reply-banner"
+    >
+      <span class="reply-text">
+        Replying to <b>{{ replyingTo.sender?.contact?.name || 'message' }}</b>:
+        {{ replyingTo.body || replyingTo.type }}
+      </span>
+      <button
+        type="button"
+        class="attach-btn"
+        title="Cancel reply"
+        @click="cancelReply"
+      >✕</button>
+    </div>
     <div class="input-row">
       <div class="attach-btns">
+        <button
+          type="button"
+          class="attach-btn"
+          title="Send my location"
+          :disabled="disabled"
+          @click="shareLocation"
+        >📍</button>
+        <button
+          type="button"
+          class="attach-btn"
+          title="Send a contact card"
+          :disabled="disabled"
+          @click="shareContact"
+        >👤</button>
         <label
           class="attach-btn"
           title="Send image(s)"
@@ -117,7 +146,50 @@
 import { MessageAttachmentType } from '@webitel/chat-web-sdk';
 import { computed, nextTick, ref } from 'vue';
 
-import type { ChatSendParams } from '../composables/use-active-chat';
+import {
+	type ChatSendParams,
+	useActiveChat,
+} from '../composables/use-active-chat';
+
+const { replyingTo, cancelReply, sendKind } = useActiveChat();
+
+/** the browser's position, or one typed in where geolocation is not allowed */
+function shareLocation() {
+	const send = (latitude: number, longitude: number) =>
+		sendKind({
+			kind: 'location',
+			params: {
+				latitude,
+				longitude,
+			},
+		});
+	const typed = () => {
+		const [lat, lon] = (
+			window.prompt('Latitude, longitude', '50.45, 30.52') ?? ''
+		)
+			.split(',')
+			.map(Number);
+		if (Number.isFinite(lat) && Number.isFinite(lon)) void send(lat, lon);
+	};
+	if (!navigator.geolocation) return typed();
+	navigator.geolocation.getCurrentPosition(
+		({ coords }) => void send(coords.latitude, coords.longitude),
+		typed,
+	);
+}
+
+function shareContact() {
+	const name = window.prompt('Contact name');
+	if (!name?.trim()) return;
+	const phoneNumber = window.prompt('Phone number (optional)') || undefined;
+	void sendKind({
+		kind: 'contact',
+		params: {
+			name,
+			phoneNumber,
+		},
+	});
+}
 
 const props = defineProps<{
 	disabled?: boolean;
@@ -205,6 +277,23 @@ function onDocSelected(e: Event) {
 </script>
 
 <style scoped>
+.reply-banner {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 8px;
+  border-left: 3px solid #93c5fd;
+  font-size: 12px;
+  color: #4b5563;
+}
+
+.reply-text {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .input-area {
   border-top: 1px solid #e5e7eb;
   background: #fff;
@@ -234,6 +323,12 @@ function onDocSelected(e: Event) {
   gap: 2px;
   flex-shrink: 0;
   padding-bottom: 2px;
+}
+
+button.attach-btn {
+  border: none;
+  background: transparent;
+  font-size: 15px;
 }
 
 .attach-btn {
