@@ -10,9 +10,8 @@ typing, `fetchUpdates`). The question came up in the review of #46: should
 
 ## Context
 
-Since 0.0.24 the SDK receives every event the delivery service pushes (ADR 2,
-ADR 3). With #46–#54 it can also send each of them. What it does not do is keep
-anything up to date. Entities are snapshots: `createMessage` / `createThread`
+The SDK receives every event the delivery service pushes (ADR 2, ADR 3), and
+can send each of them. What it does not do is keep anything up to date. Entities are snapshots: `createMessage` / `createThread`
 copy the REST or socket payload, and their methods send a request and return
 the response. `thread.addMember()` does not touch `thread.members`, and
 `message.edit()` does not touch `message.body`.
