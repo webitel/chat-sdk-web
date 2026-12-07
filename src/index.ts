@@ -41,7 +41,7 @@ export {
 	type MessageReadParams,
 	type MessageReadTarget,
 	type MessageRevision,
-	MessageRevisionAction, // enum: CREATED / EDITED / DELETED revisions
+	MessageRevisionAction, // enum: MESSAGE_REVISION_ACTION_CREATED / _EDITED / _DELETED
 	type MessageSearchParams,
 	type MessageSendContactParams,
 	type MessageSendFiles, // files to upload, or already uploaded ones by reference

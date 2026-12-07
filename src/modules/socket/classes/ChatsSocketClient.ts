@@ -26,8 +26,11 @@ import {
 } from '../utils/toConnectTimeout';
 
 export interface IChatsSocketClient {
+	/** The current connection state; `onState` tells when it changes. */
+	readonly connectionState: ChatsSocketConnectionStatus;
 	connect: () => Promise<void>;
-	disconnect: () => void;
+	/** Closes the socket and stops retrying; resolves once closed. */
+	disconnect: () => Promise<void>;
 	reconnect: () => Promise<void>;
 	/** Returns a function that removes this subscriber. */
 	onMessage: (
