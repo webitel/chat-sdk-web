@@ -72,7 +72,7 @@ function closeStores() {
 }
 
 export function useActiveChat() {
-	const { serviceConfig, client, typingTracker } = useSocket();
+	const { serviceConfig, client, typingTracker, threadPreviews } = useSocket();
 
 	/** the SDK keeps the thread current; this only mirrors its snapshots into Vue */
 	function openThread(thread: IThread) {
@@ -83,6 +83,8 @@ export function useActiveChat() {
 			thread,
 			socket,
 			self: selfContact,
+			// reading here clears the thread's unread count in the list at once
+			previews: threadPreviews.value ?? undefined,
 		});
 		// reads the app's tracker, which the thread list shows too
 		const tracker = typingTracker.value;

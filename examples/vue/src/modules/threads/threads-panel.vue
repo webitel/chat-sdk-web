@@ -1,7 +1,12 @@
 <template>
   <div class="panel">
     <div class="panel-header">
-      <span class="count">{{ threads.length ? `${threads.length} thread${threads.length !== 1 ? 's' : ''}` : '' }}</span>
+      <span class="count">
+        {{ threads.length ? `${threads.length} thread${threads.length !== 1 ? 's' : ''}` : '' }}
+        <template v-if="previewsSnapshot.counters?.all?.unreadChats">
+          · {{ previewsSnapshot.counters.all.unreadChats }} unread
+        </template>
+      </span>
       <button
         class="btn-refresh"
         type="button"
@@ -62,7 +67,7 @@
       class="list"
     >
       <li
-        v-for="t in threads"
+        v-for="t in sortedThreads"
         :key="t.id"
         :class="['item', { active: activeId === t.id }]"
         @click="$emit('select', t)"
@@ -73,6 +78,16 @@
             v-if="t.type"
             class="badge"
           >{{ t.type }}</span>
+          <span
+            v-if="previewsSnapshot.byThread[t.id]?.unreadCount"
+            class="item-unread"
+          >{{ previewsSnapshot.byThread[t.id]?.unreadCount }}</span>
+        </div>
+        <div
+          v-if="previewsSnapshot.byThread[t.id]?.lastMessage"
+          class="item-last"
+        >
+          {{ lastMessageText(t.id) }}
         </div>
         <div class="item-meta">
           <span
@@ -82,7 +97,7 @@
           <span
             v-else
             class="item-time"
-          >{{ formatTime(t.updatedAt) }}</span>
+          >{{ formatTime(previewsSnapshot.byThread[t.id]?.updatedAt ?? Number(t.updatedAt)) }}</span>
         </div>
       </li>
     </ul>
@@ -93,8 +108,8 @@
   setup
   lang="ts"
 >
-import { onBeforeUnmount, ref } from 'vue';
-import { type IThread, createThreadsService } from '@webitel/chat-web-sdk';
+import { createThreadsService, type IThread } from '@webitel/chat-web-sdk';
+import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import { useSocket } from '../../composables/use-socket';
 
 /** "Ann is typing…" from the app's typing tracker, without opening the thread */
@@ -115,16 +130,45 @@ defineEmits<{
 	];
 }>();
 
-const { serviceConfig, onMemberAdded, onMemberLeft, typingByThread } =
-	useSocket();
+const {
+	serviceConfig,
+	onMemberAdded,
+	onMemberLeft,
+	typingByThread,
+	threadPreviews,
+	previewsSnapshot,
+} = useSocket();
 
 const threads = ref<IThread[]>([]);
 const loading = ref(false);
 const error = ref<string | null>(null);
 
-function formatTime(value?: string) {
-	if (!value) return '';
-	const ms = Number(value);
+/** newest message first, in the previews' order; ones they do not hold yet last */
+const sortedThreads = computed(() => {
+	const place = new Map(
+		previewsSnapshot.value.order.map((id, index) => [
+			id,
+			index,
+		]),
+	);
+	const at = (thread: IThread) => place.get(thread.id) ?? place.size;
+	return [
+		...threads.value,
+	].sort((a, b) => at(a) - at(b));
+});
+
+/** the row's second line: the newest message, as far as text goes */
+const lastMessageText = (threadId: string) => {
+	const message = previewsSnapshot.value.byThread[threadId]?.lastMessage;
+	if (!message) return '';
+	if (message.deleted) return 'Message deleted';
+	const who = message.sender?.contact?.name;
+	const text = message.body || `[${message.type}]`;
+	return who ? `${who}: ${text}` : text;
+};
+
+function formatTime(ms?: number) {
+	if (!ms) return '';
 	const date = new Date(ms);
 	const now = new Date();
 	if (date.toDateString() === now.toDateString()) {
@@ -148,6 +192,7 @@ async function refresh() {
 			size: 50,
 		});
 		threads.value = res.items ?? [];
+		threadPreviews.value?.seed(threads.value);
 	} catch (err) {
 		error.value = err instanceof Error ? err.message : String(err);
 	} finally {
@@ -156,6 +201,9 @@ async function refresh() {
 }
 
 refresh();
+
+// the previews start once the account is known: give them what is listed already
+watch(threadPreviews, (previews) => previews?.seed(threads.value));
 
 const stopAdded = onMemberAdded(() => refresh());
 const stopLeft = onMemberLeft(() => refresh());
@@ -167,6 +215,26 @@ onBeforeUnmount(() => {
 </script>
 
 <style scoped>
+.item-unread {
+  margin-left: auto;
+  min-width: 18px;
+  padding: 0 5px;
+  border-radius: 9px;
+  background: #1f7aff;
+  color: #fff;
+  font-size: 11px;
+  line-height: 18px;
+  text-align: center;
+}
+
+.item-last {
+  font-size: 12px;
+  color: #6b7280;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .item-typing {
   font-size: 11px;
   font-style: italic;
