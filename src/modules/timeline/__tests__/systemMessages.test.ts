@@ -49,6 +49,62 @@ describe('toMemberChange', () => {
 		).toEqual(expected);
 	});
 
+	it('names members from the thread, by contact name or username', () => {
+		const members = [
+			{
+				id: 'mem-4',
+				contact: {
+					name: 'Ann',
+				},
+			},
+			{
+				id: 'mem-1',
+				contact: {
+					name: '',
+					username: 'bob',
+				},
+			},
+		];
+
+		expect(
+			toMemberChange(
+				system('transferred', {
+					new_member_id: 'mem-4',
+					transferred_member_id: 'mem-1',
+				}),
+				{
+					members,
+				},
+			),
+		).toEqual({
+			type: ChatSystemMessageType.Transferred,
+			member: {
+				id: 'mem-4',
+				name: 'Ann',
+			},
+			from: {
+				id: 'mem-1',
+				name: 'bob',
+			},
+		});
+		// not in the members yet: no name, the id is still there
+		expect(
+			toMemberChange(
+				system('member_added', {
+					new_member_id: 'mem-9',
+				}),
+				{
+					members,
+				},
+			),
+		).toEqual({
+			type: ChatSystemMessageType.MemberAdded,
+			member: {
+				id: 'mem-9',
+			},
+		});
+	});
+
 	it('reads who left, and who took a transferred thread from whom', () => {
 		expect(
 			toMemberChange(

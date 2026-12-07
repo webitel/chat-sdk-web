@@ -17,12 +17,26 @@ export const ChatSystemMessageType = {
 export type ChatSystemMessageType =
 	(typeof ChatSystemMessageType)[keyof typeof ChatSystemMessageType];
 
-/** A thread member a system message names: ids only, look the name up in the thread's members. */
+/** A thread member a system message names. */
 export interface ChatSystemMember {
 	/** the member id (`IThreadMember.id`) */
 	readonly id?: string;
 	readonly contactId?: string;
 	readonly role?: string;
+	/**
+	 * The contact's name (or username), when the `members` given to
+	 * `toMemberChange` have this member; the metadata itself has ids only.
+	 */
+	readonly name?: string;
+}
+
+/** A member as the thread lists them (`IThreadMember`): enough to name one. */
+export interface ChatNamedMember {
+	readonly id?: string;
+	readonly contact?: {
+		readonly name?: string;
+		readonly username?: string;
+	};
 }
 
 /**
@@ -62,46 +76,61 @@ const asString = (value: unknown) =>
 		: String(value);
 
 /**
- * The member a system message names under a key prefix.
+ * The member a system message names under a key prefix, named from
+ * `members` when they have them.
  *
  * `{ newMemberId: 'mem-2', newMemberContactId: 'c-2', newMemberRole: 'ROLE_MEMBER' }`
- * with `'newMember'` → `{ id: 'mem-2', contactId: 'c-2', role: 'ROLE_MEMBER' }`
+ * with `'newMember'` and Ann as `mem-2` in `members`
+ * → `{ id: 'mem-2', contactId: 'c-2', role: 'ROLE_MEMBER', name: 'Ann' }`
  */
 const readMember = (
 	metadata: Readonly<Record<string, unknown>>,
 	prefix: 'newMember' | 'removedMember' | 'transferredMember',
-): ChatSystemMember =>
-	omitUndefined({
-		id: asString(metadata[`${prefix}Id`]),
+	members: readonly ChatNamedMember[],
+): ChatSystemMember => {
+	const id = asString(metadata[`${prefix}Id`]);
+	const contact = id
+		? members.find((member) => member.id === id)?.contact
+		: undefined;
+	return omitUndefined({
+		id,
 		contactId: asString(metadata[`${prefix}ContactId`]),
 		role: asString(metadata[`${prefix}Role`]),
+		name: contact?.name || contact?.username || undefined,
 	});
+};
 
 /**
  * The membership change a system message records, or `undefined` for any
- * other message. Render it as "Ann joined" by finding `member.id` in the
- * thread's `members` (refetch the thread when the member is new to you).
+ * other message. Pass the thread's `members` to have each member's `name`
+ * for "Ann joined"; a member who just joined is named once the thread is
+ * fetched again.
  */
 export const toMemberChange = (
 	message: ChatMessage,
+	{
+		members = [],
+	}: {
+		members?: readonly ChatNamedMember[];
+	} = {},
 ): ChatMemberChange | undefined => {
 	const metadata = camelKeys(message.system?.metadata ?? {});
 	switch (message.system?.type) {
 		case ChatSystemMessageType.MemberAdded:
 			return {
 				type: ChatSystemMessageType.MemberAdded,
-				member: readMember(metadata, 'newMember'),
+				member: readMember(metadata, 'newMember', members),
 			};
 		case ChatSystemMessageType.MemberRemoved:
 			return {
 				type: ChatSystemMessageType.MemberRemoved,
-				member: readMember(metadata, 'removedMember'),
+				member: readMember(metadata, 'removedMember', members),
 			};
 		case ChatSystemMessageType.Transferred:
 			return {
 				type: ChatSystemMessageType.Transferred,
-				member: readMember(metadata, 'newMember'),
-				from: readMember(metadata, 'transferredMember'),
+				member: readMember(metadata, 'newMember', members),
+				from: readMember(metadata, 'transferredMember', members),
 			};
 		default:
 			return undefined;
