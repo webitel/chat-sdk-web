@@ -91,7 +91,7 @@ messages ordered by `seq`, read and delivery positions kept per member in
 `readStates`. Each function returns a new state and keeps the identity of
 every message it did not change, so `===` checks and memoised rendering work:
 
-- `applyHistoryPage(state, page, { replace?, hasOlder? })`;
+- `applyHistoryPage(state, page, { replace?, hasOlder?, shownWhenRequested? })`;
 - `applySocketEvent(state, { name, payload })` for `ThreadMessage`, `MessageEdited`,
   `MessageDeleted`, `MessageReaction` and `MessageStatus` (events for other
   threads are ignored);

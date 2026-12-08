@@ -79,7 +79,7 @@ package root (`Connected`, `Disconnected` and `Error` are plain objects).
 | `MessageStatus`                 | `SocketMessageStatusEventPayload`                                | Messages were `delivered` / `read` up to `upToSeq`, or `messageId` `failed`.                  | Update the status of those messages.                                                                                                      |
 | `MessageReaction`               | `SocketMessageReactionEventPayload`                              | A message's reactions changed.                                                                | Replace its whole reaction bar; `[]` means none left.                                                                                     |
 | `Typing`                        | `SocketTypingEventPayload`                                       | Someone is typing.                                                                            | Show "…is typing", hide it after `timeoutMs`.                                                                                             |
-| `ThreadCreated`                 | `IThread`                                                        | A thread the user is in was created.                                                          | Add it to the thread list.                                                                                                                |
+| `ThreadCreated`                 | `ISocketThread`                                                  | A thread the user is in was created, in the socket's shape: `createdAt` in Unix ms, `members` as peers. | Add it to the thread list; fetch it for `lastMsg`, `unreadCount` and the rest.                                                            |
 | `MemberAdded` / `MemberLeft`    | `SocketMemberAddedEventPayload` / `SocketMemberLeftEventPayload` | A member joined or left a thread; every member receives it. `contactId` is who, `action` is `joined` / `left`. | When `contactId` is the user: add the thread to, or drop it from, the thread list. Otherwise update its members. |
 | `ThreadTagsChanged`             | `SocketThreadTagsChangedEventPayload`                            | The user's own tags on a thread changed (e.g. snooze).                                        | Replace the tags you hold; `[]` means none.                                                                                               |
 | `InteractiveCallback`           | `SocketInteractiveCallbackEventPayload`                          | A participant pressed an interactive button.                                                  | —                                                                                                                                         |
@@ -353,7 +353,8 @@ stop();
 With reconnect on, a rejected call is not the end: the client keeps retrying.
 Server-side errors arrive as `ChatsSocketMessage.Error` messages, as do frames
 the SDK fails to parse or does not know; subscriber exceptions are logged, not
-reported there.
+reported there. A subscriber that throws never keeps the others from running:
+the SDK's own stores (timeline, previews, typing) listen on the same events.
 
 ## FAQ
 

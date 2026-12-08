@@ -69,7 +69,8 @@ methods that act on that object, so you do not pass its id around.
 
 | Entity | From | Acts on |
 | --- | --- | --- |
-| `IThread` | `fetchThreads`, `fetchThread`, `createThread`, `fetchUpdates` (`threads[].dialog`), the socket's `ThreadCreated` | the thread: send, history, members, tags, read… |
+| `IThread` | `fetchThreads`, `fetchThread`, `createThread`, `fetchUpdates` (`threads[].dialog`) | the thread: send, history, members, tags, read… |
+| `ISocketThread` | the socket's `ThreadCreated` | the same actions; its fields as the socket sends them (`members` as peers, `createdAt` in Unix ms) |
 | `IThreadMember` | `thread.members`, `upgradePreviewToFullMember` | one member: remove, permissions |
 | `IMessage` | `thread.fetchMessageHistory()`, `searchMessages`, `fetchUpdates` | one message: edit, delete, react, read, forward… |
 | `ISocketMessage` | the socket's `ThreadMessage` | the same actions as `IMessage` |

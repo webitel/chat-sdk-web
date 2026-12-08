@@ -4,6 +4,7 @@
 
 ### Breaking changes
 
+- CHANGED `ThreadCreated` hands out `ISocketThread`, not `IThread`: the thread as the socket sends it (`createdAt` in Unix ms, `members` as `SocketPeerModel`s, no `lastMsg` / `unreadCount`) with the thread methods. The old type described REST fields the socket never sends, as `ThreadMessage` did before ADR 2. `ISocketThread` and `SocketThreadModel` are exported from the package root
 - CHANGED every REST endpoint converts keys only, as the newer ones already did. `fetchThreads` / `fetchThread` responses, message history (also of left threads), `searchLeft`, contacts, members, account, thread variables and the text / document sends no longer case-convert values: `metadata` (a message's, a system message's, a contact's) and `variables` keep their keys as sent (`{ order_id }` stays `order_id`, was `orderId`), and string array items stay as they are (a thread's `tags.items` of `vip_customer` was returned as `vipCustomer`; ids in `ids` / `senderIds` / `subjects` were snake_cased). Read `metadata` keys as the sender wrote them. `fields` names are still converted. `toMemberChange` reads either spelling
 
 ### New features
@@ -61,6 +62,9 @@
 
 ### Fixes
 
+- FIX a socket subscriber that throws no longer keeps the next `onMessage` / `onState` subscribers of the same event from running. They were skipped, so one app handler's bug could stop the timeline, thread previews or typing from seeing the event
+- FIX `applyHistoryPage` with `replace` (the timeline's `load()`, reloads after `Resync`) keeps messages shown since the page was requested: a live message that arrived while the page loaded was dropped until the next reload. Pass the new `shownWhenRequested` option (`state.messages` at request time) from your own store; without it only unsent messages are kept, as before
+- FIX `createThreadPreviews` orders a thread from `ThreadCreated` by its creation time (it sorted last), and leaves a thread already shown by a live message as it is
 - FIX the timeline shows who read what right after a reload: it starts from the thread's `readStates` (`fetchThreads` / `fetchThread`) instead of waiting for the next `MessageStatus`. A read position also counts as delivered when REST sends no `deliveredUpToSeq`. New `applyReadStates(state, readStates)` for your own store
 - FIX `ChatMessage` documents and images from history carry the storage file id (`fileId`), as the socket does; they carried the gateway's document id, so the same file had different ids on the two wires
 - FIX a history message with delivery `failures` is `status: 'failed'`, as after a live `MessageStatus` `failed`, so it can be retried after a reload

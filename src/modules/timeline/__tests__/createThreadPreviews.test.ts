@@ -4,7 +4,7 @@ import { createFakeSocketClient } from '../../socket/__tests__/helpers/fakeSocke
 import { ChatsSocketMessage } from '../../socket/enums/ChatsSocketMessage.enum';
 import type { IThread } from '../../threads/types/Thread.types';
 import { createThreadPreviews } from '../createThreadPreviews';
-import { peer, socketMessage } from './helpers/fixtures';
+import { peer, socketMessage, socketThread } from './helpers/fixtures';
 
 /** a thread as `fetchThreads` returns it: newest message `seq`, unread count */
 const thread = (
@@ -365,10 +365,88 @@ describe('createThreadPreviews', () => {
 		});
 	});
 
+	it('adds a created thread, at its creation time, with nothing unread', () => {
+		const { previews, socket } = setup();
+		previews.seed([
+			thread('t-1', {
+				seq: 3,
+			}),
+		]);
+
+		socket.emit(
+			ChatsSocketMessage.ThreadCreated,
+			socketThread('t-3', {
+				createdAt: 9000,
+			}),
+		);
+
+		expect(previews.getThread('t-3')).toEqual({
+			threadId: 't-3',
+			unreadCount: 0,
+			updatedAt: 9000,
+		});
+		expect(previews.getSnapshot().order).toEqual([
+			't-3',
+			't-1',
+		]);
+	});
+
+	it('keeps what a live message showed when the thread it created is announced after it', () => {
+		const { previews, socket, message } = setup();
+
+		message('t-3', 1);
+		const shown = previews.getThread('t-3');
+		socket.emit(
+			ChatsSocketMessage.ThreadCreated,
+			socketThread('t-3', {
+				createdAt: 500,
+			}),
+		);
+
+		expect(previews.getThread('t-3')).toBe(shown);
+		expect(shown?.lastMessage?.id).toBe('t-3-m1');
+	});
+
+	it('learns the caller in a created thread from its members', () => {
+		const { previews, socket, message } = setup();
+		socket.emit(
+			ChatsSocketMessage.ThreadCreated,
+			socketThread('t-3', {
+				members: [
+					{
+						...peer('mem-me'),
+						contact: {
+							sub: 'sub-me',
+							name: 'me',
+						},
+					},
+				],
+			}),
+		);
+
+		// the caller's own message by member id: not unread
+		socket.emit(
+			ChatsSocketMessage.ThreadMessage,
+			socketMessage('t-3-m1', 1, {
+				threadId: 't-3',
+				sender: {
+					...peer('mem-me'),
+					contact: {
+						sub: 'other',
+						name: 'me',
+					},
+				},
+			}),
+		);
+		expect(previews.getThread('t-3')?.unreadCount).toBe(0);
+		message('t-3', 2);
+		expect(previews.getThread('t-3')?.unreadCount).toBe(1);
+	});
+
 	it('adds a created thread and drops one the caller left', () => {
 		const { previews, socket } = setup();
 
-		socket.emit(ChatsSocketMessage.ThreadCreated, thread('t-3'));
+		socket.emit(ChatsSocketMessage.ThreadCreated, socketThread('t-3'));
 		expect(previews.getThread('t-3')).toBeDefined();
 
 		const left = createThreadPreviews({
@@ -395,7 +473,7 @@ describe('createThreadPreviews', () => {
 		previews.subscribe(listener);
 
 		previews.dispose();
-		socket.emit(ChatsSocketMessage.ThreadCreated, thread('t-3'));
+		socket.emit(ChatsSocketMessage.ThreadCreated, socketThread('t-3'));
 
 		expect(socket.listenerCount()).toBe(0);
 		expect(listener).not.toHaveBeenCalled();

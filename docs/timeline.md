@@ -373,7 +373,7 @@ messages it did not change.
 | Function | Applies |
 | --- | --- |
 | `createTimelineState(threadId)` | an empty state |
-| `applyHistoryPage(state, page, { replace?, hasOlder? })` | a page of `ChatMessage`s (`toChatMessage(message, { threadId })` converts `IMessage` / `ISocketMessage`; pass `threadId`, since items of another thread are ignored) |
+| `applyHistoryPage(state, page, { replace?, hasOlder?, shownWhenRequested? })` | a page of `ChatMessage`s (`toChatMessage(message, { threadId })` converts `IMessage` / `ISocketMessage`; pass `threadId`, since items of another thread are ignored). With `replace`, pass `shownWhenRequested`: `state.messages` as they were when you requested the page |
 | `applySocketEvent(state, { name, payload })` | `ThreadMessage`, `MessageEdited`, `MessageDeleted`, `MessageReaction`, `MessageStatus`, `InteractiveCallback` |
 | `applyUpdates(state, threadChanges)` | one thread's entry from `fetchUpdates` |
 | `applyReadStates(state, readStates)` | members' read positions as REST sends them: `thread.readStates`, or an updates entry's |
@@ -386,4 +386,9 @@ they apply are the ones the timeline uses:
 - `replacedBy` removes a message, and other deletions leave a tombstone;
 - a reaction event replaces the whole bar;
 - read positions only move forward;
-- a server message replaces the unsent one with the same `sendId`.
+- a server message replaces the unsent one with the same `sendId`;
+- a page with `replace` keeps what it could not have had yet: unsent
+  messages, and those shown since it was requested (`shownWhenRequested`:
+  live ones that arrived while it loaded, a send confirmed meanwhile). What
+  was shown before the request and is missing from the page is dropped,
+  newer messages too: the server no longer has them.

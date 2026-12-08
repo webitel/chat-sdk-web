@@ -1,12 +1,27 @@
 import type { ServiceConfigurable } from '../../configs';
 import type { IMessage } from '../../messages/types/Message.types';
-import type { IThread } from '../../threads/types/Thread.types';
+import type { IThread, ThreadModel } from '../../threads/types/Thread.types';
 import type { ChatsSocketMessage } from '../enums/ChatsSocketMessage.enum';
 import type {
 	SocketMessageModel,
 	SocketMessageType,
 } from './models/SocketMessageModel.types';
 import type { SocketPeerModel } from './models/SocketPeerModel.types';
+import type { SocketThreadModel } from './models/SocketThreadModel.types';
+
+/**
+ * A `ThreadCreated` from the socket: the thread as the server pushes it
+ * (`createdAt` in Unix ms, `members` as peers, few fields) with the `Thread`
+ * methods, which need only its id.
+ *
+ * REST counterpart: `IThread` (`fetchThreads`, `fetchThread`); see
+ * `SocketThreadModel` for how the two differ. Fetch the thread for the rest
+ * (`lastMsg`, `unreadCount`, `readStates`, tags…).
+ * REST ↔ socket sync requested: https://webitel.atlassian.net/browse/WMSG-529
+ */
+export interface ISocketThread
+	extends SocketThreadModel,
+		Omit<IThread, keyof ThreadModel> {}
 
 /**
  * A `ThreadMessage` from the socket: the message as the server pushes it
@@ -239,7 +254,7 @@ export type SocketVariablesEventPayload = {
 /** Emitted payloads: message/thread socket events are upgraded to SDK entities. */
 export type ChatsSocketClientEventPayloadMap = {
 	[ChatsSocketMessage.ThreadMessage]: ISocketMessage;
-	[ChatsSocketMessage.ThreadCreated]: IThread;
+	[ChatsSocketMessage.ThreadCreated]: ISocketThread;
 	[ChatsSocketMessage.Connected]: {
 		ok: boolean;
 		connectionId: string;

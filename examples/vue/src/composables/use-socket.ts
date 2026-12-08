@@ -1,6 +1,6 @@
 import type {
 	ISocketMessage,
-	IThread,
+	ISocketThread,
 	IThreadPreviews,
 	ITypingTracker,
 	SocketMemberAddedEventPayload,
@@ -106,7 +106,7 @@ function stopThreadPreviews() {
 /** Payload per socket event, as the SDK emits it (its `onMessage` hands out `unknown`). */
 export type SocketEventPayloads = {
 	[ChatsSocketMessage.ThreadMessage]: ISocketMessage;
-	[ChatsSocketMessage.ThreadCreated]: IThread;
+	[ChatsSocketMessage.ThreadCreated]: ISocketThread;
 	[ChatsSocketMessage.MemberAdded]: SocketMemberAddedEventPayload;
 	[ChatsSocketMessage.MemberLeft]: SocketMemberLeftEventPayload;
 	[ChatsSocketMessage.Resync]: SocketResyncEventPayload;
@@ -211,7 +211,7 @@ export function useSocket() {
 	const onThreadMessage = (cb: (msg: ISocketMessage) => void) =>
 		onSocketEvent(ChatsSocketMessage.ThreadMessage, cb);
 
-	const onThreadCreated = (cb: (thread: IThread) => void) =>
+	const onThreadCreated = (cb: (thread: ISocketThread) => void) =>
 		onSocketEvent(ChatsSocketMessage.ThreadCreated, cb);
 
 	const onMemberAdded = (

@@ -1,8 +1,8 @@
 # Threads
 
-Thread actions live on the thread (`IThread`, from `fetchThreads`,
-`fetchThread` or the socket's `ThreadCreated`) and on the service, which takes
-the thread id.
+Thread actions live on the thread (`IThread`, from `fetchThreads` or
+`fetchThread`; `ISocketThread` from the socket's `ThreadCreated`) and on the
+service, which takes the thread id.
 
 ```ts
 import { createThreadsService } from '@webitel/chat-web-sdk';
@@ -43,7 +43,9 @@ const thread = await threadsService.fetchThread(threadId);
 | `fields` | return only these fields |
 
 Items are `IThread`, with `members` as `IThreadMember`. New threads arrive on
-the socket as `ThreadCreated`, already an `IThread`; `MemberAdded` /
+the socket as `ThreadCreated`, an `ISocketThread`: the thread's actions with
+the few fields the socket sends (`members` as peers, `createdAt` in Unix ms;
+no `lastMsg` or `unreadCount` — fetch the thread for those); `MemberAdded` /
 `MemberLeft` with the caller's own `contactId` tell you when the caller
 joins or leaves one.
 

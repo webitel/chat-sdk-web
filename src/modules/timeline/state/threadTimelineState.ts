@@ -324,9 +324,26 @@ export function createTimelineState(threadId: string): ThreadTimelineState {
 }
 
 /**
- * A page of history. `replace` drops what was shown (keeping messages still
- * being sent); otherwise the page is merged in. `hasOlder` says whether there
- * is more before it.
+ * Whether `replace` keeps a shown message the page lacks: one it could not
+ * have had yet. That is a message still being sent, or one shown since the
+ * page was requested (a live message, a send confirmed meanwhile). Anything
+ * shown before the request and missing from the page is gone on the server.
+ */
+const keepsAcrossReplace = (
+	shownWhenRequested: readonly ChatMessage[] | undefined,
+) => {
+	const before = new Set(shownWhenRequested?.map(({ id }) => id));
+	return (message: ChatMessage) =>
+		isPending(message) ||
+		(shownWhenRequested !== undefined && !before.has(message.id));
+};
+
+/**
+ * A page of history. `replace` drops what was shown, keeping messages being
+ * sent and, given `shownWhenRequested` (`state.messages` when the page was
+ * requested), those shown since: live ones that arrived while it loaded.
+ * Otherwise the page is merged in. `hasOlder` says whether there is more
+ * before it.
  */
 export function applyHistoryPage(
 	state: ThreadTimelineState,
@@ -334,18 +351,22 @@ export function applyHistoryPage(
 	{
 		replace = false,
 		hasOlder,
+		shownWhenRequested,
 	}: {
 		replace?: boolean;
 		hasOlder?: boolean;
+		/** `state.messages` when the page was requested; with `replace` */
+		shownWhenRequested?: readonly ChatMessage[];
 	} = {},
 ): ThreadTimelineState {
 	const own = page.filter(({ threadId }) => threadId === state.threadId);
+	const keepsShown = keepsAcrossReplace(shownWhenRequested);
 	const base = replace
 		? setMessages(
 				state,
 				state.messages.filter(
 					(message) =>
-						isPending(message) || own.some(({ id }) => id === message.id),
+						keepsShown(message) || own.some(({ id }) => id === message.id),
 				),
 			)
 		: state;
