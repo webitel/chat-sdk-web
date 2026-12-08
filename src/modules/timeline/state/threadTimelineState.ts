@@ -324,9 +324,24 @@ export function createTimelineState(threadId: string): ThreadTimelineState {
 }
 
 /**
- * A page of history. `replace` drops what was shown (keeping messages still
- * being sent); otherwise the page is merged in. `hasOlder` says whether there
- * is more before it.
+ * Whether `replace` keeps a shown message the page lacks: one the page could
+ * not have had yet. That is a message with no `seq` (unsent, or confirmed and
+ * waiting for its socket copy), or one newer than the page's newest — it came
+ * over the socket while the page loaded. With an empty page, every message
+ * shown is newer.
+ */
+const isNewerThanPage = (newestPageSeq: number | undefined) => {
+	return (message: ChatMessage) =>
+		message.seq === undefined ||
+		newestPageSeq === undefined ||
+		message.seq > newestPageSeq;
+};
+
+/**
+ * A page of history. `replace` drops what was shown, keeping what the page
+ * could not have had yet: messages being sent and those newer than the page
+ * (live ones that arrived while it loaded). Otherwise the page is merged in.
+ * `hasOlder` says whether there is more before it.
  */
 export function applyHistoryPage(
 	state: ThreadTimelineState,
@@ -340,12 +355,17 @@ export function applyHistoryPage(
 	} = {},
 ): ThreadTimelineState {
 	const own = page.filter(({ threadId }) => threadId === state.threadId);
+	let newestPageSeq: number | undefined;
+	for (const { seq } of own) {
+		newestPageSeq = laterSeq(newestPageSeq, seq);
+	}
+	const keepsShown = isNewerThanPage(newestPageSeq);
 	const base = replace
 		? setMessages(
 				state,
 				state.messages.filter(
 					(message) =>
-						isPending(message) || own.some(({ id }) => id === message.id),
+						keepsShown(message) || own.some(({ id }) => id === message.id),
 				),
 			)
 		: state;

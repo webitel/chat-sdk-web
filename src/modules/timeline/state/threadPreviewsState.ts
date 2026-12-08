@@ -1,4 +1,5 @@
 import type { MessageModel } from '../../messages/types/Message.types';
+import type { SocketThreadModel } from '../../socket/types/models/SocketThreadModel.types';
 import type { IThread } from '../../threads/types/Thread.types';
 import type { ChatMessage } from '../types/ChatMessage.types';
 import type {
@@ -43,6 +44,23 @@ export function toThreadPreview(
 			toNumber(thread.updatedAt) ?? 0,
 			lastMessage?.createdAt ?? 0,
 		),
+	};
+}
+
+/**
+ * A thread the socket announced (`ThreadCreated`): new, so nothing unread,
+ * ordered by when it was created. `undefined` when it is held already — a
+ * live message in it may have come first, and knows more.
+ */
+export function withCreatedThread(
+	thread: Pick<SocketThreadModel, 'id' | 'createdAt'>,
+	known?: ThreadPreview,
+): ThreadPreview | undefined {
+	if (known) return undefined;
+	return {
+		threadId: thread.id,
+		unreadCount: 0,
+		updatedAt: thread.createdAt ?? 0,
 	};
 }
 

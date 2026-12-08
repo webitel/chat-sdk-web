@@ -497,13 +497,22 @@ class ChatsSocketClient implements IChatsSocketClient {
 		return true;
 	}
 
+	/**
+	 * A subscriber that throws is logged and does not affect the others: the
+	 * SDK's own stores (timeline, previews, typing) listen on the same events.
+	 */
 	onMessage(
 		event: ChatsSocketMessage,
 		callback: IChatsSocketClientEventSubscriber,
 	): ChatsSocketUnsubscribe {
-		this.emitter.on(event, callback);
+		const handler = (payload: unknown) => {
+			notifySafely(() => {
+				callback(payload);
+			});
+		};
+		this.emitter.on(event, handler);
 		return () => {
-			this.emitter.off(event, callback);
+			this.emitter.off(event, handler);
 		};
 	}
 
@@ -530,13 +539,19 @@ class ChatsSocketClient implements IChatsSocketClient {
 		};
 	}
 
+	/** A subscriber that throws is logged and does not affect the others. */
 	onState(
 		state: ChatsSocketConnectionStatus,
 		callback: IChatsSocketClientStateSubscriber,
 	): ChatsSocketUnsubscribe {
-		this.stateEmitter.on(state, callback);
+		const handler: IChatsSocketClientStateSubscriber = (payload) => {
+			notifySafely(() => {
+				callback(payload);
+			});
+		};
+		this.stateEmitter.on(state, handler);
 		return () => {
-			this.stateEmitter.off(state, callback);
+			this.stateEmitter.off(state, handler);
 		};
 	}
 

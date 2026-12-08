@@ -105,6 +105,33 @@ describe('createThreadTimeline', () => {
 		expect(listener).toHaveBeenCalled();
 	});
 
+	it('keeps a live message that arrives while the first page loads', async () => {
+		const { timeline, socket, fetchMessageHistory } = setup();
+		let respond: (result: MessageHistorySearchResult) => void = () => {};
+		fetchMessageHistory.mockReturnValueOnce(
+			new Promise((resolve) => {
+				respond = resolve;
+			}),
+		);
+
+		const loading = timeline.load();
+		socket.emit(ChatsSocketMessage.ThreadMessage, socketMessage('m-3', 3));
+		// the page was read on the server before m-3 was sent
+		respond({
+			items: [
+				restMessage('m-2', 2),
+				restMessage('m-1', 1),
+			],
+		} as unknown as MessageHistorySearchResult);
+		await loading;
+
+		expect(ids(timeline)).toEqual([
+			'm-1',
+			'm-2',
+			'm-3',
+		]);
+	});
+
 	it('keeps the same snapshot while nothing changes', async () => {
 		const { timeline } = setup([
 			restMessage('m-1', 1),

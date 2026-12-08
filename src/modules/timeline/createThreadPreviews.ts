@@ -3,6 +3,7 @@ import { ChatsSocketMessage } from '../socket/enums/ChatsSocketMessage.enum';
 import { PageVisibilityWatcher } from '../socket/modules/pageVisibility/classes/PageVisibilityWatcher.class';
 import type {
 	ISocketMessage,
+	ISocketThread,
 	SocketMemberLeftEventPayload,
 	SocketMessageDeletedEventPayload,
 	SocketMessageEditedEventPayload,
@@ -15,6 +16,7 @@ import {
 	readsAll,
 	sortThreadIds,
 	toThreadPreview,
+	withCreatedThread,
 	withLastMessageChange,
 	withLiveMessage,
 } from './state/threadPreviewsState';
@@ -261,6 +263,23 @@ export function createThreadPreviews({
 		else applyRead(threadId, upToSeq);
 	};
 
+	/** the socket's thread is not a fetched one: no newest message, no unread count */
+	const onThreadCreated = (thread: ISocketThread) => {
+		if (!thread.id) return;
+		if (self) {
+			const memberId = findSelfMemberId(thread.members, self);
+			if (memberId) selfMembers.set(thread.id, memberId);
+		}
+		const next = withCreatedThread(thread, getThread(thread.id));
+		if (!next) return;
+		setThreads([
+			next,
+		]);
+		refetch({
+			counters: true,
+		});
+	};
+
 	const unsubscribes: ChatsSocketUnsubscribe[] = [
 		socket.onMessage(ChatsSocketMessage.ThreadMessage, (payload) =>
 			onThreadMessage(payload as ISocketMessage),
@@ -286,14 +305,9 @@ export function createThreadPreviews({
 		socket.onMessage(ChatsSocketMessage.MessageStatus, (payload) =>
 			onStatus(payload as SocketMessageStatusEventPayload),
 		),
-		socket.onMessage(ChatsSocketMessage.ThreadCreated, (payload) => {
-			seed([
-				payload as IThread,
-			]);
-			refetch({
-				counters: true,
-			});
-		}),
+		socket.onMessage(ChatsSocketMessage.ThreadCreated, (payload) =>
+			onThreadCreated(payload as ISocketThread),
+		),
 		socket.onMessage(ChatsSocketMessage.MemberLeft, (payload) => {
 			const { threadId, contactId } = payload as SocketMemberLeftEventPayload;
 			if (self?.id === undefined || contactId !== self.id) return;

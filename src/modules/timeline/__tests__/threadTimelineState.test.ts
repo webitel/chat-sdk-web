@@ -124,6 +124,75 @@ describe('history', () => {
 		]);
 	});
 
+	it('replace keeps live messages newer than the page: they arrived while it loaded', () => {
+		// the page was fetched up to m-2; m-3 came over the socket meanwhile
+		const shown = applySocketEvent(withHistory(chat('m-1', 1)), {
+			name: ChatsSocketMessage.ThreadMessage,
+			payload: socketMessage('m-3', 3),
+		});
+		const next = applyHistoryPage(
+			shown,
+			[
+				chat('m-1', 1),
+				chat('m-2', 2),
+			],
+			{
+				replace: true,
+			},
+		);
+
+		expect(ids(next)).toEqual([
+			'm-1',
+			'm-2',
+			'm-3',
+		]);
+	});
+
+	it('replace with an empty page keeps live messages: the thread had none when fetched', () => {
+		const shown = applySocketEvent(createTimelineState('t-1'), {
+			name: ChatsSocketMessage.ThreadMessage,
+			payload: socketMessage('m-1', 1),
+		});
+
+		expect(
+			ids(
+				applyHistoryPage(shown, [], {
+					replace: true,
+				}),
+			),
+		).toEqual([
+			'm-1',
+		]);
+	});
+
+	it('replace keeps a confirmed send still waiting for its socket copy', () => {
+		const sent = applyActionResult(
+			applyActionResult(withHistory(chat('m-1', 1)), {
+				action: 'send',
+				message: pending('local-1'),
+			}),
+			{
+				action: 'sent',
+				sendId: 'local-1',
+				messageId: 'm-9',
+			},
+		);
+		const next = applyHistoryPage(
+			sent,
+			[
+				chat('m-1', 1),
+			],
+			{
+				replace: true,
+			},
+		);
+
+		expect(ids(next)).toEqual([
+			'm-1',
+			'm-9',
+		]);
+	});
+
 	it('ignores messages of other threads', () => {
 		const state = withHistory(
 			chat('m-1', 1, {

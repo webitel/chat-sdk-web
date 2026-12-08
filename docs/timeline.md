@@ -386,4 +386,6 @@ they apply are the ones the timeline uses:
 - `replacedBy` removes a message, and other deletions leave a tombstone;
 - a reaction event replaces the whole bar;
 - read positions only move forward;
-- a server message replaces the unsent one with the same `sendId`.
+- a server message replaces the unsent one with the same `sendId`;
+- a page with `replace` keeps what it could not have had yet: unsent
+  messages, and live ones newer than the page that arrived while it loaded.

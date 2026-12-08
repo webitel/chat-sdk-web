@@ -75,6 +75,7 @@ export {
 	createChatsSocketClient,
 	type IChatsSocketClient, // what createChatsSocketClient returns
 	type ISocketMessage, // ThreadMessage payload: the message as the socket sends it
+	type ISocketThread, // ThreadCreated payload: the thread as the socket sends it
 	type SocketContactModel, // contact inside a SocketPeerModel
 	type SocketInteractiveCallbackEventPayload,
 	type SocketMemberAddedEventPayload,
@@ -88,12 +89,12 @@ export {
 	type SocketPeerModel, // sender / editor / member / typer in socket events
 	type SocketPeerRole,
 	type SocketResyncEventPayload,
+	type SocketThreadModel, // ISocketThread's fields: what ThreadCreated carries
 	type SocketThreadTagsChangedEventPayload,
 	type SocketThreadVariable,
 	type SocketTypingEventPayload,
 	type SocketVariablesEventPayload,
 	// type SocketMessageModel,
-	// type SocketThreadModel,
 } from './modules/socket';
 export {
 	createLeftThread, // builds an ILeftThread from a raw thread

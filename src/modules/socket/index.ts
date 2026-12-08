@@ -8,6 +8,7 @@ import { ChatsSocketConnectionStatus } from './enums/ChatsSocketConnectionStatus
 import { ChatsSocketMessage } from './enums/ChatsSocketMessage.enum';
 import type {
 	ISocketMessage,
+	ISocketThread,
 	SocketInteractiveCallbackEventPayload,
 	SocketMemberAddedEventPayload,
 	SocketMemberLeftEventPayload,
@@ -49,6 +50,7 @@ export {
 	createChatsSocketClient,
 	type IChatsSocketClient,
 	type ISocketMessage,
+	type ISocketThread,
 	type SocketContactModel,
 	type SocketInteractiveCallbackEventPayload,
 	type SocketMemberAddedEventPayload,
