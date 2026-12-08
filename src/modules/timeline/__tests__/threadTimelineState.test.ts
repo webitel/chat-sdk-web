@@ -124,9 +124,10 @@ describe('history', () => {
 		]);
 	});
 
-	it('replace keeps live messages newer than the page: they arrived while it loaded', () => {
-		// the page was fetched up to m-2; m-3 came over the socket meanwhile
-		const shown = applySocketEvent(withHistory(chat('m-1', 1)), {
+	it('replace keeps live messages that arrived while the page loaded', () => {
+		const requested = withHistory(chat('m-1', 1));
+		// the page was read up to m-2; m-3 came over the socket meanwhile
+		const shown = applySocketEvent(requested, {
 			name: ChatsSocketMessage.ThreadMessage,
 			payload: socketMessage('m-3', 3),
 		});
@@ -138,6 +139,7 @@ describe('history', () => {
 			],
 			{
 				replace: true,
+				shownWhenRequested: requested.messages,
 			},
 		);
 
@@ -149,7 +151,8 @@ describe('history', () => {
 	});
 
 	it('replace with an empty page keeps live messages: the thread had none when fetched', () => {
-		const shown = applySocketEvent(createTimelineState('t-1'), {
+		const requested = createTimelineState('t-1');
+		const shown = applySocketEvent(requested, {
 			name: ChatsSocketMessage.ThreadMessage,
 			payload: socketMessage('m-1', 1),
 		});
@@ -158,6 +161,7 @@ describe('history', () => {
 			ids(
 				applyHistoryPage(shown, [], {
 					replace: true,
+					shownWhenRequested: requested.messages,
 				}),
 			),
 		).toEqual([
@@ -165,7 +169,68 @@ describe('history', () => {
 		]);
 	});
 
-	it('replace keeps a confirmed send still waiting for its socket copy', () => {
+	it('replace drops messages shown before the request that the page lacks, newer ones too', () => {
+		// m-3 was removed on the server while the socket was down
+		const shown = withHistory(chat('m-1', 1), chat('m-2', 2), chat('m-3', 3));
+		const next = applyHistoryPage(
+			shown,
+			[
+				chat('m-1', 1),
+				chat('m-2', 2),
+			],
+			{
+				replace: true,
+				shownWhenRequested: shown.messages,
+			},
+		);
+
+		expect(ids(next)).toEqual([
+			'm-1',
+			'm-2',
+		]);
+	});
+
+	it('replace with an empty page drops what was shown before the request', () => {
+		const shown = withHistory(chat('m-1', 1));
+
+		expect(
+			ids(
+				applyHistoryPage(shown, [], {
+					replace: true,
+					shownWhenRequested: shown.messages,
+				}),
+			),
+		).toEqual([]);
+	});
+
+	it('replace keeps a send confirmed while the page loaded, still waiting for its socket copy', () => {
+		const requested = applyActionResult(withHistory(chat('m-1', 1)), {
+			action: 'send',
+			message: pending('local-1'),
+		});
+		const sent = applyActionResult(requested, {
+			action: 'sent',
+			sendId: 'local-1',
+			messageId: 'm-9',
+		});
+		const next = applyHistoryPage(
+			sent,
+			[
+				chat('m-1', 1),
+			],
+			{
+				replace: true,
+				shownWhenRequested: requested.messages,
+			},
+		);
+
+		expect(ids(next)).toEqual([
+			'm-1',
+			'm-9',
+		]);
+	});
+
+	it('replace drops a send confirmed before the request that the page lacks', () => {
 		const sent = applyActionResult(
 			applyActionResult(withHistory(chat('m-1', 1)), {
 				action: 'send',
@@ -184,12 +249,35 @@ describe('history', () => {
 			],
 			{
 				replace: true,
+				shownWhenRequested: sent.messages,
 			},
 		);
 
 		expect(ids(next)).toEqual([
 			'm-1',
-			'm-9',
+		]);
+	});
+
+	it('replace without shownWhenRequested keeps only unsent messages', () => {
+		const shown = applySocketEvent(withHistory(chat('m-1', 1)), {
+			name: ChatsSocketMessage.ThreadMessage,
+			payload: socketMessage('m-3', 3),
+		});
+
+		expect(
+			ids(
+				applyHistoryPage(
+					shown,
+					[
+						chat('m-1', 1),
+					],
+					{
+						replace: true,
+					},
+				),
+			),
+		).toEqual([
+			'm-1',
 		]);
 	});
 

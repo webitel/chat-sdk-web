@@ -324,24 +324,26 @@ export function createTimelineState(threadId: string): ThreadTimelineState {
 }
 
 /**
- * Whether `replace` keeps a shown message the page lacks: one the page could
- * not have had yet. That is a message with no `seq` (unsent, or confirmed and
- * waiting for its socket copy), or one newer than the page's newest — it came
- * over the socket while the page loaded. With an empty page, every message
- * shown is newer.
+ * Whether `replace` keeps a shown message the page lacks: one it could not
+ * have had yet. That is a message still being sent, or one shown since the
+ * page was requested (a live message, a send confirmed meanwhile). Anything
+ * shown before the request and missing from the page is gone on the server.
  */
-const isNewerThanPage = (newestPageSeq: number | undefined) => {
+const keepsAcrossReplace = (
+	shownWhenRequested: readonly ChatMessage[] | undefined,
+) => {
+	const before = new Set(shownWhenRequested?.map(({ id }) => id));
 	return (message: ChatMessage) =>
-		message.seq === undefined ||
-		newestPageSeq === undefined ||
-		message.seq > newestPageSeq;
+		isPending(message) ||
+		(shownWhenRequested !== undefined && !before.has(message.id));
 };
 
 /**
- * A page of history. `replace` drops what was shown, keeping what the page
- * could not have had yet: messages being sent and those newer than the page
- * (live ones that arrived while it loaded). Otherwise the page is merged in.
- * `hasOlder` says whether there is more before it.
+ * A page of history. `replace` drops what was shown, keeping messages being
+ * sent and, given `shownWhenRequested` (`state.messages` when the page was
+ * requested), those shown since: live ones that arrived while it loaded.
+ * Otherwise the page is merged in. `hasOlder` says whether there is more
+ * before it.
  */
 export function applyHistoryPage(
 	state: ThreadTimelineState,
@@ -349,17 +351,16 @@ export function applyHistoryPage(
 	{
 		replace = false,
 		hasOlder,
+		shownWhenRequested,
 	}: {
 		replace?: boolean;
 		hasOlder?: boolean;
+		/** `state.messages` when the page was requested; with `replace` */
+		shownWhenRequested?: readonly ChatMessage[];
 	} = {},
 ): ThreadTimelineState {
 	const own = page.filter(({ threadId }) => threadId === state.threadId);
-	let newestPageSeq: number | undefined;
-	for (const { seq } of own) {
-		newestPageSeq = laterSeq(newestPageSeq, seq);
-	}
-	const keepsShown = isNewerThanPage(newestPageSeq);
+	const keepsShown = keepsAcrossReplace(shownWhenRequested);
 	const base = replace
 		? setMessages(
 				state,

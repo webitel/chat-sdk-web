@@ -291,6 +291,8 @@ export function createThreadTimeline({
 		if (disposed) return;
 		const request = ++loadRequest;
 		setLoading(true, undefined);
+		// what the page may lack because it came after: shown from here on
+		const shownWhenRequested = state.messages;
 		try {
 			const { items, hasOlder } = await fetchPage(older);
 			if (request !== loadRequest) return;
@@ -298,6 +300,7 @@ export function createThreadTimeline({
 				applyHistoryPage(state, items, {
 					replace: !older,
 					hasOlder,
+					shownWhenRequested,
 				}),
 			);
 			ackFetched();

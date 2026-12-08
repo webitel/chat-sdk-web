@@ -732,6 +732,34 @@ describe('createThreadTimeline', () => {
 		});
 	});
 
+	it('a resync reload drops messages the server no longer has, newer ones too', async () => {
+		const { timeline, socket, fetchMessageHistory } = setup([
+			restMessage('m-1', 1),
+		]);
+		await timeline.load();
+		socket.emit(ChatsSocketMessage.ThreadMessage, socketMessage('m-2', 2));
+		// m-2 was removed on the server; the reload's page lacks it
+		fetchMessageHistory.mockResolvedValueOnce({
+			items: [
+				restMessage('m-1', 1),
+			],
+		} as unknown as MessageHistorySearchResult);
+		mockAxios(serviceConfig, 'post', {
+			cursor: 'cursor-5',
+			resync: true,
+		});
+
+		socket.emit(ChatsSocketMessage.Resync, {
+			cursor: 'cursor-0',
+		});
+
+		await vi.waitFor(() => {
+			expect(ids(timeline)).toEqual([
+				'm-1',
+			]);
+		});
+	});
+
 	it('drops a catch-up that lands after dispose', async () => {
 		const { timeline, fetchMessageHistory } = setup([
 			restMessage('m-1', 1),

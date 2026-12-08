@@ -63,7 +63,7 @@
 ### Fixes
 
 - FIX a socket subscriber that throws no longer keeps the next `onMessage` / `onState` subscribers of the same event from running. They were skipped, so one app handler's bug could stop the timeline, thread previews or typing from seeing the event
-- FIX `applyHistoryPage` with `replace` (the timeline's `load()`, reloads after `Resync`) keeps messages newer than the page: a live message that arrived while the page loaded was dropped until the next reload
+- FIX `applyHistoryPage` with `replace` (the timeline's `load()`, reloads after `Resync`) keeps messages shown since the page was requested: a live message that arrived while the page loaded was dropped until the next reload. Pass the new `shownWhenRequested` option (`state.messages` at request time) from your own store; without it only unsent messages are kept, as before
 - FIX `createThreadPreviews` orders a thread from `ThreadCreated` by its creation time (it sorted last), and leaves a thread already shown by a live message as it is
 - FIX the timeline shows who read what right after a reload: it starts from the thread's `readStates` (`fetchThreads` / `fetchThread`) instead of waiting for the next `MessageStatus`. A read position also counts as delivered when REST sends no `deliveredUpToSeq`. New `applyReadStates(state, readStates)` for your own store
 - FIX `ChatMessage` documents and images from history carry the storage file id (`fileId`), as the socket does; they carried the gateway's document id, so the same file had different ids on the two wires
