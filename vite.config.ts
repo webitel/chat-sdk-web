@@ -3,19 +3,6 @@ import { defineConfig } from 'vite';
 import dts from 'vite-plugin-dts';
 import pkg from './package.json' with { type: 'json' };
 
-// Runtime packages the consumer installs (`dependencies` + `peerDependencies`)
-// stay imports in dist/index.js, so the app gets one copy of each, deduped
-// with its own. `lodash/*` is aliased to `lodash-es/*` below, so match subpaths.
-// `@webitel/api-services` is a devDependency and is NOT listed: it ships
-// TypeScript sources only (its exports point at .ts files), so the parts we
-// use (transformers, case converters) are compiled into dist/index.js.
-const externalPackages = [
-	...Object.keys(pkg.dependencies ?? {}),
-	...Object.keys(pkg.peerDependencies ?? {}),
-];
-const isExternal = (id: string) =>
-	externalPackages.some((name) => id === name || id.startsWith(`${name}/`));
-
 export default defineConfig({
 	plugins: [
 		vue({
@@ -32,10 +19,9 @@ export default defineConfig({
 			exclude: [
 				'src/**/__tests__/**',
 			],
-			// one dist/index.d.ts (API Extractor) instead of a .d.ts per source file
+			// one dist/index.d.ts with the api-services models inlined:
+			// consumers don't install @webitel/api-services
 			rollupTypes: true,
-			// inline the @webitel/api-services models our public types alias, so
-			// dist/index.d.ts does not import a package consumers do not install
 			bundledPackages: [
 				'@webitel/api-services',
 			],
@@ -51,13 +37,17 @@ export default defineConfig({
 			fileName: 'index',
 		},
 		rollupOptions: {
-			external: isExternal,
+			// the app installs these: import them, don't bundle them (subpaths too)
+			external: Object.keys({
+				...pkg.dependencies,
+				...pkg.peerDependencies,
+			}).map((name) => new RegExp(`^${name}(/|$)`)),
 		},
 	},
 	resolve: {
+		// lodash/isEqual → lodash-es/isEqual.js: lodash-es has no `exports` map,
+		// so Node's ESM loader needs the extension
 		alias: [
-			// src imports `lodash/<fn>`; ship `lodash-es/<fn>.js`. lodash-es has no
-			// `exports` map, so Node's ESM loader needs the file extension.
 			{
 				find: /^lodash\/(.+)$/,
 				replacement: 'lodash-es/$1.js',
