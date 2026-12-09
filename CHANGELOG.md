@@ -1,5 +1,11 @@
 # `@webitel/chat-web-sdk` Changelog
 
+## [Unreleased]
+
+### Fixes
+
+- FIXED `toChatMessage` dropped `width` / `height` from REST history images, so a client could not reserve an image's box before it loads. `ChatMessageImage` has them as optional pixel sizes; socket images still come without them
+
 ## [0.0.25] - 2026-12-09
 
 ### Breaking changes
