@@ -1,6 +1,6 @@
 # `@webitel/chat-web-sdk` Changelog
 
-## [Unreleased]
+## [0.0.25] - 2026-12-09
 
 ### Breaking changes
 
