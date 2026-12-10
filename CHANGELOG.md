@@ -1,5 +1,11 @@
 # `@webitel/chat-web-sdk` Changelog
 
+## [0.0.26] - 2026-12-11
+
+### Fixes
+
+- FIX thread list paging: `threadsService.fetchThreads` (`GET /v1/threads`) sends `cursorId` / `cursorValue` as the gateway's dotted `cursor.id` / `cursor.value`. They went out as `cursor_id` / `cursor_value`, which the gateway ignores, so every page came back as the first one
+
 ## [0.0.25] - 2026-12-09
 
 ### Breaking changes
