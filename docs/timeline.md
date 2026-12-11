@@ -143,7 +143,7 @@ member's `role` and contact are on `message.sender` for finer labels.
 | `discardUnsent(id)` | removes a message the server never got (`sending` / `failed`, still under its `sendId`); one on the server stays: retry it |
 | `edit(id, body)` / `delete(id)` / `react(id, emoji)` | through the API; the result shows from the response, even if the socket never echoes the caller's own action. `react(id, '')` clears. `delete` is best-effort: a message the server skipped (not in `deletedIds`) stays, and the promise still resolves |
 | `answerInteractive(id, { buttonCode, callbackData? })` | presses a button of an interactive message; shown as its `interactiveAnswer` |
-| `markRead()` | reads the thread up to its newest message; sent once per newest message |
+| `markRead()` | reads the thread up to its newest message. Sends nothing when no message of someone else is past the caller's read position (the thread's `readStates`, with `self`, or what this timeline already marked), so it is safe to call on every render or focus. A failed read is not sent again for the same message: a newer message or a catch-up allows the next try |
 | `catchUp(cursor?)` | `fetchUpdates` from the last cursor seen, merged in; a full reload when the server says `resync`, when there is no cursor yet, or when `fetchUpdates` fails. Runs by itself on `Resync` and after the socket reconnects |
 | `dispose()` | stops listening to the socket; later events change nothing |
 
