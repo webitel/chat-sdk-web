@@ -1,5 +1,15 @@
 # `@webitel/chat-web-sdk` Changelog
 
+## [Unreleased]
+
+### New features
+
+- ADDED `accountService.issueToken(params, { headers? })` — `POST /v1/auth/token`: a new token from the app's `clientId` and the end user's `identity` (a guest, e.g. a site widget), or from a `refreshToken`. Returns `{ token: { accessToken, expiresIn, refreshToken? }, contact, … }`. Sent without the config's token getter and `X-Webitel-Access`, so the getter can wait for it. `AccountTokenParams`, `AccountTokenOptions` types re-exported from the package root
+
+### Internals
+
+- TEST `issueToken` posts snake_case keys with `identity.metadata` as given, skips the token getter and the config's axios instance, and camelCases the answer
+
 ## [0.0.26] - 2026-12-11
 
 ### Fixes
