@@ -152,3 +152,31 @@ await items[0].sendMessage({ body: 'Hello' });
 
 A contact's send methods address the message to the contact (`sub` / `iss`)
 rather than to a thread id.
+
+### A guest's token
+
+An app for end users (a chat widget on a site) gets its own token from the
+gateway: `issueToken` posts `POST /v1/auth/token` with the app's `clientId` and
+the end user's `identity`. Where the identity comes from (a portal login, a
+captcha) is the app's concern.
+
+```ts
+const accountService = createAccountService(serviceConfig);
+let auth = await accountService.issueToken(
+	{
+		clientId: 'your-app-client-id',
+		identity: { sub: visitorId, iss: 'https://your-site', name: 'Ann' },
+	},
+	{ headers: { 'X-Webitel-Device': deviceId } }, // optional
+);
+// auth.token: { accessToken, expiresIn, refreshToken? }; auth.contact: the guest
+
+// later, before it expires
+auth = await accountService.issueToken({ refreshToken: auth.token?.refreshToken });
+```
+
+`issueToken` goes out without the config's token: its getter is not called
+(it may be waiting for this very token) and no `X-Webitel-Access` is sent. So
+the same `serviceConfig` can read the token `issueToken` returned:
+`accessToken: () => auth?.token?.accessToken`. `identity.metadata` is sent as
+given.

@@ -1,5 +1,7 @@
 export {
 	type AccountModel, // current auth / user payload from GET /v1/auth/token
+	type AccountTokenOptions, // issueToken: extra headers, e.g. X-Webitel-Device
+	type AccountTokenParams, // issueToken: clientId + identity, or a refreshToken
 	createAccountService,
 } from './modules/account';
 
