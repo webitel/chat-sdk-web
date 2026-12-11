@@ -63,6 +63,8 @@ export {
 	type MessageSetReactionParams,
 	type MessageSetReactionResponse,
 	type MessageUploadedFile, // a file already in storage, sent by its id
+	type MessageUploadOptions, // onProgress / signal for sends with files
+	type MessageUploadProgress, // { loaded, total } bytes of a send's files
 } from './modules/messages';
 export {
 	type ChatsSocketAckTarget, // what socket.ack() confirms

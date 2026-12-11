@@ -635,6 +635,34 @@ describe('createThreadTimeline', () => {
 		});
 	});
 
+	it("passes the files' upload options to the thread's send", async () => {
+		const { timeline, sendMessage } = setup();
+		await timeline.load();
+		const onProgress = vi.fn();
+		const { signal } = new AbortController();
+
+		await timeline.send(
+			{
+				body: 'file',
+			},
+			{
+				onProgress,
+				signal,
+			},
+		);
+
+		expect(sendMessage).toHaveBeenCalledWith(
+			{
+				body: 'file',
+			},
+			{
+				sendId: expect.any(String),
+				onProgress,
+				signal,
+			},
+		);
+	});
+
 	it('tells the thread previews it read the thread', async () => {
 		const socket = createFakeSocketClient();
 		const previews = {

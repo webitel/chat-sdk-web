@@ -25,7 +25,8 @@ const messagesService = createMessagesService(serviceConfig);
 
 ## Sending
 
-`sendMessage(params, { sendId? })` is on every peer (`IThread`, `IContact`).
+`sendMessage(params, { sendId?, onProgress?, signal? })` is on every peer
+(`IThread`, `IContact`).
 A message has an optional text `body` and at most one kind of
 `attachments`:
 
@@ -43,10 +44,33 @@ await thread.sendMessage({
 });
 ```
 
-- Files are uploaded to storage first, then sent as one message. Images go
-  out as a document message too: the gateway has no image endpoint
+- Files are uploaded first, then sent as one message. Images go out as a
+  document message too: the gateway has no image endpoint
   ([ADR 5](adr/0005-images-sent-as-documents.md)).
   An empty `files` rejects before anything is sent.
+- **Where files go**: with `mediaUrl` on the service config
+  ([setup](setup.md#configs)), to the IM gateway's media endpoint, one file
+  after another (`POST {mediaUrl}` opens an upload, `PUT {mediaUrl}?uploadId=…`
+  sends the bytes). It takes a guest's token, so an app for end users needs
+  it. Without `mediaUrl`, to `{baseUrl}/storage/file/{threadId}/upload`,
+  which takes a Webitel user's token only.
+- **`onProgress`** gets `{ loaded, total }` in bytes, all files of the send
+  together. **`signal`** (an `AbortSignal`) aborts the upload, and the send
+  if it has not gone out yet; the promise rejects. Sends without files
+  ignore both. The [timeline](timeline.md) takes them as
+  `timeline.send(params, { onProgress, signal })`; an aborted send shows as
+  `failed`.
+
+```ts
+const controller = new AbortController();
+await thread.sendMessage(
+	{ attachments: { type: MessageAttachmentType.Documents, files } },
+	{
+		onProgress: ({ loaded, total }) => (percent.value = (loaded / total) * 100),
+		signal: controller.signal, // controller.abort() on "cancel"
+	},
+);
+```
 - **`sendId`** is your own id for the send. The server's `ThreadMessage`
   echo carries it back, so you can replace an optimistic "sending…" bubble
   with the real message. The [timeline](timeline.md) does this for you.

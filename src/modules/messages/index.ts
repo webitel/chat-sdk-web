@@ -43,4 +43,6 @@ export type {
 	MessageSetReactionParams,
 	MessageSetReactionResponse,
 	MessageUploadedFile,
+	MessageUploadOptions,
+	MessageUploadProgress,
 } from './types/Message.types';

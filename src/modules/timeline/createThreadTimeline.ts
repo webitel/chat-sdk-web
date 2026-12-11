@@ -4,6 +4,7 @@ import type {
 	MessageSendContactParams,
 	MessageSendLocationParams,
 	MessageSendParams,
+	MessageUploadOptions,
 } from '../messages/types/Message.types';
 import type {
 	ChatsSocketUnsubscribe,
@@ -96,9 +97,13 @@ export interface IThreadTimeline {
 	/**
 	 * Sends a message: text, files, a reply (`replyToMessageId`). It shows at
 	 * once as `sending`, becomes the server's message when confirmed, or
-	 * `failed`; the promise rejects on failure.
+	 * `failed`; the promise rejects on failure. `upload` reports the files'
+	 * progress and can abort them (`signal`); an aborted send is `failed`.
 	 */
-	send: (params: MessageSendParams) => Promise<void>;
+	send: (
+		params: MessageSendParams,
+		upload?: MessageUploadOptions,
+	) => Promise<void>;
 	/** Sends a location, shown at once like `send`. */
 	sendLocation: (params: MessageSendLocationParams) => Promise<void>;
 	/** Sends a contact card, shown at once like `send`. */
@@ -108,9 +113,9 @@ export interface IThreadTimeline {
 	 * was, files included. One the server could not deliver is sent with
 	 * `retryOf`, its files by reference; the server then removes the old one.
 	 * Rejects for a message that is not `failed`, or of a kind the timeline
-	 * does not send (interactive, system).
+	 * does not send (interactive, system). `upload` as for `send`.
 	 */
-	retry: (messageId: string) => Promise<void>;
+	retry: (messageId: string, upload?: MessageUploadOptions) => Promise<void>;
 	/**
 	 * Removes a message the server never got (`sending` / `failed`, still
 	 * under its `sendId`).
@@ -345,7 +350,11 @@ export function createThreadTimeline({
 	/** what each unsent message was, by `sendId`, to send it again as it was */
 	const unsentSends = new Map<string, TimelineSend>();
 
-	const dispatch = (send: TimelineSend, sendId: string) => {
+	const dispatch = (
+		send: TimelineSend,
+		sendId: string,
+		upload?: MessageUploadOptions,
+	) => {
 		switch (send.kind) {
 			case 'location':
 				return thread.sendLocation(send.params, {
@@ -358,11 +367,15 @@ export function createThreadTimeline({
 			default:
 				return thread.sendMessage(send.params, {
 					sendId,
+					...upload,
 				});
 		}
 	};
 
-	const sendOptimistic = async (send: TimelineSend) => {
+	const sendOptimistic = async (
+		send: TimelineSend,
+		upload?: MessageUploadOptions,
+	) => {
 		if (disposed) return;
 		const sendId = nextSendId();
 		const { replyToMessageId } = send.params;
@@ -378,7 +391,7 @@ export function createThreadTimeline({
 			}),
 		);
 		try {
-			const response = await dispatch(send, sendId);
+			const response = await dispatch(send, sendId, upload);
 			unsentSends.delete(sendId);
 			if (response?.id) {
 				setState(
@@ -410,7 +423,7 @@ export function createThreadTimeline({
 		});
 	};
 
-	const retry = async (messageId: string) => {
+	const retry = async (messageId: string, upload?: MessageUploadOptions) => {
 		const message = state.messages.find(({ id }) => id === messageId);
 		if (message?.status !== 'failed') {
 			throw new Error(`Message ${messageId} has not failed`);
@@ -420,11 +433,11 @@ export function createThreadTimeline({
 			const send = message.sendId && unsentSends.get(message.sendId);
 			if (!send) throw new Error(`Message ${messageId} cannot be sent again`);
 			discardUnsent(messageId);
-			await sendOptimistic(send);
+			await sendOptimistic(send, upload);
 			return;
 		}
 		// the server has it but could not deliver it: it replaces it on retryOf
-		await sendOptimistic(toRetrySend(message));
+		await sendOptimistic(toRetrySend(message), upload);
 	};
 
 	const edit = async (messageId: string, body: string) => {
@@ -559,11 +572,14 @@ export function createThreadTimeline({
 		},
 		load,
 		loadOlder,
-		send: (params) =>
-			sendOptimistic({
-				kind: 'message',
-				params,
-			}),
+		send: (params, upload) =>
+			sendOptimistic(
+				{
+					kind: 'message',
+					params,
+				},
+				upload,
+			),
 		sendLocation: (params) =>
 			sendOptimistic({
 				kind: 'location',

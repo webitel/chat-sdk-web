@@ -8,11 +8,13 @@ import {
 import type {
 	MessageHistorySearchParams,
 	MessageHistorySearchRawResponse,
+	MessageMediaUploadedFile,
 	MessageSendDocumentRawResponse,
 	MessageSendDocumentRequest,
 	MessageSendTextParams,
 	MessageSendTextRawResponse,
 	MessageStorageUploadedFile,
+	MessageUploadOptions,
 } from '../types/Message.types';
 
 /**
@@ -34,9 +36,16 @@ interface IMessagesApiService {
 	uploadFiles: (
 		uploadKey: string,
 		file: File | readonly File[],
+		options?: MessageUploadOptions,
 	) => Promise<MessageStorageUploadedFile[]>;
+	uploadMediaFiles: (
+		mediaUrl: string,
+		files: readonly File[],
+		options?: MessageUploadOptions,
+	) => Promise<MessageMediaUploadedFile[]>;
 	sendDocumentMessage: (
 		params: MessageSendDocumentRequest,
+		options?: Pick<MessageUploadOptions, 'signal'>,
 	) => Promise<MessageSendDocumentRawResponse>;
 }
 
@@ -130,6 +139,7 @@ export const getMessagesService = ({
 	async function uploadFiles(
 		uploadKey: string,
 		file: File | readonly File[],
+		{ onProgress, signal }: MessageUploadOptions = {},
 	): Promise<MessageStorageUploadedFile[]> {
 		const formData = new FormData();
 
@@ -142,9 +152,21 @@ export const getMessagesService = ({
 			formData.append('file', item);
 		});
 
+		const total = filesList.reduce((sum, { size }) => sum + size, 0);
 		const response = await axiosInstance.post(
 			`/storage/file/${uploadKey}/upload`,
 			formData,
+			{
+				signal,
+				...(onProgress && {
+					// the multipart body is a little larger than the files: cap at their size
+					onUploadProgress: ({ loaded }: { loaded: number }) =>
+						onProgress({
+							loaded: Math.min(loaded, total),
+							total,
+						}),
+				}),
+			},
 		);
 		return applyTransform(response.data, [
 			snakeToCamelKeys(),
@@ -154,10 +176,75 @@ export const getMessagesService = ({
 	/**
 	 * @internal
 	 *
+	 * Uploads to the IM gateway's media endpoint, one file after another:
+	 * `POST {mediaUrl}` with `{ name }` opens an upload (`{ uploadId }`), then
+	 * `PUT {mediaUrl}?uploadId=…` sends the file's bytes and answers the stored
+	 * file (`{ fileId, name, mimeType, size }`).
+	 */
+	async function uploadMediaFiles(
+		mediaUrl: string,
+		files: readonly File[],
+		{ onProgress, signal }: MessageUploadOptions = {},
+	): Promise<MessageMediaUploadedFile[]> {
+		const total = files.reduce((sum, { size }) => sum + size, 0);
+		let done = 0;
+		const uploaded: MessageMediaUploadedFile[] = [];
+		for (const file of files) {
+			const created = await axiosInstance.post<{
+				uploadId?: string;
+			}>(
+				mediaUrl,
+				{
+					name: file.name,
+				},
+				{
+					signal,
+				},
+			);
+			const uploadId = created.data?.uploadId;
+			if (!uploadId) throw new Error(`No uploadId for ${file.name}`);
+			const response = await axiosInstance.put<
+				Partial<MessageMediaUploadedFile> & {
+					size?: number | string;
+				}
+			>(mediaUrl, file, {
+				params: {
+					uploadId,
+				},
+				signal,
+				...(onProgress && {
+					onUploadProgress: ({ loaded }: { loaded: number }) =>
+						onProgress({
+							loaded: done + Math.min(loaded, file.size),
+							total,
+						}),
+				}),
+			});
+			const { fileId, name, mimeType, size } = response.data ?? {};
+			if (!fileId) throw new Error(`No fileId for ${file.name}`);
+			uploaded.push({
+				fileId,
+				name: name ?? file.name,
+				mimeType: mimeType || file.type,
+				size: Number(size ?? file.size),
+			});
+			done += file.size;
+			onProgress?.({
+				loaded: done,
+				total,
+			});
+		}
+		return uploaded;
+	}
+
+	/**
+	 * @internal
+	 *
 	 * sendDocument message after files are uploaded to Storage.
 	 */
 	async function sendDocumentMessage(
 		params: MessageSendDocumentRequest,
+		{ signal }: Pick<MessageUploadOptions, 'signal'> = {},
 	): Promise<MessageSendDocumentRawResponse> {
 		const transformedParams = applyTransform(params, [
 			camelToSnakeKeys({
@@ -168,6 +255,9 @@ export const getMessagesService = ({
 		const response = await axiosInstance.post(
 			'/v1/messages/document',
 			transformedParams,
+			{
+				signal,
+			},
 		);
 		return applyTransform(response.data, [
 			snakeToCamelKeys({
@@ -181,6 +271,7 @@ export const getMessagesService = ({
 		getLeftThreadMessageHistory,
 		sendTextMessage,
 		uploadFiles,
+		uploadMediaFiles,
 		sendDocumentMessage,
 	};
 };

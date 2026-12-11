@@ -137,7 +137,7 @@ member's `role` and contact are on `message.sender` for finer labels.
 | --- | --- |
 | `load()` | the newest page, replacing what is shown (unsent messages stay) |
 | `loadOlder()` | the page before the oldest message; nothing when `hasOlder` is false |
-| `send(params)` | shown at once as `sending`, swapped for the server's message by `sendId`, or marked `failed` (the promise rejects). `replyToMessageId` makes it a reply, shown quoting the message on screen |
+| `send(params, upload?)` | shown at once as `sending`, swapped for the server's message by `sendId`, or marked `failed` (the promise rejects). `replyToMessageId` makes it a reply, shown quoting the message on screen. `upload` (`{ onProgress?, signal? }`) reports the files' progress and aborts them ([messages](messages.md#sending)) |
 | `sendLocation(params)` / `sendContact(params)` | a location or a contact card, shown at once like `send` |
 | `retry(id)` | sends a `failed` message again. One the server never got goes out as it was, files included; one it could not deliver goes out with `retryOf`, files by reference, and the server then replaces the old one (`replacedBy`). Rejects for a message that is not `failed`, or of a kind the timeline does not send (interactive, system) |
 | `discardUnsent(id)` | removes a message the server never got (`sending` / `failed`, still under its `sendId`); one on the server stays: retry it |

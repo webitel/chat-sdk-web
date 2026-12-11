@@ -1,5 +1,16 @@
 # `@webitel/chat-web-sdk` Changelog
 
+## [Unreleased]
+
+### New features
+
+- ADDED service config option `mediaUrl` (e.g. `https://your-host/im/media`): files of a send are uploaded to the IM gateway's media endpoint, one after another (`POST` opens an upload, `PUT ?uploadId=` sends the bytes), and sent by the ids it returns. It takes a guest's token; `{baseUrl}/storage/file/{key}/upload`, still used without `mediaUrl`, takes a Webitel user's token only
+- ADDED `onProgress` and `signal` on sends with files: `sendMessage(params, { sendId?, onProgress?, signal? })`, `messagesService.sendDocumentMessage` / `sendImageMessage` params, and `timeline.send(params, { onProgress?, signal? })` / `timeline.retry(id, { … })`. `onProgress` gets `{ loaded, total }` bytes over all files; `signal` aborts the upload and a send not yet gone out. `MessageUploadOptions`, `MessageUploadProgress` types re-exported from the package root
+
+### Internals
+
+- TEST media upload (an upload per file, progress over all files, a missing `uploadId`), storage upload progress and signal, a document send through `mediaUrl` by media ids, upload options routed to sends with files only, and the timeline passing them to the thread
+
 ## [0.0.26] - 2026-12-11
 
 ### Fixes

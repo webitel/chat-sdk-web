@@ -23,6 +23,9 @@ import { createServiceConfig, createSocketConfig } from '@webitel/chat-web-sdk';
 const serviceConfig = createServiceConfig({
 	baseUrl: 'https://your-host/api',
 	accessToken: () => auth.token,
+	// optional: upload files to the IM gateway's media endpoint, which also
+	// takes a guest's token (else to {baseUrl}/storage, Webitel users only)
+	mediaUrl: 'https://your-host/im/media',
 });
 
 // WebSocket: passed to createChatsSocketClient, together with serviceConfig
