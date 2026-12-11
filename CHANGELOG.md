@@ -7,9 +7,15 @@
 - ADDED service config option `mediaUrl` (`https://your-host/im/media`, or `/im/media` on `baseUrl`'s host): files of a send are uploaded to the IM gateway's media endpoint, one after another (`POST` opens an upload, `PUT ?uploadId=` sends the bytes), and sent by the ids it returns. It takes a guest's token; `{baseUrl}/storage/file/{key}/upload`, still used without `mediaUrl`, takes a Webitel user's token only
 - ADDED `onProgress` and `signal` on sends with files: `sendMessage(params, { sendId?, onProgress?, signal? })`, `messagesService.sendDocumentMessage` / `sendImageMessage` params, and `timeline.send(params, { onProgress?, signal? })` / `timeline.retry(id, { … })`. `onProgress` gets `{ loaded, total }` bytes over all files; `signal` aborts the upload and a send not yet gone out; a send already going out is not cancelled. `MessageUploadOptions`, `MessageUploadProgress` types re-exported from the package root
 
+### Fixes
+
+- FIXED `timeline.markRead()` no longer sends a read the server already has. It sent one after every reload (it ignored the thread's `readStates`) and, after a failed request, again on every call, so a backend that answers a repeated read with an error got a loop of failures. It now sends only for a message past the caller's read position (the thread's `readStates` with `self`, else what the timeline sent), never twice for the same one even after a failure, and moves the caller's own read position after success
+- FIXED `toChatMessage` dropped `width` / `height` from REST history images, so a client could not reserve an image's box before it loads. `ChatMessageImage` has them as optional pixel sizes; socket images still come without them
+
 ### Internals
 
 - TEST media upload (an upload per file, progress over all files, a missing `uploadId`, sizes and names the endpoint leaves out), `mediaUrl` resolution, storage upload progress and signal, a document send through `mediaUrl` by media ids, aborts before and after the upload, an aborted timeline send failing and sent again, upload options routed to sends with files only, and the timeline passing them to the thread
+- TEST `markRead` skips what the thread's read states already cover (also a read made on another tab or device, from the socket), reads a newer message once, and does not resend a failed read
 
 ## [0.0.26] - 2026-12-11
 

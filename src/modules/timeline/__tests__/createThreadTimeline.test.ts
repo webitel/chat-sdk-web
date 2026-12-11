@@ -707,6 +707,130 @@ describe('createThreadTimeline', () => {
 		]);
 	});
 
+	describe('markRead with the caller known (self)', () => {
+		const withSelf = ({
+			history,
+			readUpToSeq,
+			markRead = vi.fn(async () => {}),
+		}: {
+			history: MessageModel[];
+			readUpToSeq?: string;
+			markRead?: ReturnType<typeof vi.fn>;
+		}) => {
+			const socket = createFakeSocketClient();
+			const timeline = createThreadTimeline({
+				thread: {
+					id: 't-1',
+					serviceConfig,
+					fetchMessageHistory: vi.fn(async () => ({
+						items: history,
+					})),
+					markRead,
+					members: [
+						{
+							id: 'mem-me',
+							contact: {
+								id: 'c-me',
+							},
+						},
+					],
+					readStates: readUpToSeq
+						? [
+								{
+									memberId: 'mem-me',
+									readUpToSeq,
+								},
+							]
+						: [],
+				} as unknown as ThreadTimelineOptions['thread'],
+				socket,
+				self: {
+					id: 'c-me',
+				},
+			});
+			return {
+				timeline,
+				socket,
+				markRead,
+			};
+		};
+
+		it("sends nothing when the thread's read state already has the newest message", async () => {
+			const { timeline, markRead } = withSelf({
+				history: [
+					restMessage('m-2', 2),
+				],
+				readUpToSeq: '2',
+			});
+			await timeline.load();
+
+			await timeline.markRead();
+
+			expect(markRead).not.toHaveBeenCalled();
+		});
+
+		it('reads a newer message once, then moves its own read position', async () => {
+			const { timeline, socket, markRead } = withSelf({
+				history: [
+					restMessage('m-2', 2),
+				],
+				readUpToSeq: '2',
+			});
+			await timeline.load();
+			socket.emit(ChatsSocketMessage.ThreadMessage, socketMessage('m-3', 3));
+
+			await timeline.markRead();
+			await timeline.markRead();
+
+			expect(markRead).toHaveBeenCalledOnce();
+			expect(markRead).toHaveBeenCalledWith({
+				id: 'm-3',
+			});
+			expect(timeline.getSnapshot().readStates['mem-me']?.readUpToSeq).toBe(3);
+		});
+
+		it('sends nothing for a message the caller read elsewhere (another tab or device)', async () => {
+			const { timeline, socket, markRead } = withSelf({
+				history: [
+					restMessage('m-2', 2),
+				],
+				readUpToSeq: '2',
+			});
+			await timeline.load();
+			socket.emit(ChatsSocketMessage.ThreadMessage, socketMessage('m-3', 3));
+			socket.emit(ChatsSocketMessage.MessageStatus, {
+				threadId: 't-1',
+				status: 'read',
+				upToSeq: 3,
+				member: peer('mem-me'),
+			});
+
+			await timeline.markRead();
+
+			expect(markRead).not.toHaveBeenCalled();
+		});
+	});
+
+	it('does not send a failed read again, only a newer message', async () => {
+		const { timeline, socket, markRead } = setup([
+			restMessage('m-1', 1),
+		]);
+		markRead.mockRejectedValueOnce(new Error('500'));
+		await timeline.load();
+
+		await expect(timeline.markRead()).rejects.toThrow('500');
+		await timeline.markRead();
+		expect(markRead).toHaveBeenCalledOnce();
+
+		socket.emit(ChatsSocketMessage.ThreadMessage, socketMessage('m-2', 2));
+		await timeline.markRead();
+
+		expect(markRead).toHaveBeenCalledTimes(2);
+		expect(markRead).toHaveBeenLastCalledWith({
+			id: 'm-2',
+		});
+	});
+
 	it('tells the thread previews it read the thread', async () => {
 		const socket = createFakeSocketClient();
 		const previews = {
