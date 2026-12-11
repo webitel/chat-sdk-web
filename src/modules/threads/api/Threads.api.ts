@@ -22,9 +22,11 @@ interface IThreadsApiService {
 export const getThreadsService = ({
 	axiosInstance,
 }: ServiceConfig): IThreadsApiService => ({
-	getThreadsList: async (
-		params: ThreadSearchParams = {},
-	): Promise<ThreadSearchRawResult> => {
+	getThreadsList: async ({
+		cursorId,
+		cursorValue,
+		...params
+	}: ThreadSearchParams = {}): Promise<ThreadSearchRawResult> => {
 		// keys only: tag names and ids are sent as given; `fields` names
 		// response fields, written in camelCase like the rest of the SDK
 		const transformedParams = applyTransform(params, [
@@ -36,7 +38,12 @@ export const getThreadsService = ({
 		]);
 
 		const response = await axiosInstance.get('/v1/threads', {
-			params: transformedParams,
+			params: {
+				...(transformedParams as Record<string, unknown>),
+				// nested proto fields: the gateway reads them as dotted names
+				'cursor.id': cursorId,
+				'cursor.value': cursorValue,
+			},
 		});
 		return applyTransform(response.data, [
 			snakeToCamelKeys({
