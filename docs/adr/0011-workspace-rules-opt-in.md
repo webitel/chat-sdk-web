@@ -4,7 +4,7 @@ Date: 2026-12-11
 
 ## Status
 
-Accepted.
+Accepted. Implemented in #92.
 
 ## Context
 
