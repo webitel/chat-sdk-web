@@ -4,8 +4,9 @@
 
 ### Fixes
 
-- FIX `timeline.markRead()` no longer sends a read the server already has. It sent one after every reload (it ignored the thread's `readStates`) and, after a failed request, again on every call, so a backend that answers a repeated read with an error got a loop of failures. It now sends only for a message past the caller's read position (the thread's `readStates` with `self`, else what the timeline sent), never twice for the same one even after a failure, and moves the caller's own read position after success
-
+- FIXED `timeline.markRead()` no longer sends a read the server already has. It sent one after every reload (it ignored the thread's `readStates`) and, after a failed request, again on every call, so a backend that answers a repeated read with an error got a loop of failures. It now sends only for a message past the caller's read position (the thread's `readStates` with `self`, else what the timeline sent), never twice for the same one even after a failure, and moves the caller's own read position after success
+- FIXED `toChatMessage` dropped `width` / `height` from REST history images, so a client could not reserve an image's box before it loads. `ChatMessageImage` has them as optional pixel sizes; socket images still come without them
+ 
 ### Internals
 
 - TEST `markRead` skips what the thread's read states already cover (also a read made on another tab or device, from the socket), reads a newer message once, and does not resend a failed read
