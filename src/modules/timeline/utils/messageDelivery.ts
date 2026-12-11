@@ -42,8 +42,11 @@ export interface ChatDeliveryMember extends ChatSideMember {
  * - `'every-client'`: a Webitel workspace rule, opt-in. Only clients count
  *   (not operators or bots: `isContactCentreMember`): `read` once every
  *   client read it, `delivered` once every client got or read it, `sent`
- *   while no client is known. `thread` tells clients apart: its `members`,
- *   and the `member` its `readStates` still carry for members who left.
+ *   while no client is known. A client without a position has not got it.
+ *   `thread` tells clients apart: its `members`, and the `member` its
+ *   `readStates` still carry for members who left. A member with a position
+ *   that `thread` does not know (joined after it was fetched) counts as a
+ *   client until the thread is fetched again.
  *
  * `readBy` / `deliveredTo` list the same members under either rule.
  */
@@ -63,8 +66,11 @@ export type MessageDeliveryOptions =
 
 const NOBODY: readonly string[] = Object.freeze([]);
 
-/** the ids of the members `thread` knows to be clients, past members included */
-const clientIds = (
+/**
+ * The members `thread` knows of, by id: its `members`, and the `member` its
+ * `readStates` still carry for members who left.
+ */
+const knownMembers = (
 	thread: Extract<
 		MessageDeliveryOptions,
 		{
@@ -79,25 +85,36 @@ const clientIds = (
 	for (const member of thread.members ?? []) {
 		if (member.id) members.set(member.id, member);
 	}
-	const ids = new Set<string>();
-	for (const [id, member] of members) {
-		if (!isContactCentreMember(member)) ids.add(id);
-	}
-	return ids;
+	return members;
 };
 
 /**
- * `status` under the `'every-client'` rule: over `others` (the members with a
- * position, sender and caller excluded) that are clients
+ * `status` under the `'every-client'` rule. The clients are the members
+ * `known` that are not contact-centre, and any member with a position that
+ * `known` does not have (one who joined after the thread was fetched): such a
+ * member may be a client, so it is not left out. A client without a position
+ * has not got the message. The sender and the caller (`excluded`) never count.
  */
 const everyClientStatus = (
-	clients: ReadonlySet<string>,
-	others: readonly string[],
+	known: ReadonlyMap<string, ChatDeliveryMember>,
+	positioned: readonly string[],
+	excluded: ReadonlySet<string | undefined>,
 	readBy: readonly string[],
 	deliveredTo: readonly string[],
 ): MessageDeliveryStatus => {
-	const counted = others.filter((memberId) => clients.has(memberId));
-	if (!counted.length) return 'sent';
+	const clients = new Set<string>();
+	for (const [memberId, member] of known) {
+		if (!excluded.has(memberId) && !isContactCentreMember(member)) {
+			clients.add(memberId);
+		}
+	}
+	for (const memberId of positioned) {
+		if (!known.has(memberId)) clients.add(memberId);
+	}
+	if (!clients.size) return 'sent';
+	const counted = [
+		...clients,
+	];
 	if (counted.every((memberId) => readBy.includes(memberId))) return 'read';
 	if (counted.every((memberId) => deliveredTo.includes(memberId))) {
 		return 'delivered';
@@ -161,8 +178,12 @@ export function getMessageDelivery(
 	let status: MessageDeliveryStatus;
 	if (options.rule === 'every-client') {
 		status = everyClientStatus(
-			clientIds(options.thread),
+			knownMembers(options.thread),
 			others,
+			new Set([
+				senderId,
+				selfMemberId,
+			]),
 			readBy,
 			deliveredTo,
 		);

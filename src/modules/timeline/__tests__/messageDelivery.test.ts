@@ -422,16 +422,106 @@ describe("getMessageDelivery with the 'every-client' rule", () => {
 		expect(statusOf(own(3), t)).toBe('read');
 	});
 
-	it('does not count a read state whose member is not known', () => {
+	it('waits for a client the thread lists but who has no position yet', () => {
+		const second = {
+			id: 'm-client-2',
+			contact: {
+				name: 'Bob',
+				type: 'viber',
+			},
+			role: 'ROLE_MEMBER' as const,
+		};
 		const t = thread({
+			members: [
+				operator,
+				client,
+				second,
+			],
 			readStates: [
 				{
-					memberId: 'm-stranger',
-					readUpToSeq: '9',
+					memberId: client.id,
+					deliveredUpToSeq: '10',
+					readUpToSeq: '10',
 				},
 			],
 		});
-		expect(statusOf(own(3), t)).toBe('sent');
+		expect(statusOf(own(5), t)).toBe('sent');
+	});
+
+	it('counts a member the thread does not know (joined after it was fetched) as a client', () => {
+		const t = thread({
+			readStates: [
+				{
+					memberId: client.id,
+					deliveredUpToSeq: '10',
+					readUpToSeq: '10',
+				},
+			],
+		});
+		const withNewcomer = (newcomer: {
+			deliveredUpToSeq?: number;
+			readUpToSeq?: number;
+		}) =>
+			getMessageDelivery(
+				{
+					readStates: {
+						...toReadStates(t),
+						'm-newcomer': newcomer,
+					},
+					selfMemberId: operator.id,
+				},
+				own(5),
+				{
+					rule: 'every-client',
+					thread: t,
+				},
+			).status;
+
+		expect(
+			withNewcomer({
+				deliveredUpToSeq: 0,
+			}),
+		).toBe('sent');
+		expect(
+			withNewcomer({
+				deliveredUpToSeq: 5,
+			}),
+		).toBe('delivered');
+		expect(
+			withNewcomer({
+				readUpToSeq: 5,
+			}),
+		).toBe('read');
+	});
+
+	it('leaves the sender and the caller out, even when listed as clients', () => {
+		const t = thread({
+			members: [
+				operator,
+				client,
+			],
+		});
+		// a client's own message in the client's view: nobody else is a client
+		expect(
+			getMessageDelivery(
+				{
+					readStates: {
+						[operator.id]: {
+							readUpToSeq: 9,
+						},
+					},
+					selfMemberId: client.id,
+				},
+				workspaceMessage({
+					sender: client,
+					seq: 5,
+				}),
+				{
+					rule: 'every-client',
+					thread: t,
+				},
+			).status,
+		).toBe('sent');
 	});
 
 	it('keeps the same readBy / deliveredTo as the default rule', () => {

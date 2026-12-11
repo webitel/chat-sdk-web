@@ -71,5 +71,9 @@ text and tone) stays in ui-chats: those are a UI's choices, not chat rules.
   workspace's earlier chat and is not confirmed by the backend for the IM
   services (WS-218). It is one constant: if the backend marks Webitel users
   another way, only it changes.
-- With `'every-client'`, a client counts once they have a read position; a
-  read state's `member` keeps a client who left counted.
+- With `'every-client'`, every client counts, with or without a read
+  position; a read state's `member` keeps a client who left counted. A
+  member the given thread does not know counts as a client, so a message
+  never shows read before a client who just joined has read it; the cost is
+  that an operator who just joined holds the status back until the thread is
+  fetched again.

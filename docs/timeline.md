@@ -169,9 +169,13 @@ they are in the SDK: [ADR 11](adr/0011-workspace-rules-opt-in.md).
 for a Webitel user; the backend has not confirmed it for the IM services
 (WS-218).
 
-With `rule: 'every-client'`, `getMessageDelivery` counts only the members
-with a read position that are clients. `thread` tells them apart: its
-`members`, and the `member` its `readStates` carry for members who left.
+With `rule: 'every-client'`, `getMessageDelivery` counts only clients,
+the sender and the caller left out. `thread` tells them apart: its
+`members`, and the `member` its `readStates` carry for members who left. A
+client without a read position has not received the message. A member
+with a position that `thread` does not know (joined after it was fetched)
+counts as a client: it may be one. Fetch the thread again on `MemberAdded`
+to tell.
 
 | `status` | When |
 | --- | --- |
