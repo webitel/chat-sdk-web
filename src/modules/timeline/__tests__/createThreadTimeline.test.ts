@@ -716,6 +716,27 @@ describe('createThreadTimeline', () => {
 			});
 			expect(timeline.getSnapshot().readStates['mem-me']?.readUpToSeq).toBe(3);
 		});
+
+		it('sends nothing for a message the caller read elsewhere (another tab or device)', async () => {
+			const { timeline, socket, markRead } = withSelf({
+				history: [
+					restMessage('m-2', 2),
+				],
+				readUpToSeq: '2',
+			});
+			await timeline.load();
+			socket.emit(ChatsSocketMessage.ThreadMessage, socketMessage('m-3', 3));
+			socket.emit(ChatsSocketMessage.MessageStatus, {
+				threadId: 't-1',
+				status: 'read',
+				upToSeq: 3,
+				member: peer('mem-me'),
+			});
+
+			await timeline.markRead();
+
+			expect(markRead).not.toHaveBeenCalled();
+		});
 	});
 
 	it('does not send a failed read again, only a newer message', async () => {

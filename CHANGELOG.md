@@ -8,7 +8,7 @@
 
 ### Internals
 
-- TEST `markRead` skips what the thread's read states already cover, reads a newer message once, and does not resend a failed read
+- TEST `markRead` skips what the thread's read states already cover (also a read made on another tab or device, from the socket), reads a newer message once, and does not resend a failed read
 
 ## [0.0.26] - 2026-12-11
 
