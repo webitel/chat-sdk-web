@@ -5,15 +5,37 @@ import { getMessagesService } from '../api/Messages.api';
 import type {
 	MessageSendDocumentParams,
 	MessageSendDocumentRawResponse,
+	MessageUploadOptions,
 } from '../types/Message.types';
 import { resolveUploadKey } from './resolveUploadKey';
+
+/** rejects like axios does for an aborted request */
+const throwIfAborted = (signal: AbortSignal | undefined) => {
+	if (signal?.aborted) {
+		throw signal.reason ?? new DOMException('Aborted', 'AbortError');
+	}
+};
 
 const sendDocumentMessage = async (
 	config: ServiceConfig,
 	params: MessageSendDocumentParams,
 ): Promise<MessageSendDocumentRawResponse> => {
-	const { files, uploaded, body, ...rest } = params;
+	const { files, uploaded, body, onProgress, signal, ...rest } = params;
 	const messagesService = getMessagesService(config);
+	// passed on only when given, so a plain send calls exactly as before
+	const uploadOptions:
+		| [
+				MessageUploadOptions,
+		  ]
+		| [] =
+		onProgress || signal
+			? [
+					{
+						onProgress,
+						signal,
+					},
+				]
+			: [];
 
 	// files already in storage go by reference: nothing to upload
 	if (uploaded) {
@@ -22,6 +44,7 @@ const sendDocumentMessage = async (
 				'At least one file is required to send a document message',
 			);
 		}
+		throwIfAborted(signal);
 		return messagesService.sendDocumentMessage({
 			...rest,
 			body,
@@ -32,21 +55,41 @@ const sendDocumentMessage = async (
 	}
 
 	const filesArr = castArray(files);
-	const uploadKey = resolveUploadKey(rest.to);
 
 	if (filesArr.length === 0) {
 		throw new Error('At least one file is required to send a document message');
 	}
 
-	const uploadedFiles = await messagesService.uploadFiles(uploadKey, filesArr);
+	// the IM media endpoint when configured (takes a guest's token), else storage
+	const uploadedDocuments = config.mediaUrl
+		? (
+				await messagesService.uploadMediaFiles(
+					config.mediaUrl,
+					filesArr,
+					...uploadOptions,
+				)
+			).map((file) => ({
+				fileName: file.name,
+				id: file.fileId,
+				mimeType: file.mimeType,
+				sizeBytes: `${file.size}`,
+			}))
+		: (
+				await messagesService.uploadFiles(
+					resolveUploadKey(rest.to),
+					filesArr,
+					...uploadOptions,
+				)
+			).map((file) => ({
+				fileName: file.name,
+				id: `${file.id}`,
+				mimeType: file.mime,
+				sizeBytes: `${file.size}`,
+			}));
 
-	const uploadedDocuments = uploadedFiles.map((file) => ({
-		fileName: file.name,
-		id: `${file.id}`,
-		mimeType: file.mime,
-		sizeBytes: `${file.size}`,
-	}));
-
+	// an abort stops a send that has not gone out; one already going out is
+	// not cancelled: the server may have it, and the outcome would be unknown
+	throwIfAborted(signal);
 	return messagesService.sendDocumentMessage({
 		...rest,
 		body,

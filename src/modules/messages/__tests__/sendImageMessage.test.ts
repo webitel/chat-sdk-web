@@ -22,6 +22,7 @@ beforeEach(() => {
 		getLeftThreadMessageHistory: vi.fn(),
 		sendTextMessage: vi.fn(),
 		uploadFiles: mockUploadFiles,
+		uploadMediaFiles: vi.fn(),
 		sendDocumentMessage: mockSendDocumentMessageApi,
 	});
 	mockUploadFiles.mockReset();

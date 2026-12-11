@@ -8,11 +8,13 @@ import {
 import type {
 	MessageHistorySearchParams,
 	MessageHistorySearchRawResponse,
+	MessageMediaUploadedFile,
 	MessageSendDocumentRawResponse,
 	MessageSendDocumentRequest,
 	MessageSendTextParams,
 	MessageSendTextRawResponse,
 	MessageStorageUploadedFile,
+	MessageUploadOptions,
 } from '../types/Message.types';
 
 /**
@@ -34,7 +36,13 @@ interface IMessagesApiService {
 	uploadFiles: (
 		uploadKey: string,
 		file: File | readonly File[],
+		options?: MessageUploadOptions,
 	) => Promise<MessageStorageUploadedFile[]>;
+	uploadMediaFiles: (
+		mediaUrl: string,
+		files: readonly File[],
+		options?: MessageUploadOptions,
+	) => Promise<MessageMediaUploadedFile[]>;
 	sendDocumentMessage: (
 		params: MessageSendDocumentRequest,
 	) => Promise<MessageSendDocumentRawResponse>;
@@ -130,6 +138,7 @@ export const getMessagesService = ({
 	async function uploadFiles(
 		uploadKey: string,
 		file: File | readonly File[],
+		{ onProgress, signal }: MessageUploadOptions = {},
 	): Promise<MessageStorageUploadedFile[]> {
 		const formData = new FormData();
 
@@ -142,13 +151,101 @@ export const getMessagesService = ({
 			formData.append('file', item);
 		});
 
+		const total = filesList.reduce((sum, { size }) => sum + size, 0);
 		const response = await axiosInstance.post(
 			`/storage/file/${uploadKey}/upload`,
 			formData,
+			{
+				signal,
+				...(onProgress && {
+					// the multipart body is larger than the files: scale it to their size
+					onUploadProgress: ({
+						loaded,
+						total: bodySize,
+					}: {
+						loaded: number;
+						total?: number;
+					}) =>
+						onProgress({
+							loaded: bodySize
+								? Math.round((loaded / bodySize) * total)
+								: Math.min(loaded, total),
+							total,
+						}),
+				}),
+			},
 		);
 		return applyTransform(response.data, [
 			snakeToCamelKeys(),
 		]) as MessageStorageUploadedFile[];
+	}
+
+	/**
+	 * @internal
+	 *
+	 * Uploads to the IM gateway's media endpoint, one file after another:
+	 * `POST {mediaUrl}` with `{ name }` opens an upload (`{ uploadId }`), then
+	 * `PUT {mediaUrl}?uploadId=…` sends the file's bytes and answers the stored
+	 * file (`{ fileId, name, mimeType, size }`).
+	 */
+	async function uploadMediaFiles(
+		mediaUrl: string,
+		files: readonly File[],
+		{ onProgress, signal }: MessageUploadOptions = {},
+	): Promise<MessageMediaUploadedFile[]> {
+		const total = files.reduce((sum, { size }) => sum + size, 0);
+		let done = 0;
+		const uploaded: MessageMediaUploadedFile[] = [];
+		for (const file of files) {
+			const created = await axiosInstance.post<{
+				uploadId?: string;
+			}>(
+				mediaUrl,
+				{
+					name: file.name,
+				},
+				{
+					signal,
+				},
+			);
+			const uploadId = created.data?.uploadId;
+			if (!uploadId) throw new Error(`No uploadId for ${file.name}`);
+			const response = await axiosInstance.put<
+				Partial<Omit<MessageMediaUploadedFile, 'size'>> & {
+					size?: number | string | null;
+				}
+			>(mediaUrl, file, {
+				params: {
+					uploadId,
+				},
+				signal,
+				...(onProgress && {
+					onUploadProgress: ({ loaded }: { loaded: number }) =>
+						onProgress({
+							loaded: done + Math.min(loaded, file.size),
+							total,
+						}),
+				}),
+			});
+			const { fileId, name, mimeType, size } = response.data ?? {};
+			if (!fileId) throw new Error(`No fileId for ${file.name}`);
+			const answeredSize = Number(size);
+			uploaded.push({
+				fileId: `${fileId}`,
+				name: name || file.name,
+				mimeType: mimeType || file.type,
+				size:
+					size != null && size !== '' && Number.isFinite(answeredSize)
+						? answeredSize
+						: file.size,
+			});
+			done += file.size;
+			onProgress?.({
+				loaded: done,
+				total,
+			});
+		}
+		return uploaded;
 	}
 
 	/**
@@ -181,6 +278,7 @@ export const getMessagesService = ({
 		getLeftThreadMessageHistory,
 		sendTextMessage,
 		uploadFiles,
+		uploadMediaFiles,
 		sendDocumentMessage,
 	};
 };

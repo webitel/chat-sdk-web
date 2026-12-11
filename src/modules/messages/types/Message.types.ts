@@ -48,6 +48,28 @@ interface MessageStorageUploadedFile {
 	shared: string;
 }
 
+/** One file as the IM media endpoint (`mediaUrl`) answers its upload. */
+interface MessageMediaUploadedFile {
+	fileId: string;
+	name: string;
+	mimeType: string;
+	size: number;
+}
+
+/** How far the files of a send are uploaded, in bytes, all files together. */
+interface MessageUploadProgress {
+	loaded: number;
+	total: number;
+}
+
+/** Upload options of a send with files; ignored by sends without them. */
+interface MessageUploadOptions {
+	/** Called as the files go out. */
+	onProgress?: (progress: MessageUploadProgress) => void;
+	/** Aborts the upload, and the send if it has not gone out yet. */
+	signal?: AbortSignal;
+}
+
 /**
  * Represents chat-web-sdk message interface: `MessageModel` + Message methods
  * @extends MessageModel
@@ -138,7 +160,8 @@ type MessageSendFiles =
  */
 type MessageSendDocumentParams = Omit<MessageSendDocumentRequest, 'documents'> &
 	Pick<Required<MessageSendDocumentRequest>, 'to'> &
-	MessageSendFiles & {
+	MessageSendFiles &
+	MessageUploadOptions & {
 		body?: string;
 	};
 
@@ -174,7 +197,7 @@ interface MessageSendParams {
  * Transport-level options for `sendMessage` that are independent of the
  * message payload itself.
  */
-interface MessageSendOptions {
+interface MessageSendOptions extends MessageUploadOptions {
 	sendId?: string;
 }
 
@@ -269,6 +292,7 @@ export type {
 	MessageHistorySearchResult,
 	MessageInteractiveCallbackParams,
 	MessageInteractiveCallbackResponse,
+	MessageMediaUploadedFile,
 	MessageModel,
 	MessagePeer,
 	MessageReadParams,
@@ -302,4 +326,6 @@ export type {
 	MessageSetReactionResponse,
 	MessageStorageUploadedFile,
 	MessageUploadedFile,
+	MessageUploadOptions,
+	MessageUploadProgress,
 };

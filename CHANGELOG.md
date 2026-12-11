@@ -4,6 +4,8 @@
 
 ### New features
 
+- ADDED service config option `mediaUrl` (`https://your-host/im/media`, or `/im/media` on `baseUrl`'s host): files of a send are uploaded to the IM gateway's media endpoint, one after another (`POST` opens an upload, `PUT ?uploadId=` sends the bytes), and sent by the ids it returns. It takes a guest's token; `{baseUrl}/storage/file/{key}/upload`, still used without `mediaUrl`, takes a Webitel user's token only
+- ADDED `onProgress` and `signal` on sends with files: `sendMessage(params, { sendId?, onProgress?, signal? })`, `messagesService.sendDocumentMessage` / `sendImageMessage` params, and `timeline.send(params, { onProgress?, signal? })` / `timeline.retry(id, { … })`. `onProgress` gets `{ loaded, total }` bytes over all files; `signal` aborts the upload and a send not yet gone out; a send already going out is not cancelled. `MessageUploadOptions`, `MessageUploadProgress` types re-exported from the package root
 - ADDED `accountService.issueToken(params, { headers? })` — `POST /v1/auth/token`: a new token from the app's `clientId` and the end user's `identity` (a guest, e.g. a site widget), or from a `refreshToken`. Returns `{ token: { accessToken, expiresIn, refreshToken? }, contact, … }`. Sent without the config's token getter and `X-Webitel-Access`, so the getter can wait for it. `AccountTokenParams`, `AccountTokenOptions` types re-exported from the package root
 
 ### Fixes
@@ -13,6 +15,7 @@
 
 ### Internals
 
+- TEST media upload (an upload per file, progress over all files, a missing `uploadId`, sizes and names the endpoint leaves out), `mediaUrl` resolution, storage upload progress and signal, a document send through `mediaUrl` by media ids, aborts before and after the upload, an aborted timeline send failing and sent again, upload options routed to sends with files only, and the timeline passing them to the thread
 - TEST `issueToken` posts snake_case keys with `identity.metadata` as given, skips the token getter and the config's axios instance, and camelCases the answer
 - TEST `markRead` skips what the thread's read states already cover (also a read made on another tab or device, from the socket), reads a newer message once, and does not resend a failed read
 
