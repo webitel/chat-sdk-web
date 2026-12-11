@@ -143,6 +143,7 @@ export {
 	applyReadStates, // members' read positions from a thread or fetchUpdates
 	applySocketEvent,
 	applyUpdates,
+	type ChatDeliveryMember,
 	type ChatMemberChange, // who joined or left, from a membership system message
 	type ChatMessage, // one message shape for history and socket messages (ADR 6)
 	type ChatMessageDocument,
@@ -153,23 +154,31 @@ export {
 	type ChatMessageStatus,
 	type ChatMessageType,
 	type ChatNamedMember,
+	type ChatOwnerMember,
+	type ChatSideMember,
 	type ChatSystemMember,
 	ChatSystemMessageType, // system.type of membership messages: member_added, …
+	CONTACT_CENTRE_CONTACT_TYPE, // contact.type of a Webitel user (unconfirmed by BE, WS-218)
 	compareByLastMessage, // thread previews' default order: newest message first
 	createThreadPreviews, // each thread's newest message and unread count, for a thread list
 	createThreadTimeline, // one thread's messages kept up to date (ADR 6)
 	createThreadTyping, // who is typing in a thread, and a throttled notifyTyping
 	createTimelineState,
 	createTypingTracker, // who is typing in every thread, for a thread list
+	findNoticeMember, // the thread member a system message is about, contact included
 	getMessageAuthor, // system / self / bot / member: who a bubble is from
 	getMessageDelivery, // mine? sending / sent / delivered / read, and by whom
 	type IThreadPreviews,
 	type IThreadTimeline,
 	type IThreadTyping,
 	type ITypingTracker,
+	isContactCentreMember, // an operator or a bot, not a client (workspace rule, ADR 11)
+	isInternalThread, // every member speaks for the contact centre (workspace rule, ADR 11)
 	type MessageAuthor,
 	type MessageDelivery,
+	type MessageDeliveryOptions, // rule: 'any-member' (default) | 'every-client' (ADR 11)
 	type MessageDeliveryStatus,
+	type MessageOwnerContext,
 	type ThreadMemberReadState,
 	type ThreadPreview,
 	type ThreadPreviewsOptions,
@@ -189,6 +198,8 @@ export {
 	type TypingTrackerSnapshot,
 	toChatMessage,
 	toMemberChange, // the membership change a system message records
+	toMessageOwner, // { selfMemberId, members } → owner context matched by contact too
+	toReadStates, // a thread's read positions by member id, without a timeline
 } from './modules/timeline';
 
 export {

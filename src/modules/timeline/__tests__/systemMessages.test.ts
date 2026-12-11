@@ -1,7 +1,17 @@
 import { describe, expect, it } from 'vitest';
 
 import type { ChatMessage } from '../types/ChatMessage.types';
-import { ChatSystemMessageType, toMemberChange } from '../utils/systemMessages';
+import {
+	ChatSystemMessageType,
+	findNoticeMember,
+	toMemberChange,
+} from '../utils/systemMessages';
+import {
+	client,
+	colleague,
+	operator,
+	workspaceMessage,
+} from './helpers/workspace';
 
 const system = (type: string, metadata: Record<string, unknown>) =>
 	({
@@ -150,6 +160,155 @@ describe('toMemberChange', () => {
 				system: undefined,
 				type: 'text',
 			}),
+		).toBeUndefined();
+	});
+});
+
+describe('findNoticeMember', () => {
+	const members = [
+		operator,
+		colleague,
+		client,
+	];
+	const notice = (
+		type: string,
+		metadata: Record<string, unknown> | undefined,
+		sender: ChatMessage['sender'] = operator,
+	) =>
+		workspaceMessage({
+			sender,
+			system: {
+				type,
+				metadata,
+			},
+		});
+
+	it('finds the member a membership change names, from either key spelling', () => {
+		expect(
+			findNoticeMember(
+				notice('member_added', {
+					newMemberId: colleague.id,
+				}),
+				{
+					members,
+				},
+			),
+		).toBe(colleague);
+		expect(
+			findNoticeMember(
+				notice('member_removed', {
+					removed_member_id: colleague.id,
+				}),
+				{
+					members,
+				},
+			),
+		).toBe(colleague);
+	});
+
+	it('names the member who took a transferred thread over, not the one who handed it over', () => {
+		expect(
+			findNoticeMember(
+				notice('transferred', {
+					new_member_id: colleague.id,
+					transferred_member_id: operator.id,
+				}),
+				{
+					members,
+				},
+			),
+		).toBe(colleague);
+	});
+
+	it('does not credit the sender with a member the thread no longer lists', () => {
+		expect(
+			findNoticeMember(
+				notice('member_removed', {
+					removed_member_id: colleague.id,
+				}),
+				{
+					members: [
+						operator,
+						client,
+					],
+				},
+			),
+		).toBeUndefined();
+	});
+
+	it('keeps the sender when they are the member named (left on their own)', () => {
+		expect(
+			findNoticeMember(
+				notice(
+					'member_removed',
+					{
+						removed_member_id: colleague.id,
+					},
+					colleague,
+				),
+				{
+					members: [
+						operator,
+						client,
+					],
+				},
+			),
+		).toBe(colleague);
+	});
+
+	it('falls back to the sender for keys the backend does not write', () => {
+		expect(
+			findNoticeMember(
+				notice('member_added', {
+					actor_id: colleague.id,
+					memberId: colleague.id,
+				}),
+				{
+					members,
+				},
+			),
+		).toBe(operator);
+	});
+
+	it('takes the sender of a custom notice as the thread lists them, else as the message carries them', () => {
+		const listed = {
+			...operator,
+			contact: {
+				...operator.contact,
+				name: 'Alina T.',
+			},
+		};
+		expect(
+			findNoticeMember(notice('order_paid', undefined), {
+				members: [
+					listed,
+				],
+			}),
+		).toBe(listed);
+		expect(
+			findNoticeMember(notice('member_removed', undefined, colleague), {
+				members: [
+					operator,
+					client,
+				],
+			})?.contact?.name,
+		).toBe('Oleh Bondar');
+		expect(findNoticeMember(notice('order_paid', undefined))).toBe(operator);
+	});
+
+	it('names nobody for a notice without a sender or a known member', () => {
+		expect(
+			findNoticeMember(
+				workspaceMessage({
+					sender: undefined,
+					system: {
+						type: 'order_paid',
+					},
+				}),
+				{
+					members,
+				},
+			),
 		).toBeUndefined();
 	});
 });
