@@ -19,6 +19,10 @@ export interface ChatMessageImage {
 	readonly name?: string;
 	readonly mime?: string;
 	readonly url?: string;
+	/** in pixels; REST history has it, the socket does not send it */
+	readonly width?: number;
+	/** in pixels; REST history has it, the socket does not send it */
+	readonly height?: number;
 }
 
 export interface ChatMessageDocument {

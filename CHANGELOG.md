@@ -15,6 +15,12 @@
 
 - FIX `toChatMessage` reads a message with a `system` part as `type: 'system'` when its own `type` is missing or unknown (a REST message became `'unknown'`, a socket one kept its value), so `type === 'system'` alone tells a notice apart and `getMessageAuthor` returns `'system'` for it
 - FIX `getMessageDelivery`'s `deliveredTo` lists the members who read the message, as documented, even when their delivered position lags behind; `status` is unchanged
+- FIXED `timeline.markRead()` no longer sends a read the server already has. It sent one after every reload (it ignored the thread's `readStates`) and, after a failed request, again on every call, so a backend that answers a repeated read with an error got a loop of failures. It now sends only for a message past the caller's read position (the thread's `readStates` with `self`, else what the timeline sent), never twice for the same one even after a failure, and moves the caller's own read position after success
+- FIXED `toChatMessage` dropped `width` / `height` from REST history images, so a client could not reserve an image's box before it loads. `ChatMessageImage` has them as optional pixel sizes; socket images still come without them
+ 
+### Internals
+
+- TEST `markRead` skips what the thread's read states already cover (also a read made on another tab or device, from the socket), reads a newer message once, and does not resend a failed read
 
 ## [0.0.26] - 2026-12-11
 

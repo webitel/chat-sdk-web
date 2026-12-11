@@ -421,6 +421,44 @@ describe('toChatMessage', () => {
 		expect(message.deletedAt).toBe(1700000003000);
 	});
 
+	it('keeps the size of a REST image, so its box can be reserved before it loads', () => {
+		const message = toChatMessage({
+			...restMessage,
+			type: 3,
+			images: [
+				{
+					id: 'img-1',
+					fileId: 'f-2',
+					mime: 'image/png',
+					url: 'https://files/b.png',
+					width: 640,
+					height: 480,
+				},
+				{
+					fileId: 'f-3',
+					mime: 'image/png',
+					url: 'https://files/c.png',
+				},
+			],
+		} as MessageModel);
+
+		expect(message.images).toEqual([
+			{
+				id: 'f-2',
+				mime: 'image/png',
+				url: 'https://files/b.png',
+				width: 640,
+				height: 480,
+			},
+			{
+				id: 'f-3',
+				mime: 'image/png',
+				url: 'https://files/c.png',
+			},
+		]);
+		expect(Object.keys(message.images?.[1] ?? {})).not.toContain('width');
+	});
+
 	it('leaves out what the message does not have', () => {
 		const message = toChatMessage({
 			id: 'm-3',

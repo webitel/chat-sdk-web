@@ -126,7 +126,11 @@ export interface IThreadTimeline {
 		messageId: string,
 		params: MessageInteractiveCallbackParams,
 	) => Promise<void>;
-	/** Reads the thread up to its newest message; does nothing if already sent for it. */
+	/**
+	 * Reads the thread up to its newest message. Sends nothing when the
+	 * caller's read position already has it: the thread's `readStates` (with
+	 * `self`), or what this timeline marked, even if that request failed.
+	 */
 	markRead: () => Promise<void>;
 	/**
 	 * What changed since the last cursor seen, merged in; reloads when the
@@ -202,7 +206,8 @@ export function createThreadTimeline({
 	let updatesCursor: string | undefined;
 	/** a newer load makes an older one stale */
 	let loadRequest = 0;
-	let lastReadId: string | undefined;
+	/** the newest `seq` this timeline sent a read for, failed or not */
+	let markedReadSeq = 0;
 	/** the newest `seq` acked as delivered; live messages the socket acks itself */
 	let ackedSeq = 0;
 
@@ -486,17 +491,26 @@ export function createThreadTimeline({
 
 	const markRead = async () => {
 		const newest = newestSent();
-		if (disposed || !newest || newest.id === lastReadId) return;
-		lastReadId = newest.id;
-		try {
-			await thread.markRead({
-				id: newest.id,
-			});
-			previews?.applyRead(thread.id, newest.seq);
-		} catch (err) {
-			lastReadId = undefined;
-			throw err;
+		if (disposed || newest?.seq === undefined) return;
+		const ownReadSeq =
+			(selfMemberId && state.readStates[selfMemberId]?.readUpToSeq) || 0;
+		if (newest.seq <= Math.max(markedReadSeq, ownReadSeq)) return;
+		// kept on failure too: the same position is never sent twice
+		markedReadSeq = newest.seq;
+		await thread.markRead({
+			id: newest.id,
+		});
+		if (selfMemberId) {
+			setState(
+				applyReadStates(state, [
+					{
+						memberId: selfMemberId,
+						readUpToSeq: String(newest.seq),
+					},
+				]),
+			);
 		}
+		previews?.applyRead(thread.id, newest.seq);
 	};
 
 	const onTimelineEvent =
