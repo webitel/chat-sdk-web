@@ -52,10 +52,23 @@ export type {
 	TimelineActionResult,
 	TimelineSocketEvent,
 } from './types/ThreadTimelineState.types';
+export {
+	type ChatSideMember,
+	CONTACT_CENTRE_CONTACT_TYPE,
+	isContactCentreMember,
+	isInternalThread,
+} from './utils/contactCentre';
+export {
+	type ChatOwnerMember,
+	type MessageOwnerContext,
+	toMessageOwner,
+} from './utils/isOwnMessage';
 export { getMessageAuthor, type MessageAuthor } from './utils/messageAuthor';
 export {
+	type ChatDeliveryMember,
 	getMessageDelivery,
 	type MessageDelivery,
+	type MessageDeliveryOptions,
 	type MessageDeliveryStatus,
 } from './utils/messageDelivery';
 export {
@@ -63,6 +76,8 @@ export {
 	type ChatNamedMember,
 	type ChatSystemMember,
 	ChatSystemMessageType,
+	findNoticeMember,
 	toMemberChange,
 } from './utils/systemMessages';
 export { toChatMessage } from './utils/toChatMessage';
+export { toReadStates } from './utils/toReadStates';

@@ -97,6 +97,18 @@ A thread the caller has left (`ILeftThread`) has `fetchMessageHistory` too
 `GET /v1/threads/{id}/left_threads/messages`): the messages of the periods
 the caller was a member, with the same params except `cursorAround`.
 
+To show a history without a [timeline](timeline.md) (a closed chat), turn
+each item into a `ChatMessage` with `toChatMessage`, and the thread's read
+positions into a timeline's `readStates` with `toReadStates(thread)`:
+
+```ts
+import { getMessageDelivery, toChatMessage, toReadStates } from '@webitel/chat-web-sdk';
+
+const messages = page.items.map((item) => toChatMessage(item, { threadId: thread.id }));
+const readStates = toReadStates(thread);
+getMessageDelivery({ readStates, selfMemberId }, messages[0]);
+```
+
 ## Edit, delete, react, read
 
 | Message method | Service method | Endpoint | Others receive |

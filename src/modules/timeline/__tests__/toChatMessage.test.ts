@@ -130,6 +130,66 @@ describe('toChatMessage', () => {
 
 	it.each([
 		[
+			'missing',
+			undefined,
+		],
+		[
+			'0',
+			0,
+		],
+		[
+			'unknown',
+			42,
+		],
+	])('reads a REST message with a system part and a %s type as system', (_label, code) => {
+		const message = toChatMessage({
+			...restMessage,
+			type: code,
+			system: {
+				type: 'member_added',
+			},
+		});
+		expect(message.type).toBe('system');
+		expect(message.system).toEqual({
+			type: 'member_added',
+		});
+	});
+
+	it('keeps a known REST type next to a system part', () => {
+		expect(
+			toChatMessage({
+				...restMessage,
+				type: 1,
+				system: {
+					type: 'member_added',
+				},
+			}).type,
+		).toBe('text');
+	});
+
+	it.each([
+		[
+			'missing',
+			undefined,
+		],
+		[
+			'unknown',
+			'notice',
+		],
+	])('reads a socket message with a system part and a %s type as system', (_label, type) => {
+		const message = toChatMessage({
+			...socketMessage,
+			type: type as SocketMessageModel['type'],
+			system: {
+				type: 'member_removed',
+			},
+		});
+		expect(message.type).toBe('system');
+		expect(message.id).toBe(socketMessage.id);
+	});
+
+	it.each([
+		[
 			'never changed',
 			{
 				revisionCount: 0,

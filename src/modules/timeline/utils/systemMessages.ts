@@ -1,6 +1,7 @@
 import camelCase from 'lodash/camelCase';
 import mapKeys from 'lodash/mapKeys';
 
+import type { SocketPeerModel } from '../../socket/types/models/SocketPeerModel.types';
 import type { ChatMessage } from '../types/ChatMessage.types';
 import { omitUndefined } from './omitUndefined';
 
@@ -136,4 +137,44 @@ export const toMemberChange = (
 		default:
 			return undefined;
 	}
+};
+
+/**
+ * The thread member a system message is about, as the member itself (with
+ * its `contact`, for an avatar and a name), not the ids `toMemberChange`
+ * reads:
+ *
+ * - a membership change whose member is in `members`: that member (who
+ *   joined, who left, who took a transferred thread over);
+ * - one whose member is not in `members` (left, or joined after the thread
+ *   was fetched): the `sender` only when they are that member (they left on
+ *   their own), else `undefined`, so whoever made the change is not credited
+ *   with it;
+ * - any other system message (a custom flow notice): the `sender` as
+ *   `members` have them, else the `sender` as the message carries them (a
+ *   member who has left).
+ */
+export const findNoticeMember = <
+	Member extends {
+		readonly id?: string;
+	},
+>(
+	message: ChatMessage,
+	{
+		members = [],
+	}: {
+		members?: readonly Member[];
+	} = {},
+): Member | SocketPeerModel | undefined => {
+	const byId = (id: string | undefined) =>
+		id ? members.find((member) => member.id === id) : undefined;
+
+	const changedId = toMemberChange(message)?.member.id;
+	if (changedId) {
+		return (
+			byId(changedId) ??
+			(message.sender?.id === changedId ? message.sender : undefined)
+		);
+	}
+	return byId(message.sender?.id) ?? message.sender;
 };

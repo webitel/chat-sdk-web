@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { ChatMessage } from '../types/ChatMessage.types';
 import { getMessageAuthor } from '../utils/messageAuthor';
+import { toChatMessage } from '../utils/toChatMessage';
 import { peer } from './helpers/fixtures';
 
 const message = (extra: Partial<ChatMessage> = {}) =>
@@ -107,5 +108,25 @@ describe('getMessageAuthor', () => {
 				message(),
 			),
 		).toBe('member');
+	});
+
+	it('reads a REST system message of an unknown type code as system', () => {
+		expect(
+			getMessageAuthor(
+				state,
+				toChatMessage({
+					id: 'm-9',
+					threadId: 't-1',
+					seq: '9',
+					type: 0,
+					body: '',
+					createdAt: '1000',
+					sender: peer('me'),
+					system: {
+						type: 'member_removed',
+					},
+				}),
+			),
+		).toBe('system');
 	});
 });

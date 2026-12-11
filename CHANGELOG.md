@@ -2,8 +2,19 @@
 
 ## [Unreleased]
 
+### New features
+
+- ADDED `isContactCentreMember(member)` and `isInternalThread(members)` — opt-in Webitel workspace rules: an operator (`contact.type` `CONTACT_CENTRE_CONTACT_TYPE`, `'webitel'`, not yet confirmed by the backend) or a bot speaks for the contact centre; a thread whose every member does is internal. See ADR 11
+- ADDED `getMessageDelivery(state, message, { rule: 'every-client', thread })` — opt-in: `read` once every client read the message, `delivered` once every client received or read it, `sent` while no client is known. Clients are told apart by `thread.members` and the members `thread.readStates` carry, so a client who left still counts; a client without a read position has not received it, and a member the thread does not know (joined after it was fetched) counts as a client. Without `rule` the status is as before
+- ADDED `toMessageOwner({ selfMemberId, members })` — the owner context for `getMessageAuthor` / `getMessageDelivery` with the caller's contact from the thread's members, so a member id from an earlier membership still finds the caller's messages
+- ADDED `toReadStates(thread)` — a thread's read positions by member id, as a timeline snapshot's `readStates`, for a history shown without a timeline
+- ADDED `findNoticeMember(message, { members })` — the thread member a system message is about, `contact` included; never the sender for a member who is not in `members` unless the sender is that member
+- ADDED `MessageDeliveryOptions`, `MessageOwnerContext`, `ChatDeliveryMember`, `ChatOwnerMember`, `ChatSideMember` types — re-exported from the package root
+
 ### Fixes
 
+- FIX `toChatMessage` reads a message with a `system` part as `type: 'system'` when its own `type` is missing or unknown (a REST message became `'unknown'`, a socket one kept its value), so `type === 'system'` alone tells a notice apart and `getMessageAuthor` returns `'system'` for it
+- FIX `getMessageDelivery`'s `deliveredTo` lists the members who read the message, as documented, even when their delivered position lags behind; `status` is unchanged
 - FIXED `timeline.markRead()` no longer sends a read the server already has. It sent one after every reload (it ignored the thread's `readStates`) and, after a failed request, again on every call, so a backend that answers a repeated read with an error got a loop of failures. It now sends only for a message past the caller's read position (the thread's `readStates` with `self`, else what the timeline sent), never twice for the same one even after a failure, and moves the caller's own read position after success
 - FIXED `toChatMessage` dropped `width` / `height` from REST history images, so a client could not reserve an image's box before it loads. `ChatMessageImage` has them as optional pixel sizes; socket images still come without them
  

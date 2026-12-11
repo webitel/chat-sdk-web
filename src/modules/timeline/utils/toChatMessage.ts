@@ -33,6 +33,21 @@ const restMessageTypes: Record<number, ChatMessageType> = {
 	7: 'contact',
 };
 
+const knownTypes = new Set<ChatMessageType>(Object.values(restMessageTypes));
+
+/**
+ * The message's `type`, with a system part deciding a missing or unknown one:
+ * a message the server wrote is `system` even when its `type` is not, so
+ * `type === 'system'` alone tells a notice apart.
+ */
+const withSystemType = (
+	type: ChatMessageType | undefined,
+	system: unknown,
+): ChatMessageType => {
+	if (type !== undefined && knownTypes.has(type)) return type;
+	return system ? 'system' : (type ?? 'unknown');
+};
+
 type RawMember = MessageModel['sender'];
 
 const toContact = (
@@ -150,7 +165,7 @@ const fromSocket = (
 	threadId: message.threadId || threadId,
 	sendId: message.sendId,
 	seq: toNumber(message.seq),
-	type: message.type,
+	type: withSystemType(message.type, message.system),
 	body: message.body ?? '',
 	sender: message.sender,
 	createdAt: toNumber(message.createdAt) ?? 0,
@@ -173,7 +188,7 @@ const fromRest = (message: MessageModel, threadId: string): ChatMessage => ({
 	id: message.id,
 	threadId: message.threadId || threadId,
 	seq: toNumber(message.seq),
-	type: restMessageTypes[message.type ?? 0] ?? 'unknown',
+	type: withSystemType(restMessageTypes[message.type ?? 0], message.system),
 	body: message.body ?? '',
 	sender: toPeer(message.sender),
 	createdAt: toNumber(message.createdAt) ?? 0,
