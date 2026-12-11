@@ -697,27 +697,7 @@ describe('createThreadTimeline', () => {
 			expect(markRead).not.toHaveBeenCalled();
 		});
 
-		it("sends nothing when only the caller's own messages are past its read position", async () => {
-			const { timeline, markRead } = withSelf({
-				history: [
-					restMessage('m-1', 1),
-					{
-						...restMessage('m-2', 2),
-						sender: {
-							id: 'mem-me',
-						},
-					} as MessageModel,
-				],
-				readUpToSeq: '1',
-			});
-			await timeline.load();
-
-			await timeline.markRead();
-
-			expect(markRead).not.toHaveBeenCalled();
-		});
-
-		it('reads a newer message of someone else, then moves its own read position', async () => {
+		it('reads a newer message once, then moves its own read position', async () => {
 			const { timeline, socket, markRead } = withSelf({
 				history: [
 					restMessage('m-2', 2),
@@ -738,7 +718,7 @@ describe('createThreadTimeline', () => {
 		});
 	});
 
-	it('does not send a failed read again until a newer message arrives', async () => {
+	it('does not send a failed read again, only a newer message', async () => {
 		const { timeline, socket, markRead } = setup([
 			restMessage('m-1', 1),
 		]);

@@ -4,11 +4,11 @@
 
 ### Fixes
 
-- FIX `timeline.markRead()` no longer sends a read the server already has. It sent one after every reload (it ignored the thread's `readStates`) and, after a failed request, again on every call, so a backend that answers a repeated read with an error got a loop of failures. It now sends only when a message of someone else is past the caller's read position (with `self`; else what the timeline marked), moves the caller's own read position after success, and after a failure waits for a newer message or a catch-up
+- FIX `timeline.markRead()` no longer sends a read the server already has. It sent one after every reload (it ignored the thread's `readStates`) and, after a failed request, again on every call, so a backend that answers a repeated read with an error got a loop of failures. It now sends only for a message past the caller's read position (the thread's `readStates` with `self`, else what the timeline sent), never twice for the same one even after a failure, and moves the caller's own read position after success
 
 ### Internals
 
-- TEST `markRead` skips what the thread's read states already cover and the caller's own messages, reads a newer message once, and does not resend a failed read
+- TEST `markRead` skips what the thread's read states already cover, reads a newer message once, and does not resend a failed read
 
 ## [0.0.26] - 2026-12-11
 

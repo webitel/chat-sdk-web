@@ -27,7 +27,6 @@ import type {
 	TimelineSocketEvent,
 } from './types/ThreadTimelineState.types';
 import { findSelfMemberId } from './utils/findSelfMemberId';
-import { isOwnMessage } from './utils/isOwnMessage';
 import { isUnsent } from './utils/isUnsent';
 import { toChatMessage } from './utils/toChatMessage';
 import {
@@ -128,11 +127,9 @@ export interface IThreadTimeline {
 		params: MessageInteractiveCallbackParams,
 	) => Promise<void>;
 	/**
-	 * Reads the thread up to its newest message. Sends nothing when no message
-	 * of someone else is past the caller's read position: the thread's
-	 * `readStates` (with `self`), or what this timeline already marked. After
-	 * a failure, the same position is not sent again until a newer message
-	 * arrives or the timeline catches up.
+	 * Reads the thread up to its newest message. Sends nothing when the
+	 * caller's read position already has it: the thread's `readStates` (with
+	 * `self`), or what this timeline marked, even if that request failed.
 	 */
 	markRead: () => Promise<void>;
 	/**
@@ -209,10 +206,8 @@ export function createThreadTimeline({
 	let updatesCursor: string | undefined;
 	/** a newer load makes an older one stale */
 	let loadRequest = 0;
-	/** the newest `seq` this timeline marked read */
+	/** the newest `seq` this timeline sent a read for, failed or not */
 	let markedReadSeq = 0;
-	/** the `seq` whose read failed: not sent again until something changes */
-	let failedReadSeq: number | undefined;
 	/** the newest `seq` acked as delivered; live messages the socket acks itself */
 	let ackedSeq = 0;
 
@@ -330,7 +325,6 @@ export function createThreadTimeline({
 
 	const catchUp = async (cursor = updatesCursor) => {
 		if (disposed) return;
-		failedReadSeq = undefined;
 		if (!cursor) {
 			await load();
 			return;
@@ -495,52 +489,28 @@ export function createThreadTimeline({
 		);
 	};
 
-	/** where the caller has read up to: the server's position or our own */
-	const readUpToSeq = () =>
-		Math.max(
-			markedReadSeq,
-			(selfMemberId && state.readStates[selfMemberId]?.readUpToSeq) || 0,
-		);
-
 	const markRead = async () => {
 		const newest = newestSent();
 		if (disposed || newest?.seq === undefined) return;
-		const seq = newest.seq;
-		const readSeq = readUpToSeq();
-		const owner = {
-			selfMemberId,
-			self,
-		};
-		const unread = state.messages.some(
-			(message) =>
-				message.seq !== undefined &&
-				message.seq > readSeq &&
-				!isOwnMessage(owner, message),
-		);
-		if (!unread || seq === failedReadSeq) return;
-		const previousSeq = markedReadSeq;
-		markedReadSeq = seq;
-		try {
-			await thread.markRead({
-				id: newest.id,
-			});
-		} catch (err) {
-			markedReadSeq = previousSeq;
-			failedReadSeq = seq;
-			throw err;
-		}
-		failedReadSeq = undefined;
+		const ownReadSeq =
+			(selfMemberId && state.readStates[selfMemberId]?.readUpToSeq) || 0;
+		if (newest.seq <= Math.max(markedReadSeq, ownReadSeq)) return;
+		// kept on failure too: the same position is never sent twice
+		markedReadSeq = newest.seq;
+		await thread.markRead({
+			id: newest.id,
+		});
 		if (selfMemberId) {
 			setState(
 				applyReadStates(state, [
 					{
 						memberId: selfMemberId,
-						readUpToSeq: String(seq),
+						readUpToSeq: String(newest.seq),
 					},
 				]),
 			);
 		}
-		previews?.applyRead(thread.id, seq);
+		previews?.applyRead(thread.id, newest.seq);
 	};
 
 	const onTimelineEvent =
