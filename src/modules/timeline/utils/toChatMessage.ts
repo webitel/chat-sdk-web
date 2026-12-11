@@ -179,11 +179,16 @@ const fromRest = (message: MessageModel, threadId: string): ChatMessage => ({
 	createdAt: toNumber(message.createdAt) ?? 0,
 	editedAt: restEditedAt(message),
 	// the storage file id, as the socket sends it and a resend needs it
-	images: message.images?.map(({ id, fileId, mime, url }) => ({
-		id: fileId ?? id,
-		mime,
-		url,
-	})),
+	// width / height let a client reserve the image's box before it loads
+	images: message.images?.map(({ id, fileId, mime, url, width, height }) =>
+		omitUndefined({
+			id: fileId ?? id,
+			mime,
+			url,
+			width: toNumber(width),
+			height: toNumber(height),
+		}),
+	),
 	documents: message.documents?.map(
 		({ id, fileId, name, mime, size, url }) => ({
 			id: fileId ?? id,
