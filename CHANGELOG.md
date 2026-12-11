@@ -1,5 +1,21 @@
 # `@webitel/chat-web-sdk` Changelog
 
+## [Unreleased]
+
+### New features
+
+- ADDED `isContactCentreMember(member)` and `isInternalThread(members)` — opt-in Webitel workspace rules: an operator (`contact.type` `CONTACT_CENTRE_CONTACT_TYPE`, `'webitel'`, not yet confirmed by the backend) or a bot speaks for the contact centre; a thread whose every member does is internal. See ADR 11
+- ADDED `getMessageDelivery(state, message, { rule: 'every-client', thread })` — opt-in: `read` once every client read the message, `delivered` once every client received or read it, `sent` while no client is known. Clients are told apart by `thread.members` and the members `thread.readStates` carry, so a client who left still counts. Without `rule` the status is as before
+- ADDED `toMessageOwner({ selfMemberId, members })` — the owner context for `getMessageAuthor` / `getMessageDelivery` with the caller's contact from the thread's members, so a member id from an earlier membership still finds the caller's messages
+- ADDED `toReadStates(thread)` — a thread's read positions by member id, as a timeline snapshot's `readStates`, for a history shown without a timeline
+- ADDED `findNoticeMember(message, { members })` — the thread member a system message is about, `contact` included; never the sender for a member who is not in `members` unless the sender is that member
+- ADDED `MessageDeliveryOptions`, `MessageOwnerContext`, `ChatDeliveryMember`, `ChatOwnerMember`, `ChatSideMember` types — re-exported from the package root
+
+### Fixes
+
+- FIX `toChatMessage` reads a message with a `system` part as `type: 'system'` when its own `type` is missing or unknown (a REST message became `'unknown'`, a socket one kept its value), so `type === 'system'` alone tells a notice apart and `getMessageAuthor` returns `'system'` for it
+- FIX `getMessageDelivery`'s `deliveredTo` lists the members who read the message, as documented, even when their delivered position lags behind; `status` is unchanged
+
 ## [0.0.26] - 2026-12-11
 
 ### Fixes

@@ -97,7 +97,9 @@ const { mine, status, readBy } = getMessageDelivery(timeline.getSnapshot(), mess
   delivered to a member) when it has one, else `sent`, `delivered` once
   another member received it, `read` once another member read it. The
   sender and the caller are left out, so "read" always means someone else.
-- `readBy` / `deliveredTo`: those members' ids, for "read by 2 of 3".
+- `readBy` / `deliveredTo`: those members' ids, for "read by 2 of 3". A
+  member who read the message is in `deliveredTo` too, even when their
+  delivered position lags behind.
 
 It reads `readStates`, which the timeline keeps from the thread's read states,
 `MessageStatus` and catch-up; it works on your own store's state too, with
@@ -130,6 +132,64 @@ tell the caller's messages apart by the same rule.
 The names are neutral on purpose: in a site widget `self` is the client and
 `member` the operator, in an operator's workspace the other way round. The
 member's `role` and contact are on `message.sender` for finer labels.
+
+A member id is per membership: a member removed and added again gets a new
+one, while your state may still hold the old. `toMessageOwner` takes the
+caller's contact (`sub` + `iss`) from the thread's members, so messages from
+the new membership still read as `self`:
+
+```ts
+import {
+	getMessageAuthor,
+	getMessageDelivery,
+	toMessageOwner,
+} from '@webitel/chat-web-sdk';
+
+const owner = toMessageOwner({ selfMemberId, members: thread.members });
+getMessageAuthor(owner, message);
+getMessageDelivery({ ...owner, readStates }, message);
+```
+
+`''` is no member id; a member without a `sub` adds no contact.
+
+### Contact-centre rules (opt-in)
+
+An operator's workspace splits a thread into the contact centre (operators,
+bots) and its clients. That split is Webitel's, not the IM protocol's, so
+nothing above uses it; these functions are for an app that wants it. Why
+they are in the SDK: [ADR 11](adr/0011-workspace-rules-opt-in.md).
+
+| Function | Answer |
+| --- | --- |
+| `isContactCentreMember(member)` | `contact.type` is `CONTACT_CENTRE_CONTACT_TYPE` (`'webitel'`) or `contact.isBot`; anyone else, and an unknown member, is a client |
+| `isInternalThread(members)` | at least one member, and every one contact-centre: a chat between colleagues. No members (or not known) is not internal |
+| `getMessageDelivery(state, message, { rule: 'every-client', thread })` | `status` over the clients only, below |
+
+`CONTACT_CENTRE_CONTACT_TYPE` is the value the workspace's earlier chat used
+for a Webitel user; the backend has not confirmed it for the IM services
+(WS-218).
+
+With `rule: 'every-client'`, `getMessageDelivery` counts only the members
+with a read position that are clients. `thread` tells them apart: its
+`members`, and the `member` its `readStates` carry for members who left.
+
+| `status` | When |
+| --- | --- |
+| `sending` / `failed` | the message's own, as with the default rule |
+| `read` | every client read it |
+| `delivered` | every client received or read it |
+| `sent` | otherwise, or no client is known, or the message has no `seq` |
+
+`readBy` and `deliveredTo` are the same lists as with the default rule.
+
+```ts
+const owner = toMessageOwner({ selfMemberId, members: thread.members });
+const { status } = getMessageDelivery(
+	{ ...owner, readStates: snapshot.readStates },
+	message,
+	{ rule: 'every-client', thread },
+);
+```
 
 ### Actions
 
@@ -164,7 +224,8 @@ skip exactly what was missed.
 Joins, leaves and transfers are messages too: im-thread-service writes a
 `system` message for each, stored in history and sent live as
 `ThreadMessage`, so the timeline already has them in order. Their `type` is
-`system`, and `system.type` says which change:
+`system` (`toChatMessage` makes it so for any message with a `system` part
+whose own `type` is missing or unknown), and `system.type` says which change:
 
 | `ChatSystemMessageType` | `system.type` |
 | --- | --- |
@@ -189,6 +250,15 @@ if (change?.type === ChatSystemMessageType.MemberAdded) {
 A member who just joined is not in a `thread` fetched earlier, so has no
 `name` yet: fetch the thread again on `MemberAdded` (every member receives
 it).
+
+For an avatar, `findNoticeMember(message, { members })` returns the member
+itself, `contact` included:
+
+| The message | Returns |
+| --- | --- |
+| a membership change whose member is in `members` | that member (for `transferred`, who took the thread over) |
+| a membership change whose member is not in `members` | the `sender` when they are that member (they left on their own), else `undefined`: whoever made the change is not credited with it |
+| any other system message (a custom flow notice) | the `sender` as `members` have them, else as the message carries them |
 The socket's `MemberAdded` / `MemberLeft` events carry no name, time or
 `seq`, so the timeline does not show them as entries: the system message is
 the entry, and it survives a reload.
