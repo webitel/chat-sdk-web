@@ -52,12 +52,16 @@ await thread.sendMessage({
   ([setup](setup.md#configs)), to the IM gateway's media endpoint, one file
   after another (`POST {mediaUrl}` opens an upload, `PUT {mediaUrl}?uploadId=…`
   sends the bytes). It takes a guest's token, so an app for end users needs
-  it. Without `mediaUrl`, to `{baseUrl}/storage/file/{threadId}/upload`,
-  which takes a Webitel user's token only.
+  it. When one file fails, the ones before it stay uploaded but unused, and
+  sending again uploads them again. Without `mediaUrl`, to
+  `{baseUrl}/storage/file/{key}/upload`, `{key}` being the thread id, or
+  `sub:iss` for a contact with no thread yet; it takes a Webitel user's
+  token only.
 - **`onProgress`** gets `{ loaded, total }` in bytes, all files of the send
   together. **`signal`** (an `AbortSignal`) aborts the upload, and the send
-  if it has not gone out yet; the promise rejects. Sends without files
-  ignore both. The [timeline](timeline.md) takes them as
+  if it has not gone out yet; the promise rejects. A send already going out
+  is not cancelled: the server may have it, so its outcome would be unknown.
+  Sends without files ignore both. The [timeline](timeline.md) takes them as
   `timeline.send(params, { onProgress, signal })`; an aborted send shows as
   `failed`.
 

@@ -5,13 +5,29 @@ import type { Config } from '../types/Config.types';
 export interface ServiceConfigInputSchema extends Config {
 	baseUrl: string;
 	/**
-	 * The IM gateway's media endpoint, e.g. `https://your-host/im/media`. When
-	 * set, files are uploaded there, which also takes a guest's token. When not,
-	 * to `{baseUrl}/storage/file/{key}/upload`, which takes a Webitel user's
-	 * token only.
+	 * The IM gateway's media endpoint: `https://your-host/im/media`, or a path
+	 * from the host root, `/im/media`, taken on `baseUrl`'s host (the endpoint
+	 * is not under `/api`). When set, files are uploaded there, which also
+	 * takes a guest's token. When not, to `{baseUrl}/storage/file/{key}/upload`,
+	 * which takes a Webitel user's token only.
 	 */
 	mediaUrl?: string;
 }
+
+/**
+ * `mediaUrl` as a full URL. A relative one would otherwise be joined under
+ * `baseUrl`'s path (`/api/im/media`) by axios.
+ */
+const resolveMediaUrl = (mediaUrl: string, baseUrl: string): string => {
+	try {
+		const page = globalThis.location?.href;
+		return new URL(mediaUrl, page ? new URL(baseUrl, page) : baseUrl).href;
+	} catch {
+		throw new Error(
+			`mediaUrl "${mediaUrl}" cannot be resolved against baseUrl "${baseUrl}": give a full URL`,
+		);
+	}
+};
 
 export class ServiceConfig implements ServiceConfigInputSchema {
 	baseUrl;
@@ -23,7 +39,7 @@ export class ServiceConfig implements ServiceConfigInputSchema {
 	constructor({ baseUrl, accessToken, mediaUrl }: ServiceConfigInputSchema) {
 		this.baseUrl = baseUrl;
 		this.accessToken = accessToken;
-		this.mediaUrl = mediaUrl;
+		this.mediaUrl = mediaUrl && resolveMediaUrl(mediaUrl, baseUrl);
 
 		this.axiosInstance = axios.create({
 			baseURL: this.baseUrl,

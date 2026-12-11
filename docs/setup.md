@@ -24,7 +24,8 @@ const serviceConfig = createServiceConfig({
 	baseUrl: 'https://your-host/api',
 	accessToken: () => auth.token,
 	// optional: upload files to the IM gateway's media endpoint, which also
-	// takes a guest's token (else to {baseUrl}/storage, Webitel users only)
+	// takes a guest's token (else to {baseUrl}/storage, Webitel users only).
+	// A full URL, or a path from the host root ('/im/media'): it is not under /api
 	mediaUrl: 'https://your-host/im/media',
 });
 

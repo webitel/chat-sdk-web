@@ -45,7 +45,6 @@ interface IMessagesApiService {
 	) => Promise<MessageMediaUploadedFile[]>;
 	sendDocumentMessage: (
 		params: MessageSendDocumentRequest,
-		options?: Pick<MessageUploadOptions, 'signal'>,
 	) => Promise<MessageSendDocumentRawResponse>;
 }
 
@@ -159,10 +158,18 @@ export const getMessagesService = ({
 			{
 				signal,
 				...(onProgress && {
-					// the multipart body is a little larger than the files: cap at their size
-					onUploadProgress: ({ loaded }: { loaded: number }) =>
+					// the multipart body is larger than the files: scale it to their size
+					onUploadProgress: ({
+						loaded,
+						total: bodySize,
+					}: {
+						loaded: number;
+						total?: number;
+					}) =>
 						onProgress({
-							loaded: Math.min(loaded, total),
+							loaded: bodySize
+								? Math.round((loaded / bodySize) * total)
+								: Math.min(loaded, total),
 							total,
 						}),
 				}),
@@ -204,8 +211,8 @@ export const getMessagesService = ({
 			const uploadId = created.data?.uploadId;
 			if (!uploadId) throw new Error(`No uploadId for ${file.name}`);
 			const response = await axiosInstance.put<
-				Partial<MessageMediaUploadedFile> & {
-					size?: number | string;
+				Partial<Omit<MessageMediaUploadedFile, 'size'>> & {
+					size?: number | string | null;
 				}
 			>(mediaUrl, file, {
 				params: {
@@ -222,11 +229,15 @@ export const getMessagesService = ({
 			});
 			const { fileId, name, mimeType, size } = response.data ?? {};
 			if (!fileId) throw new Error(`No fileId for ${file.name}`);
+			const answeredSize = Number(size);
 			uploaded.push({
-				fileId,
-				name: name ?? file.name,
+				fileId: `${fileId}`,
+				name: name || file.name,
 				mimeType: mimeType || file.type,
-				size: Number(size ?? file.size),
+				size:
+					size != null && size !== '' && Number.isFinite(answeredSize)
+						? answeredSize
+						: file.size,
 			});
 			done += file.size;
 			onProgress?.({
@@ -244,7 +255,6 @@ export const getMessagesService = ({
 	 */
 	async function sendDocumentMessage(
 		params: MessageSendDocumentRequest,
-		{ signal }: Pick<MessageUploadOptions, 'signal'> = {},
 	): Promise<MessageSendDocumentRawResponse> {
 		const transformedParams = applyTransform(params, [
 			camelToSnakeKeys({
@@ -255,9 +265,6 @@ export const getMessagesService = ({
 		const response = await axiosInstance.post(
 			'/v1/messages/document',
 			transformedParams,
-			{
-				signal,
-			},
 		);
 		return applyTransform(response.data, [
 			snakeToCamelKeys({

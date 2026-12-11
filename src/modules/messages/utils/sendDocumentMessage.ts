@@ -9,6 +9,13 @@ import type {
 } from '../types/Message.types';
 import { resolveUploadKey } from './resolveUploadKey';
 
+/** rejects like axios does for an aborted request */
+const throwIfAborted = (signal: AbortSignal | undefined) => {
+	if (signal?.aborted) {
+		throw signal.reason ?? new DOMException('Aborted', 'AbortError');
+	}
+};
+
 const sendDocumentMessage = async (
 	config: ServiceConfig,
 	params: MessageSendDocumentParams,
@@ -29,17 +36,6 @@ const sendDocumentMessage = async (
 					},
 				]
 			: [];
-	const sendOptions:
-		| [
-				Pick<MessageUploadOptions, 'signal'>,
-		  ]
-		| [] = signal
-		? [
-				{
-					signal,
-				},
-			]
-		: [];
 
 	// files already in storage go by reference: nothing to upload
 	if (uploaded) {
@@ -48,16 +44,14 @@ const sendDocumentMessage = async (
 				'At least one file is required to send a document message',
 			);
 		}
-		return messagesService.sendDocumentMessage(
-			{
-				...rest,
-				body,
-				documents: [
-					...uploaded,
-				],
-			},
-			...sendOptions,
-		);
+		throwIfAborted(signal);
+		return messagesService.sendDocumentMessage({
+			...rest,
+			body,
+			documents: [
+				...uploaded,
+			],
+		});
 	}
 
 	const filesArr = castArray(files);
@@ -93,14 +87,14 @@ const sendDocumentMessage = async (
 				sizeBytes: `${file.size}`,
 			}));
 
-	return messagesService.sendDocumentMessage(
-		{
-			...rest,
-			body,
-			documents: uploadedDocuments,
-		},
-		...sendOptions,
-	);
+	// an abort stops a send that has not gone out; one already going out is
+	// not cancelled: the server may have it, and the outcome would be unknown
+	throwIfAborted(signal);
+	return messagesService.sendDocumentMessage({
+		...rest,
+		body,
+		documents: uploadedDocuments,
+	});
 };
 
 export { sendDocumentMessage };
