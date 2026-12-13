@@ -1,5 +1,7 @@
 export {
 	type AccountModel, // current auth / user payload from GET /v1/auth/token
+	type AccountTokenOptions, // issueToken: extra headers, e.g. X-Webitel-Device
+	type AccountTokenParams, // issueToken: clientId + identity, or a refreshToken
 	createAccountService,
 } from './modules/account';
 
@@ -63,6 +65,8 @@ export {
 	type MessageSetReactionParams,
 	type MessageSetReactionResponse,
 	type MessageUploadedFile, // a file already in storage, sent by its id
+	type MessageUploadOptions, // onProgress / signal for sends with files
+	type MessageUploadProgress, // { loaded, total } bytes of a send's files
 } from './modules/messages';
 export {
 	type ChatsSocketAckTarget, // what socket.ack() confirms
