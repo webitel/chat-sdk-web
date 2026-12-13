@@ -1,6 +1,6 @@
 # `@webitel/chat-web-sdk` Changelog
 
-## [Unreleased]
+## [0.0.27] - 2026-12-13
 
 ### New features
 
@@ -16,11 +16,10 @@
 
 ### Fixes
 
-- FIX `toChatMessage` reads a message with a `system` part as `type: 'system'` when its own `type` is missing or unknown (a REST message became `'unknown'`, a socket one kept its value), so `type === 'system'` alone tells a notice apart and `getMessageAuthor` returns `'system'` for it
+- FIX `toChatMessage` message types. A message with a `system` part that has its own `type` reads as `type: 'system'` when the message's `type` is missing or unknown (a REST one became `'unknown'`, a socket one kept its value), so `type === 'system'` alone tells a notice apart and `getMessageAuthor` returns `'system'` for it; an empty `system: {}` decides nothing. Any other unknown type reads as `'unknown'` on both wires, a reply's quoted `type` too (the socket kept the raw string)
 - FIX `getMessageDelivery`'s `deliveredTo` lists the members who read the message, as documented, even when their delivered position lags behind; `status` is unchanged
-- FIXED `timeline.markRead()` no longer sends a read the server already has. It sent one after every reload (it ignored the thread's `readStates`) and, after a failed request, again on every call, so a backend that answers a repeated read with an error got a loop of failures. It now sends only for a message past the caller's read position (the thread's `readStates` with `self`, else what the timeline sent), never twice for the same one even after a failure, and moves the caller's own read position after success
-- FIXED `toChatMessage` dropped `width` / `height` from REST history images, so a client could not reserve an image's box before it loads. `ChatMessageImage` has them as optional pixel sizes; socket images still come without them
-- FIX `toChatMessage` reads an unknown message type as `'unknown'` on both wires (a socket message, and a reply's quoted `type`, kept the raw string), and a `system` part decides the type only with its own `type` set (an empty `system: {}` made any message of an unknown type `system`)
+- FIX `timeline.markRead()` no longer sends a read the server already has. It sent one after every reload (it ignored the thread's `readStates`) and, after a failed request, again on every call, so a backend that answers a repeated read with an error got a loop of failures. It now sends only for a message past the caller's read position (the thread's `readStates` with `self`, else what the timeline sent), never twice for the same one even after a failure, and moves the caller's own read position after success
+- FIX `toChatMessage` dropped `width` / `height` from REST history images, so a client could not reserve an image's box before it loads. `ChatMessageImage` has them as optional pixel sizes; socket images still come without them
 
 ### Internals
 
