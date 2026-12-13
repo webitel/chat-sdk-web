@@ -20,12 +20,14 @@
 - FIX `getMessageDelivery`'s `deliveredTo` lists the members who read the message, as documented, even when their delivered position lags behind; `status` is unchanged
 - FIXED `timeline.markRead()` no longer sends a read the server already has. It sent one after every reload (it ignored the thread's `readStates`) and, after a failed request, again on every call, so a backend that answers a repeated read with an error got a loop of failures. It now sends only for a message past the caller's read position (the thread's `readStates` with `self`, else what the timeline sent), never twice for the same one even after a failure, and moves the caller's own read position after success
 - FIXED `toChatMessage` dropped `width` / `height` from REST history images, so a client could not reserve an image's box before it loads. `ChatMessageImage` has them as optional pixel sizes; socket images still come without them
+- FIX `toChatMessage` reads an unknown message type as `'unknown'` on both wires (a socket message, and a reply's quoted `type`, kept the raw string), and a `system` part decides the type only with its own `type` set (an empty `system: {}` made any message of an unknown type `system`)
 
 ### Internals
 
 - TEST media upload (an upload per file, progress over all files, a missing `uploadId`, sizes and names the endpoint leaves out), `mediaUrl` resolution, storage upload progress and signal, a document send through `mediaUrl` by media ids, aborts before and after the upload, an aborted timeline send failing and sent again, upload options routed to sends with files only, and the timeline passing them to the thread
 - TEST `issueToken` posts snake_case keys with `identity.metadata` as given, skips the token getter and the config's axios instance, and camelCases the answer
 - TEST `markRead` skips what the thread's read states already cover (also a read made on another tab or device, from the socket), reads a newer message once, and does not resend a failed read
+- TEST `toChatMessage` reads an unknown socket type and an unknown quoted reply type as `unknown`, and an empty `system` part as no system message
 
 ## [0.0.26] - 2026-12-11
 
