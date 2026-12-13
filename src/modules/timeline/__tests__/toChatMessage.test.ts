@@ -188,6 +188,45 @@ describe('toChatMessage', () => {
 		expect(message.id).toBe(socketMessage.id);
 	});
 
+	it('reads an unknown socket type as unknown, as REST does', () => {
+		expect(
+			toChatMessage({
+				...socketMessage,
+				type: 'poll' as SocketMessageModel['type'],
+			}).type,
+		).toBe('unknown');
+	});
+
+	it('does not read an empty system part as a system message', () => {
+		expect(
+			toChatMessage({
+				...restMessage,
+				type: 42,
+				system: {},
+			}).type,
+		).toBe('unknown');
+		expect(
+			toChatMessage({
+				...socketMessage,
+				type: 'notice',
+				// the wire may send it empty
+				system: {},
+			} as unknown as SocketMessageModel).type,
+		).toBe('unknown');
+	});
+
+	it('reads an unknown quoted type of a reply as unknown', () => {
+		expect(
+			toChatMessage({
+				...socketMessage,
+				replyTo: {
+					messageId: 'm-0',
+					type: 'poll',
+				},
+			} as unknown as SocketMessageModel).replyTo?.type,
+		).toBe('unknown');
+	});
+
 	it.each([
 		[
 			'never changed',

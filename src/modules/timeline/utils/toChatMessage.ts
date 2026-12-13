@@ -35,20 +35,32 @@ const restMessageTypes: Record<number, ChatMessageType> = {
 
 const knownTypes = new Set<ChatMessageType>(Object.values(restMessageTypes));
 
+/** a type the SDK knows; any other string, from either wire, is `'unknown'` */
+const toKnownType = (type: string): ChatMessageType =>
+	knownTypes.has(type as ChatMessageType)
+		? (type as ChatMessageType)
+		: 'unknown';
+
 /**
  * The message's `type`, with a system part deciding a missing or unknown one:
  * a message the server wrote is `system` even when its `type` is not, so
- * `type === 'system'` alone tells a notice apart.
+ * `type === 'system'` alone tells a notice apart. A system part counts only
+ * with its own `type` set: an empty one says nothing.
  */
 const withSystemType = ({
 	type,
 	system,
 }: {
-	type: ChatMessageType | undefined;
-	system: unknown;
+	type: string | undefined;
+	system:
+		| {
+				type?: string;
+		  }
+		| undefined;
 }): ChatMessageType => {
-	if (type && knownTypes.has(type)) return type;
-	return system ? 'system' : (type ?? 'unknown');
+	const known = type ? toKnownType(type) : 'unknown';
+	if (known !== 'unknown') return known;
+	return system?.type ? 'system' : 'unknown';
 };
 
 type RawMember = MessageModel['sender'];
@@ -117,7 +129,7 @@ const toReplyTo = (
 	senderId: replyTo.senderId,
 	sender,
 	// REST has the quoted kind as a string, the socket's names
-	type: replyTo.type as ChatMessageType | undefined,
+	type: replyTo.type ? toKnownType(replyTo.type) : undefined,
 	body: replyTo.body,
 	createdAt: toNumber(replyTo.createdAt),
 	attachmentKind: replyTo.attachmentKind,
