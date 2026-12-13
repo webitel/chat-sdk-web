@@ -635,6 +635,78 @@ describe('createThreadTimeline', () => {
 		});
 	});
 
+	it("passes the files' upload options to the thread's send", async () => {
+		const { timeline, sendMessage } = setup();
+		await timeline.load();
+		const onProgress = vi.fn();
+		const { signal } = new AbortController();
+
+		await timeline.send(
+			{
+				body: 'file',
+			},
+			{
+				onProgress,
+				signal,
+			},
+		);
+
+		expect(sendMessage).toHaveBeenCalledWith(
+			{
+				body: 'file',
+			},
+			{
+				sendId: expect.any(String),
+				onProgress,
+				signal,
+			},
+		);
+	});
+
+	it('marks an aborted send failed and sends it again on retry, with new upload options', async () => {
+		const { timeline, sendMessage } = setup();
+		await timeline.load();
+		const controller = new AbortController();
+		sendMessage.mockRejectedValueOnce(
+			new DOMException('Aborted', 'AbortError'),
+		);
+
+		await expect(
+			timeline.send(
+				{
+					body: 'file',
+				},
+				{
+					signal: controller.signal,
+				},
+			),
+		).rejects.toMatchObject({
+			name: 'AbortError',
+		});
+		const failed = timeline.getSnapshot().messages[0];
+		expect(failed.status).toBe('failed');
+
+		const onProgress = vi.fn();
+		sendMessage.mockResolvedValueOnce({
+			id: 'm-sent',
+		});
+		await timeline.retry(failed.id, {
+			onProgress,
+		});
+		expect(sendMessage).toHaveBeenLastCalledWith(
+			{
+				body: 'file',
+			},
+			{
+				sendId: expect.any(String),
+				onProgress,
+			},
+		);
+		expect(ids(timeline)).toEqual([
+			'm-sent',
+		]);
+	});
+
 	describe('markRead with the caller known (self)', () => {
 		const withSelf = ({
 			history,
