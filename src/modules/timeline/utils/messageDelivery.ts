@@ -103,11 +103,15 @@ const pendingStatus = ({
  * message at `seq`. A member who read it got it, even when their delivered
  * position lags behind.
  */
-const collectPositions = (
-	readStates: ThreadTimelineState['readStates'],
-	seq: number,
-	excluded: ReadonlySet<string | undefined>,
-): DeliveryPositions => {
+const collectPositions = ({
+	readStates,
+	seq,
+	excluded,
+}: {
+	readStates: ThreadTimelineState['readStates'];
+	seq: number;
+	excluded: ReadonlySet<string | undefined>;
+}): DeliveryPositions => {
 	const others: string[] = [];
 	const readBy: string[] = [];
 	const deliveredTo: string[] = [];
@@ -239,11 +243,11 @@ export function getMessageDelivery(
 		message.sender?.id,
 		selfMemberId,
 	]);
-	const { others, readBy, deliveredTo } = collectPositions(
+	const { others, readBy, deliveredTo } = collectPositions({
 		readStates,
 		seq,
 		excluded,
-	);
+	});
 	const status =
 		options.rule === 'every-client'
 			? everyClientStatus({

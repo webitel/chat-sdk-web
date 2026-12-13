@@ -40,10 +40,13 @@ const knownTypes = new Set<ChatMessageType>(Object.values(restMessageTypes));
  * a message the server wrote is `system` even when its `type` is not, so
  * `type === 'system'` alone tells a notice apart.
  */
-const withSystemType = (
-	type: ChatMessageType | undefined,
-	system: unknown,
-): ChatMessageType => {
+const withSystemType = ({
+	type,
+	system,
+}: {
+	type: ChatMessageType | undefined;
+	system: unknown;
+}): ChatMessageType => {
 	if (type && knownTypes.has(type)) return type;
 	return system ? 'system' : (type ?? 'unknown');
 };
@@ -165,7 +168,10 @@ const fromSocket = (
 	threadId: message.threadId || threadId,
 	sendId: message.sendId,
 	seq: toNumber(message.seq),
-	type: withSystemType(message.type, message.system),
+	type: withSystemType({
+		type: message.type,
+		system: message.system,
+	}),
 	body: message.body ?? '',
 	sender: message.sender,
 	createdAt: toNumber(message.createdAt) ?? 0,
@@ -188,7 +194,10 @@ const fromRest = (message: MessageModel, threadId: string): ChatMessage => ({
 	id: message.id,
 	threadId: message.threadId || threadId,
 	seq: toNumber(message.seq),
-	type: withSystemType(restMessageTypes[message.type ?? 0], message.system),
+	type: withSystemType({
+		type: restMessageTypes[message.type ?? 0],
+		system: message.system,
+	}),
 	body: message.body ?? '',
 	sender: toPeer(message.sender),
 	createdAt: toNumber(message.createdAt) ?? 0,

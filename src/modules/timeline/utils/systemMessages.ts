@@ -100,11 +100,15 @@ type MemberContact<Member extends ChatNamedMember> =
  * the sender's for another member: whoever made the change is not who it is
  * about.
  */
-const findContact = <Member extends ChatNamedMember>(
-	id: string | undefined,
-	members: readonly Member[],
-	sender: ChatMessage['sender'],
-): MemberContact<Member> | undefined => {
+const findContact = <Member extends ChatNamedMember>({
+	id,
+	members,
+	sender,
+}: {
+	id: string | undefined;
+	members: readonly Member[];
+	sender: ChatMessage['sender'];
+}): MemberContact<Member> | undefined => {
 	if (!id) return undefined;
 	const member = members.find((member) => member.id === id);
 	if (member) return member.contact;
@@ -119,14 +123,23 @@ const findContact = <Member extends ChatNamedMember>(
  * with `'newMember'` and Ann as `mem-2` in `members`
  * → `{ id: 'mem-2', contactId: 'c-2', role: 'ROLE_MEMBER', name: 'Ann', contact: { name: 'Ann' } }`
  */
-const readMember = <Member extends ChatNamedMember>(
-	metadata: Readonly<Record<string, unknown>>,
-	prefix: 'newMember' | 'removedMember' | 'transferredMember',
-	members: readonly Member[],
-	sender: ChatMessage['sender'],
-): ChatSystemMember<MemberContact<Member>> => {
+const readMember = <Member extends ChatNamedMember>({
+	metadata,
+	prefix,
+	members,
+	sender,
+}: {
+	metadata: Readonly<Record<string, unknown>>;
+	prefix: 'newMember' | 'removedMember' | 'transferredMember';
+	members: readonly Member[];
+	sender: ChatMessage['sender'];
+}): ChatSystemMember<MemberContact<Member>> => {
 	const id = asString(metadata[`${prefix}Id`]);
-	const contact = findContact(id, members, sender);
+	const contact = findContact({
+		id,
+		members,
+		sender,
+	});
 	return omitUndefined({
 		id,
 		contactId: asString(metadata[`${prefix}ContactId`]),
@@ -155,23 +168,39 @@ export const toMemberChange = <
 	} = {},
 ): ChatMemberChange<MemberContact<Member>> | undefined => {
 	const metadata = camelKeys(message.system?.metadata ?? {});
-	const { sender } = message;
+	const source = {
+		metadata,
+		members,
+		sender: message.sender,
+	};
 	switch (message.system?.type) {
 		case ChatSystemMessageType.MemberAdded:
 			return {
 				type: ChatSystemMessageType.MemberAdded,
-				member: readMember(metadata, 'newMember', members, sender),
+				member: readMember({
+					...source,
+					prefix: 'newMember',
+				}),
 			};
 		case ChatSystemMessageType.MemberRemoved:
 			return {
 				type: ChatSystemMessageType.MemberRemoved,
-				member: readMember(metadata, 'removedMember', members, sender),
+				member: readMember({
+					...source,
+					prefix: 'removedMember',
+				}),
 			};
 		case ChatSystemMessageType.Transferred:
 			return {
 				type: ChatSystemMessageType.Transferred,
-				member: readMember(metadata, 'newMember', members, sender),
-				from: readMember(metadata, 'transferredMember', members, sender),
+				member: readMember({
+					...source,
+					prefix: 'newMember',
+				}),
+				from: readMember({
+					...source,
+					prefix: 'transferredMember',
+				}),
 			};
 		default:
 			return undefined;
