@@ -44,7 +44,7 @@ const withSystemType = (
 	type: ChatMessageType | undefined,
 	system: unknown,
 ): ChatMessageType => {
-	if (type !== undefined && knownTypes.has(type)) return type;
+	if (type && knownTypes.has(type)) return type;
 	return system ? 'system' : (type ?? 'unknown');
 };
 

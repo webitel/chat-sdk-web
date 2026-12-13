@@ -20,8 +20,8 @@ on the IM protocol:
   nothing about the client);
 - whose message it is when the operator's member id is from an earlier
   membership (removed and added again);
-- which member a system notice is about, as a member with a contact (avatar,
-  name), not the ids `toMemberChange` reads;
+- the contact (avatar, name) of the member a membership notice is about,
+  not only the ids its metadata has;
 - the read positions of a thread shown without a timeline (a closed chat).
 
 The SDK already answers the general form of these questions:
@@ -53,10 +53,10 @@ existing ones, that a caller has to ask for:
 - `isContactCentreMember(member)`, `isInternalThread(members)` and
   `CONTACT_CENTRE_CONTACT_TYPE`;
 - `getMessageDelivery(state, message, { rule: 'every-client', thread })`;
-  without `rule`, it counts any other member, as before;
-- `toMessageOwner({ selfMemberId, members })`, `findNoticeMember(message,
-  { members })` and `toReadStates(thread)`, which are not Webitel-specific
-  but fill gaps the workspace found.
+  without `rule`, it counts any other member;
+- `toMessageOwner({ selfMemberId, members })`, `toReadStates(thread)` and
+  each member's `contact` in `toMemberChange(message, { members })`, which
+  are not Webitel-specific but fill gaps the workspace found.
 
 The rendering side (date formats, day dividers, attachment kinds, a notice's
 text and tone) stays in ui-chats: those are a UI's choices, not chat rules.

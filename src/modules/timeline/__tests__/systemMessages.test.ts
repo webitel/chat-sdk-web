@@ -1,11 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import type { ChatMessage } from '../types/ChatMessage.types';
-import {
-	ChatSystemMessageType,
-	findNoticeMember,
-	toMemberChange,
-} from '../utils/systemMessages';
+import { ChatSystemMessageType, toMemberChange } from '../utils/systemMessages';
 import {
 	client,
 	colleague,
@@ -91,10 +87,17 @@ describe('toMemberChange', () => {
 			member: {
 				id: 'mem-4',
 				name: 'Ann',
+				contact: {
+					name: 'Ann',
+				},
 			},
 			from: {
 				id: 'mem-1',
 				name: 'bob',
+				contact: {
+					name: '',
+					username: 'bob',
+				},
 			},
 		});
 		// not in the members yet: no name, the id is still there
@@ -164,7 +167,7 @@ describe('toMemberChange', () => {
 	});
 });
 
-describe('findNoticeMember', () => {
+describe('toMemberChange contacts', () => {
 	const members = [
 		operator,
 		colleague,
@@ -172,7 +175,7 @@ describe('findNoticeMember', () => {
 	];
 	const notice = (
 		type: string,
-		metadata: Record<string, unknown> | undefined,
+		metadata: Record<string, unknown>,
 		sender: ChatMessage['sender'] = operator,
 	) =>
 		workspaceMessage({
@@ -183,132 +186,67 @@ describe('findNoticeMember', () => {
 			},
 		});
 
-	it('finds the member a membership change names, from either key spelling', () => {
-		expect(
-			findNoticeMember(
-				notice('member_added', {
-					newMemberId: colleague.id,
-				}),
-				{
-					members,
-				},
-			),
-		).toBe(colleague);
-		expect(
-			findNoticeMember(
-				notice('member_removed', {
-					removed_member_id: colleague.id,
-				}),
-				{
-					members,
-				},
-			),
-		).toBe(colleague);
-	});
-
-	it('names the member who took a transferred thread over, not the one who handed it over', () => {
-		expect(
-			findNoticeMember(
-				notice('transferred', {
-					new_member_id: colleague.id,
-					transferred_member_id: operator.id,
-				}),
-				{
-					members,
-				},
-			),
-		).toBe(colleague);
-	});
-
-	it('does not credit the sender with a member the thread no longer lists', () => {
-		expect(
-			findNoticeMember(
-				notice('member_removed', {
-					removed_member_id: colleague.id,
-				}),
-				{
-					members: [
-						operator,
-						client,
-					],
-				},
-			),
-		).toBeUndefined();
-	});
-
-	it('keeps the sender when they are the member named (left on their own)', () => {
-		expect(
-			findNoticeMember(
-				notice(
-					'member_removed',
-					{
-						removed_member_id: colleague.id,
-					},
-					colleague,
-				),
-				{
-					members: [
-						operator,
-						client,
-					],
-				},
-			),
-		).toBe(colleague);
-	});
-
-	it('falls back to the sender for keys the backend does not write', () => {
-		expect(
-			findNoticeMember(
-				notice('member_added', {
-					actor_id: colleague.id,
-					memberId: colleague.id,
-				}),
-				{
-					members,
-				},
-			),
-		).toBe(operator);
-	});
-
-	it('takes the sender of a custom notice as the thread lists them, else as the message carries them', () => {
-		const listed = {
-			...operator,
-			contact: {
-				...operator.contact,
-				name: 'Alina T.',
-			},
-		};
-		expect(
-			findNoticeMember(notice('order_paid', undefined), {
-				members: [
-					listed,
-				],
+	it('carries the contact of each member it names, as the thread lists them', () => {
+		const change = toMemberChange(
+			notice('transferred', {
+				new_member_id: colleague.id,
+				transferred_member_id: operator.id,
 			}),
-		).toBe(listed);
-		expect(
-			findNoticeMember(notice('member_removed', undefined, colleague), {
+			{
+				members,
+			},
+		);
+		expect(change?.member.contact).toBe(colleague.contact);
+		expect(change?.type === 'transferred' && change.from.contact).toBe(
+			operator.contact,
+		);
+	});
+
+	it('takes the sender’s contact for a member the thread does not list only when the sender is that member', () => {
+		const leftOnTheirOwn = toMemberChange(
+			notice(
+				'member_removed',
+				{
+					removed_member_id: colleague.id,
+				},
+				colleague,
+			),
+			{
 				members: [
 					operator,
 					client,
 				],
-			})?.contact?.name,
-		).toBe('Oleh Bondar');
-		expect(findNoticeMember(notice('order_paid', undefined))).toBe(operator);
-	});
+			},
+		);
+		expect(leftOnTheirOwn?.member).toEqual({
+			id: colleague.id,
+			name: 'Oleh Bondar',
+			contact: colleague.contact,
+		});
 
-	it('names nobody for a notice without a sender or a known member', () => {
+		// removed by the operator: not credited with the colleague's contact
 		expect(
-			findNoticeMember(
-				workspaceMessage({
-					sender: undefined,
-					system: {
-						type: 'order_paid',
-					},
+			toMemberChange(
+				notice('member_removed', {
+					removed_member_id: colleague.id,
 				}),
 				{
-					members,
+					members: [
+						operator,
+						client,
+					],
 				},
-			),
-		).toBeUndefined();
+			)?.member,
+		).toEqual({
+			id: colleague.id,
+		});
+	});
+
+	it('takes no contact without a member id', () => {
+		expect(
+			toMemberChange(notice('member_added', {}), {
+				members,
+			})?.member,
+		).toEqual({});
 	});
 });

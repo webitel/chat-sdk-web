@@ -1,7 +1,7 @@
 import camelCase from 'lodash/camelCase';
 import mapKeys from 'lodash/mapKeys';
 
-import type { SocketPeerModel } from '../../socket/types/models/SocketPeerModel.types';
+import type { SocketContactModel } from '../../socket/types/models/SocketContactModel.types';
 import type { ChatMessage } from '../types/ChatMessage.types';
 import { omitUndefined } from './omitUndefined';
 
@@ -18,47 +18,59 @@ export const ChatSystemMessageType = {
 export type ChatSystemMessageType =
 	(typeof ChatSystemMessageType)[keyof typeof ChatSystemMessageType];
 
-/** A thread member a system message names. */
-export interface ChatSystemMember {
+/** A member's contact, as a thread member or a message `sender` has it. */
+export interface ChatNamedContact {
+	readonly name?: string;
+	readonly username?: string;
+}
+
+/**
+ * A thread member a system message names. The metadata itself has ids only;
+ * `contact` and `name` come from the `members` given to `toMemberChange`, or
+ * from the message `sender` when the sender is that member.
+ */
+export interface ChatSystemMember<
+	Contact extends ChatNamedContact = ChatNamedContact,
+> {
 	/** the member id (`IThreadMember.id`) */
 	readonly id?: string;
 	readonly contactId?: string;
 	readonly role?: string;
-	/**
-	 * The contact's name (or username), when the `members` given to
-	 * `toMemberChange` have this member; the metadata itself has ids only.
-	 */
+	/** the contact's name (or username) */
 	readonly name?: string;
+	/** the member's contact, for an avatar or a name */
+	readonly contact?: Contact;
 }
 
 /** A member as the thread lists them (`IThreadMember`): enough to name one. */
-export interface ChatNamedMember {
+export interface ChatNamedMember<
+	Contact extends ChatNamedContact = ChatNamedContact,
+> {
 	readonly id?: string;
-	readonly contact?: {
-		readonly name?: string;
-		readonly username?: string;
-	};
+	readonly contact?: Contact;
 }
 
 /**
  * Who joined or left, from a membership system message. Who did it is the
  * message's `sender`, when there is one.
  */
-export type ChatMemberChange =
+export type ChatMemberChange<
+	Contact extends ChatNamedContact = ChatNamedContact,
+> =
 	| {
 			readonly type: typeof ChatSystemMessageType.MemberAdded;
-			readonly member: ChatSystemMember;
+			readonly member: ChatSystemMember<Contact>;
 	  }
 	| {
 			readonly type: typeof ChatSystemMessageType.MemberRemoved;
-			readonly member: ChatSystemMember;
+			readonly member: ChatSystemMember<Contact>;
 	  }
 	| {
 			readonly type: typeof ChatSystemMessageType.Transferred;
 			/** who took the thread over */
-			readonly member: ChatSystemMember;
+			readonly member: ChatSystemMember<Contact>;
 			/** who handed it over and left */
-			readonly from: ChatSystemMember;
+			readonly from: ChatSystemMember<Contact>;
 	  };
 
 /**
@@ -77,87 +89,63 @@ const asString = (value: unknown) =>
 		? undefined
 		: String(value);
 
+/** the contact type `toMemberChange` returns: the members' or the sender's */
+type MemberContact<Member extends ChatNamedMember> =
+	| NonNullable<Member['contact']>
+	| SocketContactModel;
+
 /**
- * The member a system message names under a key prefix, named from
- * `members` when they have them.
+ * The contact of the member `id`: from `members`, else from the message
+ * `sender` when the sender is that member (one who left on their own). Never
+ * the sender's for another member: whoever made the change is not who it is
+ * about.
+ */
+const findContact = <Member extends ChatNamedMember>(
+	id: string | undefined,
+	members: readonly Member[],
+	sender: ChatMessage['sender'],
+): MemberContact<Member> | undefined => {
+	if (!id) return undefined;
+	const member = members.find((member) => member.id === id);
+	if (member) return member.contact;
+	return sender?.id === id ? sender.contact : undefined;
+};
+
+/**
+ * The member a system message names under a key prefix, with its contact
+ * and name (`findContact`).
  *
  * `{ newMemberId: 'mem-2', newMemberContactId: 'c-2', newMemberRole: 'ROLE_MEMBER' }`
  * with `'newMember'` and Ann as `mem-2` in `members`
- * → `{ id: 'mem-2', contactId: 'c-2', role: 'ROLE_MEMBER', name: 'Ann' }`
+ * → `{ id: 'mem-2', contactId: 'c-2', role: 'ROLE_MEMBER', name: 'Ann', contact: { name: 'Ann' } }`
  */
-const readMember = (
+const readMember = <Member extends ChatNamedMember>(
 	metadata: Readonly<Record<string, unknown>>,
 	prefix: 'newMember' | 'removedMember' | 'transferredMember',
-	members: readonly ChatNamedMember[],
-): ChatSystemMember => {
+	members: readonly Member[],
+	sender: ChatMessage['sender'],
+): ChatSystemMember<MemberContact<Member>> => {
 	const id = asString(metadata[`${prefix}Id`]);
-	const contact = id
-		? members.find((member) => member.id === id)?.contact
-		: undefined;
+	const contact = findContact(id, members, sender);
 	return omitUndefined({
 		id,
 		contactId: asString(metadata[`${prefix}ContactId`]),
 		role: asString(metadata[`${prefix}Role`]),
 		name: contact?.name || contact?.username || undefined,
+		contact,
 	});
 };
 
 /**
  * The membership change a system message records, or `undefined` for any
- * other message. Pass the thread's `members` to have each member's `name`
- * for "Ann joined"; a member who just joined is named once the thread is
- * fetched again.
+ * other message (for those, the message `sender` is who the notice is
+ * about). Pass the thread's `members` to have each member's `contact` and
+ * `name` for "Ann joined"; a member the thread does not list has them only
+ * when they are the `sender` (left on their own), else once the thread is
+ * fetched again (just joined).
  */
-export const toMemberChange = (
-	message: ChatMessage,
-	{
-		members = [],
-	}: {
-		members?: readonly ChatNamedMember[];
-	} = {},
-): ChatMemberChange | undefined => {
-	const metadata = camelKeys(message.system?.metadata ?? {});
-	switch (message.system?.type) {
-		case ChatSystemMessageType.MemberAdded:
-			return {
-				type: ChatSystemMessageType.MemberAdded,
-				member: readMember(metadata, 'newMember', members),
-			};
-		case ChatSystemMessageType.MemberRemoved:
-			return {
-				type: ChatSystemMessageType.MemberRemoved,
-				member: readMember(metadata, 'removedMember', members),
-			};
-		case ChatSystemMessageType.Transferred:
-			return {
-				type: ChatSystemMessageType.Transferred,
-				member: readMember(metadata, 'newMember', members),
-				from: readMember(metadata, 'transferredMember', members),
-			};
-		default:
-			return undefined;
-	}
-};
-
-/**
- * The thread member a system message is about, as the member itself (with
- * its `contact`, for an avatar and a name), not the ids `toMemberChange`
- * reads:
- *
- * - a membership change whose member is in `members`: that member (who
- *   joined, who left, who took a transferred thread over);
- * - one whose member is not in `members` (left, or joined after the thread
- *   was fetched): the `sender` only when they are that member (they left on
- *   their own), else `undefined`, so whoever made the change is not credited
- *   with it;
- * - any other system message (a custom flow notice): the `sender` as
- *   `members` have them, else the `sender` as the message carries them (a
- *   member who has left).
- */
-export const findNoticeMember = <
-	Member extends {
-		readonly id?: string;
-	},
+export const toMemberChange = <
+	Member extends ChatNamedMember = ChatNamedMember,
 >(
 	message: ChatMessage,
 	{
@@ -165,16 +153,27 @@ export const findNoticeMember = <
 	}: {
 		members?: readonly Member[];
 	} = {},
-): Member | SocketPeerModel | undefined => {
-	const byId = (id: string | undefined) =>
-		id ? members.find((member) => member.id === id) : undefined;
-
-	const changedId = toMemberChange(message)?.member.id;
-	if (changedId) {
-		return (
-			byId(changedId) ??
-			(message.sender?.id === changedId ? message.sender : undefined)
-		);
+): ChatMemberChange<MemberContact<Member>> | undefined => {
+	const metadata = camelKeys(message.system?.metadata ?? {});
+	const { sender } = message;
+	switch (message.system?.type) {
+		case ChatSystemMessageType.MemberAdded:
+			return {
+				type: ChatSystemMessageType.MemberAdded,
+				member: readMember(metadata, 'newMember', members, sender),
+			};
+		case ChatSystemMessageType.MemberRemoved:
+			return {
+				type: ChatSystemMessageType.MemberRemoved,
+				member: readMember(metadata, 'removedMember', members, sender),
+			};
+		case ChatSystemMessageType.Transferred:
+			return {
+				type: ChatSystemMessageType.Transferred,
+				member: readMember(metadata, 'newMember', members, sender),
+				from: readMember(metadata, 'transferredMember', members, sender),
+			};
+		default:
+			return undefined;
 	}
-	return byId(message.sender?.id) ?? message.sender;
 };

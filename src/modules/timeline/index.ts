@@ -73,10 +73,10 @@ export {
 } from './utils/messageDelivery';
 export {
 	type ChatMemberChange,
+	type ChatNamedContact,
 	type ChatNamedMember,
 	type ChatSystemMember,
 	ChatSystemMessageType,
-	findNoticeMember,
 	toMemberChange,
 } from './utils/systemMessages';
 export { toChatMessage } from './utils/toChatMessage';

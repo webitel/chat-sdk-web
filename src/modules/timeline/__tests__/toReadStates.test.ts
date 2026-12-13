@@ -32,6 +32,25 @@ describe('toReadStates', () => {
 		});
 	});
 
+	it('raises a delivered position that lags behind the read one', () => {
+		expect(
+			toReadStates({
+				readStates: [
+					{
+						memberId: 'ann',
+						readUpToSeq: '5',
+						deliveredUpToSeq: '4',
+					},
+				],
+			}),
+		).toEqual({
+			ann: {
+				readUpToSeq: 5,
+				deliveredUpToSeq: 5,
+			},
+		});
+	});
+
 	it('leaves out read states without a member id, and reads none as empty', () => {
 		expect(
 			toReadStates({

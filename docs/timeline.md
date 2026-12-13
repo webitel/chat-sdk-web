@@ -238,8 +238,9 @@ whose own `type` is missing or unknown), and `system.type` says which change:
 | `Transferred` | `transferred` |
 
 The metadata names members by id only. `toMemberChange(message, { members })`
-reads it as `{ type, member, from? }` and names each member from the
-thread's `members` (contact name, else username):
+reads it as `{ type, member, from? }` and gives each member its `contact`
+(for an avatar) and `name` (contact name, else username) from the thread's
+`members`:
 
 ```ts
 import { ChatSystemMessageType, toMemberChange } from '@webitel/chat-web-sdk';
@@ -251,18 +252,14 @@ if (change?.type === ChatSystemMessageType.MemberAdded) {
 }
 ```
 
-A member who just joined is not in a `thread` fetched earlier, so has no
-`name` yet: fetch the thread again on `MemberAdded` (every member receives
-it).
+A member `members` do not list has a `contact` and `name` only when the
+message `sender` is that member (they left on their own); whoever removed or
+added someone else is not credited with them. A member who just joined is
+not in a `thread` fetched earlier: fetch the thread again on `MemberAdded`
+(every member receives it).
 
-For an avatar, `findNoticeMember(message, { members })` returns the member
-itself, `contact` included:
+Any other system message (a custom flow notice) is about its `sender`.
 
-| The message | Returns |
-| --- | --- |
-| a membership change whose member is in `members` | that member (for `transferred`, who took the thread over) |
-| a membership change whose member is not in `members` | the `sender` when they are that member (they left on their own), else `undefined`: whoever made the change is not credited with it |
-| any other system message (a custom flow notice) | the `sender` as `members` have them, else as the message carries them |
 The socket's `MemberAdded` / `MemberLeft` events carry no name, time or
 `seq`, so the timeline does not show them as entries: the system message is
 the entry, and it survives a reload.
