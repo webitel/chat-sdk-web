@@ -8,6 +8,8 @@ export const TimelineAction = {
 	/** the server confirmed a send */
 	Sent: 'sent',
 	SendFailed: 'sendFailed',
+	/** the caller aborted a send before it went out: it is removed */
+	SendAborted: 'sendAborted',
 	Edit: 'edit',
 	Delete: 'delete',
 	React: 'react',

@@ -62,8 +62,11 @@ await thread.sendMessage({
   if it has not gone out yet; the promise rejects. A send already going out
   is not cancelled: the server may have it, so its outcome would be unknown.
   Sends without files ignore both. The [timeline](timeline.md) takes them as
-  `timeline.send(params, { onProgress, signal })`; an aborted send shows as
-  `failed`.
+  `timeline.send(params, { onProgress, signal })`; an aborted send is
+  removed from it. It tells an abort by the error, the signal's `reason` or
+  axios' `CanceledError`, so an axios interceptor of yours should pass a
+  cancel on as one of them. An upload to `mediaUrl` aborted while its bytes go is
+  closed on the server with `DELETE {mediaUrl}?uploadId=…`.
 
 ```ts
 const controller = new AbortController();

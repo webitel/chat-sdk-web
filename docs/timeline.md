@@ -70,7 +70,8 @@ It also carries what the timeline maintains:
   sent; `sent` once confirmed but before the server's copy (with its `seq`)
   arrives, then none; `failed` when the send was rejected (its `id` is still
   the `sendId`: the server never got it) or the server could not deliver the
-  message to a member (it has the server's `id`). Both can be retried.
+  message to a member (it has the server's `id`). Both can be retried. A
+  send aborted by its `signal` is removed instead of `failed`.
 
 ### Delivery and read status
 
@@ -201,7 +202,7 @@ const { status } = getMessageDelivery(
 | --- | --- |
 | `load()` | the newest page, replacing what is shown (unsent messages stay) |
 | `loadOlder()` | the page before the oldest message; nothing when `hasOlder` is false |
-| `send(params, upload?)` | shown at once as `sending`, swapped for the server's message by `sendId`, or marked `failed` (the promise rejects). `replyToMessageId` makes it a reply, shown quoting the message on screen. `upload` (`{ onProgress?, signal? }`) reports the files' progress and aborts them ([messages](messages.md#sending)) |
+| `send(params, upload?)` | shown at once as `sending`, swapped for the server's message by `sendId`, or marked `failed` (the promise rejects). `replyToMessageId` makes it a reply, shown quoting the message on screen. `upload` (`{ onProgress?, signal? }`) reports the files' progress and aborts them; an aborted send is removed, not `failed` ([messages](messages.md#sending)) |
 | `sendLocation(params)` / `sendContact(params)` | a location or a contact card, shown at once like `send` |
 | `retry(id)` | sends a `failed` message again. One the server never got goes out as it was, files included; one it could not deliver goes out with `retryOf`, files by reference, and the server then replaces the old one (`replacedBy`). Rejects for a message that is not `failed`, or of a kind the timeline does not send (interactive, system) |
 | `discardUnsent(id)` | removes a message the server never got (`sending` / `failed`, still under its `sendId`); one on the server stays: retry it |
@@ -448,7 +449,7 @@ messages it did not change.
 | `applySocketEvent(state, { name, payload })` | `ThreadMessage`, `MessageEdited`, `MessageDeleted`, `MessageReaction`, `MessageStatus`, `InteractiveCallback` |
 | `applyUpdates(state, threadChanges)` | one thread's entry from `fetchUpdates` |
 | `applyReadStates(state, readStates)` | members' read positions as REST sends them: `thread.readStates`, or an updates entry's |
-| `applyActionResult(state, { action, … })` | the caller's own `edit` / `delete` / `react` / `answerInteractive` from their response, and `send` / `sent` / `sendFailed`; `action` is a `TimelineAction` |
+| `applyActionResult(state, { action, … })` | the caller's own `edit` / `delete` / `react` / `answerInteractive` from their response, and `send` / `sent` / `sendFailed` / `sendAborted` (removes the unsent message of a send you aborted); `action` is a `TimelineAction` |
 
 Events and changes for other threads return the state unchanged. The rules
 they apply are the ones the timeline uses:

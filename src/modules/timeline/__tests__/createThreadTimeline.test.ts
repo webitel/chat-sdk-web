@@ -1,3 +1,4 @@
+import { CanceledError } from 'axios';
 import { describe, expect, it, vi } from 'vitest';
 
 import type {
@@ -397,6 +398,38 @@ describe('createThreadTimeline', () => {
 		await expect(timeline.retry('m-server')).rejects.toThrow('has not failed');
 	});
 
+	it('keeps a message the server could not deliver when its retry was aborted', async () => {
+		const { timeline, sendMessage, socket } = setup([
+			restMessage('m-1', 1),
+		]);
+		await timeline.load();
+		socket.emit(ChatsSocketMessage.MessageStatus, {
+			threadId: 't-1',
+			messageId: 'm-1',
+			status: 'failed',
+			member: peer(),
+		});
+		const controller = new AbortController();
+		sendMessage.mockImplementationOnce(async () => {
+			controller.abort();
+			throw controller.signal.reason;
+		});
+
+		await expect(
+			timeline.retry('m-1', {
+				signal: controller.signal,
+			}),
+		).rejects.toMatchObject({
+			name: 'AbortError',
+		});
+		expect(timeline.getSnapshot().messages).toMatchObject([
+			{
+				id: 'm-1',
+				status: 'failed',
+			},
+		]);
+	});
+
 	it('retries a confirmed send that failed before its seq arrived with retryOf, not as unsent', async () => {
 		const { timeline, sendMessage, socket } = setup();
 		sendMessage.mockResolvedValueOnce({
@@ -663,13 +696,74 @@ describe('createThreadTimeline', () => {
 		);
 	});
 
-	it('marks an aborted send failed and sends it again on retry, with new upload options', async () => {
+	it.each([
+		[
+			"the signal's reason",
+			(signal: AbortSignal) => signal.reason,
+		],
+		[
+			"axios' cancel error",
+			() => new CanceledError(),
+		],
+	])('removes a send its signal aborted, rejecting with %s', async (_, abortError) => {
 		const { timeline, sendMessage } = setup();
 		await timeline.load();
 		const controller = new AbortController();
-		sendMessage.mockRejectedValueOnce(
-			new DOMException('Aborted', 'AbortError'),
-		);
+		sendMessage.mockImplementationOnce(async () => {
+			controller.abort();
+			throw abortError(controller.signal);
+		});
+
+		const error = await timeline
+			.send(
+				{
+					body: 'file',
+				},
+				{
+					signal: controller.signal,
+				},
+			)
+			.catch((cause: unknown) => cause);
+
+		expect(error).toEqual(abortError(controller.signal));
+		expect(timeline.getSnapshot().messages).toEqual([]);
+	});
+
+	it('removes a failed send whose retry was aborted', async () => {
+		const { timeline, sendMessage } = setup();
+		await timeline.load();
+		sendMessage.mockRejectedValueOnce(new Error('network'));
+		await timeline
+			.send({
+				body: 'file',
+			})
+			.catch(() => {});
+		const failed = timeline.getSnapshot().messages[0];
+		const controller = new AbortController();
+		sendMessage.mockImplementationOnce(async () => {
+			controller.abort();
+			throw controller.signal.reason;
+		});
+
+		await expect(
+			timeline.retry(failed.id, {
+				signal: controller.signal,
+			}),
+		).rejects.toMatchObject({
+			name: 'AbortError',
+		});
+		expect(timeline.getSnapshot().messages).toEqual([]);
+		await expect(timeline.retry(failed.id)).rejects.toThrow('has not failed');
+	});
+
+	it('keeps a send failed when it failed for another reason after an abort', async () => {
+		const { timeline, sendMessage } = setup();
+		await timeline.load();
+		const controller = new AbortController();
+		sendMessage.mockImplementationOnce(async () => {
+			controller.abort();
+			throw new Error('server error');
+		});
 
 		await expect(
 			timeline.send(
@@ -680,9 +774,25 @@ describe('createThreadTimeline', () => {
 					signal: controller.signal,
 				},
 			),
-		).rejects.toMatchObject({
-			name: 'AbortError',
-		});
+		).rejects.toThrow('server error');
+		expect(timeline.getSnapshot().messages[0]?.status).toBe('failed');
+	});
+
+	it('sends a failed send again on retry, with new upload options', async () => {
+		const { timeline, sendMessage } = setup();
+		await timeline.load();
+		sendMessage.mockRejectedValueOnce(new Error('network'));
+
+		await expect(
+			timeline.send(
+				{
+					body: 'file',
+				},
+				{
+					signal: new AbortController().signal,
+				},
+			),
+		).rejects.toThrow('network');
 		const failed = timeline.getSnapshot().messages[0];
 		expect(failed.status).toBe('failed');
 

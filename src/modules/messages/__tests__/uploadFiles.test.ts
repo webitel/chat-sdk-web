@@ -361,6 +361,72 @@ describe('sendDocumentMessage with mediaUrl', () => {
 	});
 });
 
+describe('uploadMediaFiles abort', () => {
+	it('closes the upload aborted while its bytes go', async () => {
+		const serviceConfig = config(true);
+		const controller = new AbortController();
+		vi.spyOn(serviceConfig.axiosInstance, 'post').mockResolvedValue({
+			data: {
+				uploadId: 'up-1',
+			},
+		});
+		vi.spyOn(serviceConfig.axiosInstance, 'put').mockImplementation(
+			async () => {
+				controller.abort();
+				throw controller.signal.reason;
+			},
+		);
+		const remove = vi
+			.spyOn(serviceConfig.axiosInstance, 'delete')
+			.mockRejectedValue(new Error('gone'));
+
+		await expect(
+			getMessagesService(serviceConfig).uploadMediaFiles(
+				mediaUrl,
+				[
+					file('a.txt', 4),
+				],
+				{
+					signal: controller.signal,
+				},
+			),
+		).rejects.toMatchObject({
+			name: 'AbortError',
+		});
+		expect(remove).toHaveBeenCalledWith(mediaUrl, {
+			params: {
+				uploadId: 'up-1',
+			},
+		});
+	});
+
+	it('leaves an upload that failed without an abort', async () => {
+		const serviceConfig = config(true);
+		vi.spyOn(serviceConfig.axiosInstance, 'post').mockResolvedValue({
+			data: {
+				uploadId: 'up-1',
+			},
+		});
+		vi.spyOn(serviceConfig.axiosInstance, 'put').mockRejectedValue(
+			new Error('too large'),
+		);
+		const remove = vi.spyOn(serviceConfig.axiosInstance, 'delete');
+
+		await expect(
+			getMessagesService(serviceConfig).uploadMediaFiles(
+				mediaUrl,
+				[
+					file('a.txt', 4),
+				],
+				{
+					signal: new AbortController().signal,
+				},
+			),
+		).rejects.toThrow('too large');
+		expect(remove).not.toHaveBeenCalled();
+	});
+});
+
 describe('sendDocumentMessage abort', () => {
 	it('does not send once the signal aborted during the upload', async () => {
 		const serviceConfig = config(true);

@@ -1,5 +1,20 @@
 # `@webitel/chat-web-sdk` Changelog
 
+## [Unreleased]
+
+### New features
+
+- ADDED `TimelineAction.SendAborted` (`'sendAborted'`) for `applyActionResult`: removes the unsent message of a `sendId` (`sending` or `failed`), for a send the caller aborted; a message the server confirmed stays
+
+### Fixes
+
+- FIX `timeline.send` aborted by its `signal` before the send went out no longer leaves the message `failed`, offering to send again what the caller cancelled: it is removed, and the promise still rejects with the abort. The same for an aborted `timeline.retry` of a message the server never got; one the server could not deliver (retried with `retryOf`) stays `failed`, as the server keeps it. A send that failed for another reason, also after an abort (a send already going out is not cancelled), stays `failed`. The abort is told by the error: the signal's `reason` or axios' `CanceledError`
+- FIX an upload to `mediaUrl` aborted while its bytes go is closed with `DELETE {mediaUrl}?uploadId=…` (best effort, errors ignored) instead of staying open on the server until it expires. An upload that failed otherwise is left open, as the server can resume it
+
+### Internals
+
+- TEST an aborted timeline send is removed, whether it rejects with the signal's reason or axios' cancel error, an aborted retry removes a message the server never got and keeps one it could not deliver, and one that failed otherwise after an abort stays `failed`; `sendAborted` removes a `sending` or `failed` message but not a confirmed one; `isAbortedBy` tells an abort from other failures; an aborted media upload is closed with `DELETE`, one that failed without an abort is not
+
 ## [0.0.27] - 2026-12-13
 
 ### New features
