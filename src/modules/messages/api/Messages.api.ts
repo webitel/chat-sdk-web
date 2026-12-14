@@ -180,13 +180,25 @@ export const getMessagesService = ({
 		]) as MessageStorageUploadedFile[];
 	}
 
+	/** ends an upload session at once instead of when it expires; best effort */
+	function closeMediaUpload(mediaUrl: string, uploadId: string) {
+		void axiosInstance
+			.delete(mediaUrl, {
+				params: {
+					uploadId,
+				},
+			})
+			.catch(() => undefined);
+	}
+
 	/**
 	 * @internal
 	 *
 	 * Uploads to the IM gateway's media endpoint, one file after another:
 	 * `POST {mediaUrl}` with `{ name }` opens an upload (`{ uploadId }`), then
 	 * `PUT {mediaUrl}?uploadId=…` sends the file's bytes and answers the stored
-	 * file (`{ fileId, name, mimeType, size }`).
+	 * file (`{ fileId, name, mimeType, size }`). An upload aborted while its
+	 * bytes go is closed with `DELETE {mediaUrl}?uploadId=…`.
 	 */
 	async function uploadMediaFiles(
 		mediaUrl: string,
@@ -210,23 +222,29 @@ export const getMessagesService = ({
 			);
 			const uploadId = created.data?.uploadId;
 			if (!uploadId) throw new Error(`No uploadId for ${file.name}`);
-			const response = await axiosInstance.put<
-				Partial<Omit<MessageMediaUploadedFile, 'size'>> & {
-					size?: number | string | null;
-				}
-			>(mediaUrl, file, {
-				params: {
-					uploadId,
-				},
-				signal,
-				...(onProgress && {
-					onUploadProgress: ({ loaded }: { loaded: number }) =>
-						onProgress({
-							loaded: done + Math.min(loaded, file.size),
-							total,
-						}),
-				}),
-			});
+			const response = await axiosInstance
+				.put<
+					Partial<Omit<MessageMediaUploadedFile, 'size'>> & {
+						size?: number | string | null;
+					}
+				>(mediaUrl, file, {
+					params: {
+						uploadId,
+					},
+					signal,
+					...(onProgress && {
+						onUploadProgress: ({ loaded }: { loaded: number }) =>
+							onProgress({
+								loaded: done + Math.min(loaded, file.size),
+								total,
+							}),
+					}),
+				})
+				.catch((err: unknown) => {
+					// an upload that failed otherwise stays open: it can be resumed
+					if (signal?.aborted) closeMediaUpload(mediaUrl, uploadId);
+					throw err;
+				});
 			const { fileId, name, mimeType, size } = response.data ?? {};
 			if (!fileId) throw new Error(`No fileId for ${file.name}`);
 			const answeredSize = Number(size);

@@ -105,6 +105,8 @@ export type TimelineActionResult =
 			messageId: string;
 	  }
 	| {
-			action: typeof TimelineAction.SendFailed;
+			action:
+				| typeof TimelineAction.SendFailed
+				| typeof TimelineAction.SendAborted;
 			sendId: string;
 	  };

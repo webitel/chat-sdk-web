@@ -123,7 +123,7 @@ them to `ChatMessage` first.
 | --- | --- | --- | --- |
 | Messages kept current from the socket | yes | you call them from your handlers | you write it |
 | History paging | `load()` / `loadOlder()` | you fetch, they merge | you fetch and merge |
-| Optimistic send with `sendId` | yes | `applyActionResult` `send` / `sent` / `sendFailed` | you write it |
+| Optimistic send with `sendId` | yes | `applyActionResult` `send` / `sent` / `sendFailed` / `sendAborted` | you write it |
 | Catch-up after a drop | by itself | `applyUpdates` with your `fetchUpdates` | you write it |
 | Where state lives | inside the timeline | your store | yours |
 | Best for | one open thread on screen | apps with a central store | scripts, one-off actions, custom models |

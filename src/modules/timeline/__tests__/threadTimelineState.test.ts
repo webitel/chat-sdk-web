@@ -701,6 +701,34 @@ describe('own actions', () => {
 			}).messages[0].status,
 		).toBe('failed');
 	});
+
+	it('an aborted send is removed, sending or failed; a confirmed one stays', () => {
+		const sending = applyActionResult(withHistory(chat('m-1', 1)), {
+			action: 'send',
+			message: pending('local-1'),
+		});
+		const failed = applyActionResult(sending, {
+			action: 'sendFailed',
+			sendId: 'local-1',
+		});
+		const sent = applyActionResult(sending, {
+			action: 'sent',
+			sendId: 'local-1',
+			messageId: 'm-2',
+		});
+		const abort = {
+			action: 'sendAborted',
+			sendId: 'local-1',
+		} as const;
+
+		expect(ids(applyActionResult(sending, abort))).toEqual([
+			'm-1',
+		]);
+		expect(ids(applyActionResult(failed, abort))).toEqual([
+			'm-1',
+		]);
+		expect(applyActionResult(sent, abort)).toBe(sent);
+	});
 });
 
 describe('read states', () => {

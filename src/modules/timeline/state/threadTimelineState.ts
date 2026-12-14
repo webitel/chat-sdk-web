@@ -51,6 +51,14 @@ const findPending = (state: ThreadTimelineState, sendId: string) =>
 		(message) => isPending(message) && message.sendId === sendId,
 	);
 
+const removePending = (state: ThreadTimelineState, sendId: string) =>
+	setMessages(
+		state,
+		state.messages.filter(
+			(message) => !(isPending(message) && message.sendId === sendId),
+		),
+	);
+
 /**
  * Puts `messages` on the state as they are: the caller has built the whole
  * list. Returns `state` itself when every message is the object already
@@ -553,13 +561,7 @@ export function applyActionResult(
 		case TimelineAction.Sent: {
 			// the socket's copy may have arrived first: then the unsent one goes
 			if (state.messages.some(({ id }) => id === result.messageId)) {
-				return setMessages(
-					state,
-					state.messages.filter(
-						(message) =>
-							!(isPending(message) && message.sendId === result.sendId),
-					),
-				);
+				return removePending(state, result.sendId);
 			}
 			const pending = findPending(state, result.sendId);
 			return pending
@@ -579,6 +581,8 @@ export function applyActionResult(
 					}))
 				: state;
 		}
+		case TimelineAction.SendAborted:
+			return removePending(state, result.sendId);
 		default:
 			return state;
 	}

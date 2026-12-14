@@ -6,6 +6,7 @@ import type {
 	MessageSendParams,
 	MessageUploadOptions,
 } from '../messages/types/Message.types';
+import { isAbortedBy } from '../shared/utils/isAbortedBy';
 import type {
 	ChatsSocketUnsubscribe,
 	IChatsSocketClient,
@@ -98,7 +99,7 @@ export interface IThreadTimeline {
 	 * Sends a message: text, files, a reply (`replyToMessageId`). It shows at
 	 * once as `sending`, becomes the server's message when confirmed, or
 	 * `failed`; the promise rejects on failure. `upload` reports the files'
-	 * progress and can abort them (`signal`); an aborted send is `failed`.
+	 * progress and can abort them (`signal`); an aborted send is removed.
 	 */
 	send: (
 		params: MessageSendParams,
@@ -408,9 +409,14 @@ export function createThreadTimeline({
 				);
 			}
 		} catch (err) {
+			// the caller cancelled it before it went out: nothing to retry
+			const aborted = isAbortedBy(err, upload?.signal);
+			if (aborted) unsentSends.delete(sendId);
 			setState(
 				applyActionResult(state, {
-					action: TimelineAction.SendFailed,
+					action: aborted
+						? TimelineAction.SendAborted
+						: TimelineAction.SendFailed,
 					sendId,
 				}),
 			);
