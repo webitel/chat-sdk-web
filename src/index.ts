@@ -151,6 +151,8 @@ export {
 	type ChatMemberChange, // who joined or left, from a membership system message
 	type ChatMessage, // one message shape for history and socket messages (ADR 6)
 	type ChatMessageDocument,
+	type ChatMessageFailure, // why a message is `failed`: { code, message? }
+	type ChatMessageFailureCode, // file_too_large / … / send_failed
 	type ChatMessageImage,
 	type ChatMessageInteractive, // buttons / list reply of an interactive message
 	type ChatMessageInteractiveAnswer, // the pressed button of an interactive message

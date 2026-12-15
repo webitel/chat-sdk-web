@@ -15,7 +15,7 @@ import type {
 } from '../../socket/types/ChatsSocketClientEventsPayload.types';
 import type { SocketMessageModel } from '../../socket/types/models/SocketMessageModel.types';
 import type { TimelineAction } from '../enums/TimelineAction.enum';
-import type { ChatMessage } from './ChatMessage.types';
+import type { ChatMessage, ChatMessageFailure } from './ChatMessage.types';
 
 /** How far one member has read and received the thread, by `seq`. */
 export interface ThreadMemberReadState {
@@ -104,9 +104,15 @@ export type TimelineActionResult =
 			sendId: string;
 			messageId: string;
 	  }
+	/** the send was rejected: the unsent message becomes `failed` */
 	| {
-			action:
-				| typeof TimelineAction.SendFailed
-				| typeof TimelineAction.SendAborted;
+			action: typeof TimelineAction.SendFailed;
+			sendId: string;
+			/** why; `send_failed` when not given */
+			failure?: ChatMessageFailure;
+	  }
+	/** the caller aborted the send: the unsent message is removed */
+	| {
+			action: typeof TimelineAction.SendAborted;
 			sendId: string;
 	  };

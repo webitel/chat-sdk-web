@@ -32,6 +32,8 @@ export {
 export type {
 	ChatMessage,
 	ChatMessageDocument,
+	ChatMessageFailure,
+	ChatMessageFailureCode,
 	ChatMessageImage,
 	ChatMessageInteractive,
 	ChatMessageInteractiveAnswer,

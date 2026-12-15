@@ -1,4 +1,4 @@
-import { CanceledError } from 'axios';
+import { AxiosError, AxiosHeaders, CanceledError } from 'axios';
 import { describe, expect, it, vi } from 'vitest';
 
 import type {
@@ -356,6 +356,145 @@ describe('createThreadTimeline', () => {
 			},
 			expect.anything(),
 		);
+		expect(ids(timeline)).toEqual([
+			'm-server',
+		]);
+	});
+
+	it('gives a rejected send its failure, and a retry starts without it', async () => {
+		const { timeline, sendMessage } = setup();
+		const tooLarge = new AxiosError(
+			'Request failed with status code 413',
+			AxiosError.ERR_BAD_REQUEST,
+			undefined,
+			undefined,
+			{
+				status: 413,
+				statusText: 'Payload Too Large',
+				data: '',
+				headers: {},
+				config: {
+					headers: new AxiosHeaders(),
+				},
+			},
+		);
+		sendMessage.mockRejectedValueOnce(tooLarge);
+		await expect(
+			timeline.send({
+				body: 'hi',
+			}),
+		).rejects.toBe(tooLarge);
+		const [failed] = timeline.getSnapshot().messages;
+		expect(failed).toMatchObject({
+			status: 'failed',
+			failure: {
+				code: 'file_too_large',
+			},
+		});
+
+		// the retry fails too, for another reason: only the new one shows
+		sendMessage.mockRejectedValueOnce(new Error('offline'));
+		await expect(timeline.retry(failed.id)).rejects.toThrow('offline');
+		const [retried] = timeline.getSnapshot().messages;
+		expect(retried.id).not.toBe(failed.id);
+		expect(retried.failure).toEqual({
+			code: 'send_failed',
+		});
+
+		// while it is sent again, and once confirmed, it has none
+		let resolveSend: (value: { id: string }) => void = () => {};
+		sendMessage.mockImplementationOnce(
+			() =>
+				new Promise((resolve) => {
+					resolveSend = resolve;
+				}),
+		);
+		const sent = timeline.retry(retried.id);
+		expect(timeline.getSnapshot().messages).toEqual([
+			expect.not.objectContaining({
+				failure: expect.anything(),
+			}),
+		]);
+		expect(timeline.getSnapshot().messages[0].status).toBe('sending');
+		resolveSend({
+			id: 'm-server',
+		});
+		await sent;
+		const [confirmed] = timeline.getSnapshot().messages;
+		expect(confirmed.id).toBe('m-server');
+		expect(confirmed.status).toBe('sent');
+		expect('failure' in confirmed).toBe(false);
+	});
+
+	it('discards a rejected send with its failure', async () => {
+		const { timeline, sendMessage } = setup();
+		sendMessage.mockRejectedValueOnce(new Error('offline'));
+		await expect(
+			timeline.send({
+				body: 'hi',
+			}),
+		).rejects.toThrow('offline');
+		const [failed] = timeline.getSnapshot().messages;
+		expect(failed.failure).toEqual({
+			code: 'send_failed',
+		});
+
+		timeline.discardUnsent(failed.id);
+		expect(timeline.getSnapshot().messages).toEqual([]);
+	});
+
+	it('removes an aborted send without a failure', async () => {
+		const { timeline, sendMessage } = setup();
+		const controller = new AbortController();
+		sendMessage.mockImplementationOnce(async () => {
+			controller.abort();
+			throw new CanceledError();
+		});
+		await expect(
+			timeline.send(
+				{
+					body: 'hi',
+				},
+				{
+					signal: controller.signal,
+				},
+			),
+		).rejects.toBeInstanceOf(CanceledError);
+		expect(timeline.getSnapshot().messages).toEqual([]);
+	});
+
+	it('shows why the server could not deliver a message, until its retry replaces it', async () => {
+		const { timeline, socket } = setup([
+			restMessage('m-1', 1),
+		]);
+		await timeline.load();
+		socket.emit(ChatsSocketMessage.MessageStatus, {
+			threadId: 't-1',
+			messageId: 'm-1',
+			status: 'failed',
+			member: peer(),
+			error: {
+				code: 'recipient_unavailable',
+				message: 'bot was blocked by the user',
+			},
+		});
+		expect(timeline.getSnapshot().messages[0].failure).toEqual({
+			code: 'recipient_unavailable',
+			message: 'bot was blocked by the user',
+		});
+
+		await timeline.retry('m-1');
+		const retry = timeline
+			.getSnapshot()
+			.messages.find(({ id }) => id === 'm-server');
+		expect(retry?.status).toBe('sent');
+		expect(retry && 'failure' in retry).toBe(false);
+
+		socket.emit(ChatsSocketMessage.MessageDeleted, {
+			id: 'm-1',
+			threadId: 't-1',
+			replacedBy: 'm-server',
+		});
 		expect(ids(timeline)).toEqual([
 			'm-server',
 		]);

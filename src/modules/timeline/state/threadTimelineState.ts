@@ -17,6 +17,7 @@ import type {
 } from '../types/ThreadTimelineState.types';
 import { omitUndefined } from '../utils/omitUndefined';
 import { toChatMessage, toInteractiveAnswer } from '../utils/toChatMessage';
+import { toMessageFailure } from '../utils/toMessageFailure';
 import { toNumber } from '../utils/toNumber';
 
 const isPending = (message: ChatMessage) =>
@@ -81,8 +82,9 @@ const mergeServerMessage = (
 	existing: ChatMessage,
 	incoming: ChatMessage,
 ): ChatMessage => {
-	// the server has the message: it is no longer `sending` / `failed`
-	const { status: _status, ...rest } = existing;
+	// the server has the message: it is no longer `sending` / `failed`, and
+	// its copy says whether it failed to reach a member (with its `failure`)
+	const { status: _status, failure: _failure, ...rest } = existing;
 	// an edit applied earlier may be newer than the copy (history has no version)
 	if ((existing.version ?? 0) > (incoming.version ?? 0)) {
 		return existing.status ? rest : existing;
@@ -419,12 +421,14 @@ export function applySocketEvent(
 				),
 			}));
 		case ChatsSocketMessage.MessageStatus: {
-			const { status, member, upToSeq, messageId } = event.payload;
+			const { status, member, upToSeq, messageId, error } = event.payload;
 			if (status === 'failed') {
+				// the newest member's reason replaces an earlier one
 				return messageId
 					? updateMessage(state, messageId, (message) => ({
 							...message,
 							status: 'failed',
+							failure: toMessageFailure(error),
 						}))
 					: state;
 			}
@@ -556,6 +560,7 @@ export function applyActionResult(
 				{
 					...result.message,
 					status: 'sending',
+					failure: undefined,
 				},
 			]);
 		case TimelineAction.Sent: {
@@ -569,6 +574,7 @@ export function applyActionResult(
 						...message,
 						id: result.messageId,
 						status: 'sent',
+						failure: undefined,
 					}))
 				: state;
 		}
@@ -578,6 +584,9 @@ export function applyActionResult(
 				? updateMessage(state, pending.id, (message) => ({
 						...message,
 						status: 'failed',
+						failure: result.failure ?? {
+							code: 'send_failed',
+						},
 					}))
 				: state;
 		}

@@ -17,6 +17,7 @@ import type {
 	ChatMessageType,
 } from '../types/ChatMessage.types';
 import { omitUndefined } from './omitUndefined';
+import { toMessageFailure } from './toMessageFailure';
 import { toNumber } from './toNumber';
 
 /**
@@ -263,6 +264,10 @@ const fromRest = (message: MessageModel, threadId: string): ChatMessage => ({
 	deletedAt: toNumber(message.deletedAt),
 	// it did not reach some member: retryable, as after `MessageStatus` `failed`
 	status: message.failures?.length ? 'failed' : undefined,
+	// one reason per member; the first one is shown
+	failure: message.failures?.length
+		? toMessageFailure(message.failures[0].error)
+		: undefined,
 });
 
 /**

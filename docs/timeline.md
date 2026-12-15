@@ -71,7 +71,25 @@ It also carries what the timeline maintains:
   arrives, then none; `failed` when the send was rejected (its `id` is still
   the `sendId`: the server never got it) or the server could not deliver the
   message to a member (it has the server's `id`). Both can be retried. A
-  send aborted by its `signal` is removed instead of `failed`.
+  send aborted by its `signal` is removed instead of `failed`;
+- `failure`: why a `failed` message failed, `{ code, message? }`, set only
+  with `status: 'failed'` and gone with it (a server copy without failures,
+  a confirmed send, a retry, a discard). Pick the UI text by `code`;
+  `message` is the channel's or server's raw text, for logs and tooltips
+  only. A code the SDK does not know reads as `send_failed`
+  ([ADR 12](adr/0012-message-failure-codes.md)):
+
+  | `code` | When |
+  | --- | --- |
+  | `file_too_large` | an attachment exceeds the size limit (also a send rejected with HTTP 413 or `api.file_too_large`) |
+  | `file_unavailable` | the channel could not fetch or read an attachment |
+  | `unsupported_media` | the channel does not accept this content or file type |
+  | `recipient_unavailable` | the recipient blocked the bot, left, or is unreachable |
+  | `channel_unavailable` | the channel could not be reached |
+  | `send_failed` | any other rejection, an unknown code, a send the server refused (422 `api.file_rejected`, with its text in `message`), or one that never reached it |
+
+  History takes the first member's reason (`failures[0].error`); live, the
+  newest `MessageStatus` `failed` event's `error` replaces it.
 
 ### Delivery and read status
 
@@ -449,7 +467,7 @@ messages it did not change.
 | `applySocketEvent(state, { name, payload })` | `ThreadMessage`, `MessageEdited`, `MessageDeleted`, `MessageReaction`, `MessageStatus`, `InteractiveCallback` |
 | `applyUpdates(state, threadChanges)` | one thread's entry from `fetchUpdates` |
 | `applyReadStates(state, readStates)` | members' read positions as REST sends them: `thread.readStates`, or an updates entry's |
-| `applyActionResult(state, { action, … })` | the caller's own `edit` / `delete` / `react` / `answerInteractive` from their response, and `send` / `sent` / `sendFailed` / `sendAborted` (removes the unsent message of a send you aborted); `action` is a `TimelineAction` |
+| `applyActionResult(state, { action, … })` | the caller's own `edit` / `delete` / `react` / `answerInteractive` from their response, and `send` / `sent` / `sendFailed` (`{ sendId, failure? }`: the unsent message becomes `failed` with `failure`, `send_failed` when not given) / `sendAborted` (removes the unsent message of a send you aborted); `action` is a `TimelineAction` |
 
 Events and changes for other threads return the state unchanged. The rules
 they apply are the ones the timeline uses:
