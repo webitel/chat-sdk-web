@@ -73,8 +73,10 @@ It also carries what the timeline maintains:
   message to a member (it has the server's `id`). Both can be retried. A
   send aborted by its `signal` is removed instead of `failed`;
 - `failure`: why a `failed` message failed, `{ code, message? }`, set only
-  with `status: 'failed'` and gone with it (a server copy without failures,
-  a confirmed send, a retry, a discard). Pick the UI text by `code`;
+  with `status: 'failed'` and gone with it (a history or catch-up copy
+  without failures, a confirmed send, a retry, a discard). The socket's copy
+  of a message carries no failures, so it keeps a failure the server
+  reported; a history copy that reports one wins over an edit shown. Pick the UI text by `code`;
   `message` is the channel's or server's raw text, for logs and tooltips
   only. A code the SDK does not know reads as `send_failed`
   ([ADR 12](adr/0012-message-failure-codes.md)):

@@ -8,6 +8,11 @@
 - ADDED `failure?` on `applyActionResult`'s `sendFailed` result; without it the message's failure is `send_failed`
 - ADDED `ChatMessageFailure`, `ChatMessageFailureCode` types — re-exported from the package root
 
+### Fixes
+
+- FIX a message the server could not deliver no longer loses `failed` (and its `failure`) to the socket's `ThreadMessage` copy of it, which carries no failures; a history or catch-up copy without failures still clears it, and a socket copy of a send the server never got (by `sendId`) still confirms it
+- FIX a history copy that reports a message `failed` is no longer ignored when the message shows a newer edit: the edit stays, and the message is `failed` with the copy's `failure`
+
 ### Internals
 
 - TEST failure codes from history, from `MessageStatus` `failed` and from a rejected send (413, `api.file_too_large`, 422 `api.file_rejected`, others); unknown codes map to `send_failed`; the failure is cleared on confirm (also past a newer edit), on retry and on discard; an aborted send still leaves nothing

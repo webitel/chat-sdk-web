@@ -374,21 +374,55 @@ describe('failure cleared on confirm', () => {
 			}),
 		);
 
-	it("goes with status when the server's copy has no failures", () => {
-		const fromHistory = applyHistoryPage(failedOnServer(), [
+	it('goes with status when the history copy has no failures', () => {
+		const state = applyHistoryPage(failedOnServer(), [
 			chat('m-1', 1),
 		]);
-		const fromSocket = applySocketEvent(failedOnServer(), {
+		expect(state.messages[0].status).toBeUndefined();
+		expect('failure' in state.messages[0]).toBe(false);
+	});
+
+	it('stays through a socket copy, which cannot tell', () => {
+		const state = applySocketEvent(failedOnServer(), {
 			name: ChatsSocketMessage.ThreadMessage,
 			payload: socketMessage('m-1', 1),
 		});
-		for (const state of [
-			fromHistory,
-			fromSocket,
-		]) {
-			expect(state.messages[0].status).toBeUndefined();
-			expect('failure' in state.messages[0]).toBe(false);
-		}
+		expect(state.messages[0]).toMatchObject({
+			status: 'failed',
+			failure: {
+				code: 'recipient_unavailable',
+				message: 'blocked',
+			},
+		});
+	});
+
+	it('goes when the socket copy confirms an unsent message', () => {
+		const rejected = applyActionResult(
+			applyActionResult(createTimelineState('t-1'), {
+				action: TimelineAction.Send,
+				message: {
+					...chat('local-1', 0),
+					seq: undefined,
+					sendId: 'local-1',
+				},
+			}),
+			{
+				action: TimelineAction.SendFailed,
+				sendId: 'local-1',
+				failure: {
+					code: 'send_failed',
+				},
+			},
+		);
+		const state = applySocketEvent(rejected, {
+			name: ChatsSocketMessage.ThreadMessage,
+			payload: socketMessage('m-1', 1, {
+				sendId: 'local-1',
+			}),
+		});
+		expect(state.messages[0].id).toBe('m-1');
+		expect(state.messages[0].status).toBeUndefined();
+		expect('failure' in state.messages[0]).toBe(false);
 	});
 
 	it('goes with status even when the shown copy has a newer edit', () => {
@@ -413,6 +447,33 @@ describe('failure cleared on confirm', () => {
 		expect(state.messages[0].body).toBe('edited');
 		expect(state.messages[0].status).toBeUndefined();
 		expect('failure' in state.messages[0]).toBe(false);
+	});
+
+	it("takes an older-version copy's failure, keeping the newer edit", () => {
+		const edited = applySocketEvent(withHistory(chat('m-1', 1)), {
+			name: ChatsSocketMessage.MessageEdited,
+			payload: {
+				id: 'm-1',
+				threadId: 't-1',
+				body: 'edited',
+				version: 2,
+			} as never,
+		});
+		const state = applyHistoryPage(edited, [
+			chat('m-1', 1, {
+				status: 'failed',
+				failure: {
+					code: 'channel_unavailable',
+				},
+			}),
+		]);
+		expect(state.messages[0]).toMatchObject({
+			body: 'edited',
+			status: 'failed',
+			failure: {
+				code: 'channel_unavailable',
+			},
+		});
 	});
 
 	it("stays when the server's copy still has failures", () => {

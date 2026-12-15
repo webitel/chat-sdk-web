@@ -48,8 +48,10 @@ text for logs and tooltips.
   - anything else (other statuses, the network, the SDK's own errors):
     `send_failed`, without a text.
   An aborted send has no failure: it is removed.
-- `failure` goes wherever `status` stops being `failed`: a server copy
-  without failures, a confirmed send, a retry (a new message), a discard.
+- `failure` goes wherever `status` stops being `failed`: a history or
+  catch-up copy without failures, a confirmed send, a retry (a new
+  message), a discard. The socket's `ThreadMessage` carries no failures, so
+  its copy of a message keeps the failure the server reported for its id.
 
 ## Consequences
 

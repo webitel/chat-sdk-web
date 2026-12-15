@@ -15,6 +15,7 @@ import type {
 	TimelineActionResult,
 	TimelineSocketEvent,
 } from '../types/ThreadTimelineState.types';
+import { isUnsent } from '../utils/isUnsent';
 import { omitUndefined } from '../utils/omitUndefined';
 import { toChatMessage, toInteractiveAnswer } from '../utils/toChatMessage';
 import { toMessageFailure } from '../utils/toMessageFailure';
@@ -77,21 +78,63 @@ const setMessages = (
 				messages,
 			};
 
+/**
+ * Where a server copy of a message comes from. History and catch-up carry the
+ * members it did not reach (`failures`); the socket's `ThreadMessage` does not.
+ */
+type ServerCopySource = 'rest' | 'socket';
+
+/**
+ * The `status` / `failure` a message has once a server copy of it is merged:
+ * the copy's `failed`, else none, as the server has it. A socket copy cannot
+ * tell that a failure is gone: one the server reported for its id stays.
+ */
+const failedAfterCopy = (
+	existing: ChatMessage,
+	incoming: ChatMessage,
+	source: ServerCopySource,
+): Pick<ChatMessage, 'status' | 'failure'> => {
+	if (incoming.status === 'failed') {
+		return {
+			status: 'failed',
+			failure: incoming.failure,
+		};
+	}
+	if (
+		source === 'socket' &&
+		existing.status === 'failed' &&
+		!isUnsent(existing)
+	) {
+		return {
+			status: 'failed',
+			failure: existing.failure,
+		};
+	}
+	return {};
+};
+
 /** a server copy of a message replaces what is shown, keeping what the copy lacks */
 const mergeServerMessage = (
 	existing: ChatMessage,
 	incoming: ChatMessage,
+	source: ServerCopySource,
 ): ChatMessage => {
-	// the server has the message: it is no longer `sending` / `failed`, and
-	// its copy says whether it failed to reach a member (with its `failure`)
+	// the server has the message: it is no longer `sending`, and is `failed`
+	// only as `failedAfterCopy` says
 	const { status: _status, failure: _failure, ...rest } = existing;
+	const outcome = failedAfterCopy(existing, incoming, source);
 	// an edit applied earlier may be newer than the copy (history has no version)
 	if ((existing.version ?? 0) > (incoming.version ?? 0)) {
-		return existing.status ? rest : existing;
+		return reuseIfUnchanged(existing, {
+			...rest,
+			...outcome,
+		});
 	}
 	return reuseIfUnchanged(existing, {
 		...rest,
 		...incoming,
+		status: outcome.status,
+		failure: outcome.failure,
 		// the socket's copy has no reaction bar: keep the one we have
 		reactions: incoming.reactions ?? existing.reactions,
 		deleted: incoming.deleted ?? existing.deleted,
@@ -119,6 +162,7 @@ const findShownIndex = (
 const upsertMessages = (
 	state: ThreadTimelineState,
 	incoming: readonly ChatMessage[],
+	source: ServerCopySource = 'rest',
 ): ThreadTimelineState => {
 	if (!incoming.length) return state;
 	const messages = [
@@ -136,7 +180,7 @@ const upsertMessages = (
 			continue;
 		}
 		const shown = messages[index];
-		const merged = mergeServerMessage(shown, message);
+		const merged = mergeServerMessage(shown, message, source);
 		if (merged === shown) continue;
 		reorder ||= merged.seq !== shown.seq;
 		messages[index] = merged;
@@ -397,11 +441,15 @@ export function applySocketEvent(
 	if (event.payload.threadId !== state.threadId) return state;
 	switch (event.name) {
 		case ChatsSocketMessage.ThreadMessage:
-			return upsertMessages(state, [
-				toChatMessage(event.payload, {
-					threadId: state.threadId,
-				}),
-			]);
+			return upsertMessages(
+				state,
+				[
+					toChatMessage(event.payload, {
+						threadId: state.threadId,
+					}),
+				],
+				'socket',
+			);
 		case ChatsSocketMessage.MessageEdited:
 			return applyEdit(state, event.payload);
 		case ChatsSocketMessage.MessageDeleted:
