@@ -133,6 +133,24 @@ It reads `readStates`, which the timeline keeps from the thread's read states,
 the caller's member id as `selfMemberId`. Why it is a function and not a
 field of the message: [ADR 8](adr/0008-delivery-status-derived-not-stored.md).
 
+### Can it be retried
+
+`canRetryMessage(message)` is `true` exactly when `timeline.retry` accepts
+the message: it is `failed`, and of a type the timeline sends (`text`,
+`image`, `document`, `location`, `contact`; not `interactive`, `system` or
+`unknown`). A deleted message is never `failed`. The type list is the one
+`retry` maps, so the two cannot disagree.
+
+It says nothing about whose message it is: the server can fail any member's
+message, and `retry` does not check the owner. Offer Retry on the caller's
+own messages by combining it with `getMessageDelivery`:
+
+```ts
+const showRetry =
+	canRetryMessage(message) &&
+	getMessageDelivery(timeline.getSnapshot(), message).mine;
+```
+
 ### Who wrote a message
 
 `getMessageAuthor` sorts bubbles by who they are from, with the same
@@ -230,7 +248,7 @@ const { status } = getMessageDelivery(
 | `loadOlder()` | the page before the oldest message; nothing when `hasOlder` is false |
 | `send(params, upload?)` | shown at once as `sending`, swapped for the server's message by `sendId`, or marked `failed` (the promise rejects). `replyToMessageId` makes it a reply, shown quoting the message on screen. `upload` (`{ onProgress?, signal? }`) reports the files' progress and aborts them; an aborted send is removed, not `failed` ([messages](messages.md#sending)) |
 | `sendLocation(params)` / `sendContact(params)` | a location or a contact card, shown at once like `send` |
-| `retry(id)` | sends a `failed` message again. One the server never got goes out as it was, files included; one it could not deliver goes out with `retryOf`, files by reference, and the server then replaces the old one (`replacedBy`). Rejects for a message that is not `failed`, or of a kind the timeline does not send (interactive, system) |
+| `retry(id)` | sends a `failed` message again. One the server never got goes out as it was, files included; one it could not deliver goes out with `retryOf`, files by reference, and the server then replaces the old one (`replacedBy`). Rejects for a message that is not `failed`, or of a kind the timeline does not send (interactive, system): `canRetryMessage(message)` tells beforehand |
 | `discardUnsent(id)` | removes a message the server never got (`sending` / `failed`, still under its `sendId`); one on the server stays: retry it |
 | `edit(id, body)` / `delete(id)` / `react(id, emoji)` | through the API; the result shows from the response, even if the socket never echoes the caller's own action. `react(id, '')` clears. `delete` is best-effort: a message the server skipped (not in `deletedIds`) stays, and the promise still resolves |
 | `answerInteractive(id, { buttonCode, callbackData? })` | presses a button of an interactive message; shown as its `interactiveAnswer` |

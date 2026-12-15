@@ -54,6 +54,7 @@ export type {
 	TimelineActionResult,
 	TimelineSocketEvent,
 } from './types/ThreadTimelineState.types';
+export { canRetryMessage } from './utils/canRetryMessage';
 export {
 	type ChatSideMember,
 	CONTACT_CENTRE_CONTACT_TYPE,

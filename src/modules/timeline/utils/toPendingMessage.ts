@@ -7,6 +7,7 @@ import type {
 	MessageSendParams,
 } from '../../messages/types/Message.types';
 import type { ChatMessage } from '../types/ChatMessage.types';
+import { isRetryableType } from './canRetryMessage';
 
 /** A send the timeline shows before the server confirms it, and can repeat. */
 export type TimelineSend =
@@ -140,16 +141,21 @@ export const toPendingMessage = (
 /**
  * A message the server could not deliver, as the send that repeats it with
  * `retryOf`: the same content, files by their storage ids (no upload).
- * Throws for a kind the timeline does not send (interactive, system).
+ * Throws for a kind the timeline does not send (interactive, system): the
+ * types `isRetryableType` (and `canRetryMessage`) accept, each mapped below.
  */
 export const toRetrySend = (message: ChatMessage): TimelineSend => {
+	const { type } = message;
+	if (!isRetryableType(type)) {
+		throw new Error(`A message of type ${type} cannot be retried`);
+	}
 	const reply = message.replyTo?.messageId
 		? {
 				replyToMessageId: message.replyTo.messageId,
 			}
 		: {};
 	const retryOf = message.id;
-	switch (message.type) {
+	switch (type) {
 		case 'text':
 			return {
 				kind: 'message',
@@ -162,14 +168,14 @@ export const toRetrySend = (message: ChatMessage): TimelineSend => {
 		case 'image':
 		case 'document': {
 			const files =
-				(message.type === 'image' ? message.images : message.documents) ?? [];
+				(type === 'image' ? message.images : message.documents) ?? [];
 			return {
 				kind: 'message',
 				params: {
 					body: message.body || undefined,
 					attachments: {
 						type:
-							message.type === 'image'
+							type === 'image'
 								? MessageAttachmentType.Images
 								: MessageAttachmentType.Documents,
 						uploaded: files.map((file) => ({
@@ -207,7 +213,10 @@ export const toRetrySend = (message: ChatMessage): TimelineSend => {
 					retryOf,
 				},
 			};
-		default:
-			throw new Error(`A message of type ${message.type} cannot be retried`);
+		default: {
+			// every retryable type has a case: a new one fails to compile here
+			const unmapped: never = type;
+			throw new Error(`A message of type ${unmapped} cannot be retried`);
+		}
 	}
 };

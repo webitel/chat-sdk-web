@@ -1,5 +1,16 @@
 # `@webitel/chat-web-sdk` Changelog
 
+## [Unreleased]
+
+### New features
+
+- ADDED `canRetryMessage(message)` — `true` exactly when `timeline.retry` accepts the message: `status: 'failed'` and a type the timeline sends (`text`, `image`, `document`, `location`, `contact`; not `interactive`, `system`, `unknown`). It reads the same type list as `retry`'s mapping, so a UI no longer copies the rules. It does not check the owner (the server can fail any member's message and `retry` does not check it): combine it with `getMessageDelivery(…).mine`
+
+### Internals
+
+- REFACTOR `retry`'s mapping (`toRetrySend`) checks the type with the list `canRetryMessage` reads and switches over it exhaustively: a type added to the list without a mapping fails to compile
+- TEST `canRetryMessage` for each retryable type, for other types, for a message not `failed` and for a deleted one; it agrees with the mapping for every type and with what `timeline.retry` accepts or rejects
+
 ## [0.0.29] - 2026-12-15
 
 ### New features
