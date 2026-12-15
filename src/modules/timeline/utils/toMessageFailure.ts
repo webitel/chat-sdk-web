@@ -1,4 +1,6 @@
 import { isAxiosError } from 'axios';
+import isEmpty from 'lodash/isEmpty';
+import isObject from 'lodash/isObject';
 import isString from 'lodash/isString';
 
 import { ChatMessageFailureCode } from '../enums/ChatMessageFailureCode.enum';
@@ -6,6 +8,10 @@ import type { ChatMessageFailure } from '../types/ChatMessage.types';
 import { omitUndefined } from './omitUndefined';
 
 const failureCodes = new Set<string>(Object.values(ChatMessageFailureCode));
+
+/** `value` when it is a non-empty string; raw error text is unchecked JSON */
+const textOf = (value: unknown) =>
+	isString(value) && !isEmpty(value) ? value : undefined;
 
 const toFailureCode = (code: string | undefined): ChatMessageFailureCode =>
 	code && failureCodes.has(code)
@@ -28,7 +34,7 @@ export const toMessageFailure = (
 ): ChatMessageFailure =>
 	omitUndefined({
 		code: toFailureCode(error?.code),
-		message: error?.message || undefined,
+		message: textOf(error?.message),
 	});
 
 /** a Webitel API error body: `{ id: 'api.…', detail, code, status }`; unchecked JSON */
@@ -36,10 +42,6 @@ interface ApiErrorBody {
 	id?: unknown;
 	detail?: unknown;
 }
-
-/** a value of an error body, when it is a non-empty string */
-const textOf = (value: unknown) =>
-	isString(value) && value ? value : undefined;
 
 const HTTP_PAYLOAD_TOO_LARGE = 413;
 const HTTP_UNPROCESSABLE_ENTITY = 422;
@@ -59,8 +61,9 @@ export const toSendFailure = (err: unknown): ChatMessageFailure => {
 		};
 	}
 	const status = err.response?.status;
-	const body = err.response?.data;
-	const errorId = typeof body === 'object' ? textOf(body?.id) : undefined;
+	// a proxy may answer with text or nothing instead of the JSON body
+	const body = isObject(err.response?.data) ? err.response.data : undefined;
+	const errorId = textOf(body?.id);
 	if (status === HTTP_PAYLOAD_TOO_LARGE || errorId === 'api.file_too_large') {
 		return {
 			code: ChatMessageFailureCode.FileTooLarge,
