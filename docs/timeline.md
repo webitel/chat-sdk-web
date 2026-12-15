@@ -80,16 +80,21 @@ It also carries what the timeline maintains:
   reported; a history copy that reports one wins over an edit shown. Pick the UI text by `code`;
   `message` is the channel's or server's raw text, for logs and tooltips
   only. A code the SDK does not know reads as `send_failed`
-  ([ADR 12](adr/0012-message-failure-codes.md)):
+  ([ADR 12](adr/0012-message-failure-codes.md)). Compare with the
+  `ChatMessageFailureCode` enum, whose values are the backend's codes:
 
-  | `code` | When |
-  | --- | --- |
-  | `file_too_large` | an attachment exceeds the size limit (also a send rejected with HTTP 413 or `api.file_too_large`) |
-  | `file_unavailable` | the channel could not fetch or read an attachment |
-  | `unsupported_media` | the channel does not accept this content or file type |
-  | `recipient_unavailable` | the recipient blocked the bot, left, or is unreachable |
-  | `channel_unavailable` | the channel could not be reached |
-  | `send_failed` | any other rejection, an unknown code, a send the server refused (422 `api.file_rejected`, with its text in `message`), or one that never reached it |
+  | `ChatMessageFailureCode` | `code` | When |
+  | --- | --- | --- |
+  | `FileTooLarge` | `file_too_large` | an attachment exceeds the size limit (also a send rejected with HTTP 413 or `api.file_too_large`) |
+  | `FileUnavailable` | `file_unavailable` | the channel could not fetch or read an attachment |
+  | `UnsupportedMedia` | `unsupported_media` | the channel does not accept this content or file type |
+  | `RecipientUnavailable` | `recipient_unavailable` | the recipient blocked the bot, left, or is unreachable |
+  | `ChannelUnavailable` | `channel_unavailable` | the channel could not be reached |
+  | `SendFailed` | `send_failed` | any other rejection, an unknown code, a send the server refused (422 `api.file_rejected`, with its text in `message`), or one that never reached it |
+
+  ```ts
+  if (message.failure?.code === ChatMessageFailureCode.FileTooLarge) { … }
+  ```
 
   History takes the first member's reason (`failures[0].error`); live, the
   newest `MessageStatus` `failed` event's `error` replaces it.

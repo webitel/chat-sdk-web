@@ -1,24 +1,15 @@
 import { isAxiosError } from 'axios';
 
-import type {
-	ChatMessageFailure,
-	ChatMessageFailureCode,
-} from '../types/ChatMessage.types';
+import { ChatMessageFailureCode } from '../enums/ChatMessageFailureCode.enum';
+import type { ChatMessageFailure } from '../types/ChatMessage.types';
 import { omitUndefined } from './omitUndefined';
 
-const failureCodes = new Set<string>([
-	'file_too_large',
-	'file_unavailable',
-	'unsupported_media',
-	'recipient_unavailable',
-	'channel_unavailable',
-	'send_failed',
-] satisfies ChatMessageFailureCode[]);
+const failureCodes = new Set<string>(Object.values(ChatMessageFailureCode));
 
 const toFailureCode = (code: string | undefined): ChatMessageFailureCode =>
 	code && failureCodes.has(code)
 		? (code as ChatMessageFailureCode)
-		: 'send_failed';
+		: ChatMessageFailureCode.SendFailed;
 
 /**
  * A delivery error as the server reports it, per member (`failures[].error`
@@ -63,7 +54,7 @@ const HTTP_UNPROCESSABLE_ENTITY = 422;
 export const toSendFailure = (err: unknown): ChatMessageFailure => {
 	if (!isAxiosError<ApiErrorBody>(err)) {
 		return {
-			code: 'send_failed',
+			code: ChatMessageFailureCode.SendFailed,
 		};
 	}
 	const status = err.response?.status;
@@ -71,16 +62,16 @@ export const toSendFailure = (err: unknown): ChatMessageFailure => {
 	const errorId = typeof body === 'object' ? textOf(body?.id) : undefined;
 	if (status === HTTP_PAYLOAD_TOO_LARGE || errorId === 'api.file_too_large') {
 		return {
-			code: 'file_too_large',
+			code: ChatMessageFailureCode.FileTooLarge,
 		};
 	}
 	if (status === HTTP_UNPROCESSABLE_ENTITY && errorId === 'api.file_rejected') {
 		return omitUndefined({
-			code: 'send_failed',
+			code: ChatMessageFailureCode.SendFailed,
 			message: textOf(body?.detail),
 		});
 	}
 	return {
-		code: 'send_failed',
+		code: ChatMessageFailureCode.SendFailed,
 	};
 };

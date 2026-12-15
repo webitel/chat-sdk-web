@@ -5,6 +5,7 @@ import { createMessage } from '../../messages/classes/Message.class';
 import type { MessageModel } from '../../messages/types/Message.types';
 import { testServiceConfig } from '../../shared/__tests__/helpers/restTestUtils';
 import { ChatsSocketMessage } from '../../socket/enums/ChatsSocketMessage.enum';
+import { ChatMessageFailureCode } from '../enums/ChatMessageFailureCode.enum';
 import { TimelineAction } from '../enums/TimelineAction.enum';
 import {
 	applyActionResult,
@@ -13,10 +14,7 @@ import {
 	applyUpdates,
 	createTimelineState,
 } from '../state/threadTimelineState';
-import type {
-	ChatMessage,
-	ChatMessageFailureCode,
-} from '../types/ChatMessage.types';
+import type { ChatMessage } from '../types/ChatMessage.types';
 import type { ThreadTimelineState } from '../types/ThreadTimelineState.types';
 import { toChatMessage } from '../utils/toChatMessage';
 import { toMessageFailure, toSendFailure } from '../utils/toMessageFailure';
@@ -95,14 +93,23 @@ const httpError = ({ status, data }: { status: number; data?: unknown }) =>
 	);
 
 describe('toMessageFailure', () => {
-	it.each<ChatMessageFailureCode>([
+	/** the backend's list (WS-144), as `DeliveryError.code` documents it */
+	const backendCodes: ChatMessageFailureCode[] = [
 		'file_too_large',
 		'file_unavailable',
 		'unsupported_media',
 		'recipient_unavailable',
 		'channel_unavailable',
 		'send_failed',
-	])('keeps the known code %s with the channel text', (code) => {
+	];
+
+	it("has the backend's codes as the enum's values", () => {
+		expect(Object.values(ChatMessageFailureCode)).toEqual(backendCodes);
+	});
+
+	it.each(
+		backendCodes,
+	)('keeps the known code %s with the channel text', (code) => {
 		expect(
 			toMessageFailure({
 				code,

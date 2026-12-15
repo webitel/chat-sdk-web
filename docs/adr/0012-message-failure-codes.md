@@ -32,8 +32,9 @@ never meant for logic.
 ## Decision
 
 `ChatMessage.failure` is `{ code, message? }`, set only together with
-`status: 'failed'`. `code` is a `ChatMessageFailureCode`: the backend's list
-as it is, so one set of UI texts covers all three sources. `message` is raw
+`status: 'failed'`. `code` is a `ChatMessageFailureCode`, an enum (a
+const object and its value type, like `TimelineAction`) whose values are the
+backend's list as it is, so one set of UI texts covers all three sources. `message` is raw
 text for logs and tooltips.
 
 - A code the SDK does not know reads as `send_failed`.

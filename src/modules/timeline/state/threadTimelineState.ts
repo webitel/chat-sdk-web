@@ -3,6 +3,7 @@ import isEqual from 'lodash/isEqual';
 import { ChatsSocketMessage } from '../../socket/enums/ChatsSocketMessage.enum';
 import type { ThreadModel } from '../../threads/types/Thread.types';
 import type { UpdatesThreadChanges } from '../../updates/types/Updates.types';
+import { ChatMessageFailureCode } from '../enums/ChatMessageFailureCode.enum';
 import { TimelineAction } from '../enums/TimelineAction.enum';
 import type {
 	ChatMessage,
@@ -661,7 +662,7 @@ export function applyActionResult(
 						...message,
 						status: 'failed',
 						failure: result.failure ?? {
-							code: 'send_failed',
+							code: ChatMessageFailureCode.SendFailed,
 						},
 					}))
 				: state;

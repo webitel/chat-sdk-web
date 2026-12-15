@@ -6,7 +6,7 @@
 
 - ADDED `ChatMessage.failure` (`{ code, message? }`) — why a `failed` message failed, set only together with `status: 'failed'`. `code` is a `ChatMessageFailureCode`: `file_too_large`, `file_unavailable`, `unsupported_media`, `recipient_unavailable`, `channel_unavailable` or `send_failed`, the backend's fixed list; an unknown code reads as `send_failed`. `message` is the channel's or server's raw text, for logs and tooltips only. Filled from history (`failures[0].error`), from the live `MessageStatus` `failed` event's `error` (the newest one replaces it), and from a send the timeline sees rejected: HTTP 413 or error id `api.file_too_large` is `file_too_large`; HTTP 422 `api.file_rejected` is `send_failed` with the server's `detail`; anything else is `send_failed`. It goes with `status`: a server copy without failures, a confirmed send, a retry or a discard leaves none. See ADR 12
 - ADDED `failure?` on `applyActionResult`'s `sendFailed` result; without it the message's failure is `send_failed`
-- ADDED `ChatMessageFailure`, `ChatMessageFailureCode` types — re-exported from the package root
+- ADDED `ChatMessageFailureCode` enum (`FileTooLarge: 'file_too_large'`, …, `SendFailed: 'send_failed'`; also the type of its values) and `ChatMessageFailure` type — re-exported from the package root
 
 ### Fixes
 

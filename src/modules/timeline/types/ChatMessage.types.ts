@@ -2,6 +2,7 @@ import type { WebitelImApiGatewayV1Interactive } from '@webitel/api-services/gen
 
 import type { SocketMessageType } from '../../socket/types/models/SocketMessageModel.types';
 import type { SocketPeerModel } from '../../socket/types/models/SocketPeerModel.types';
+import type { ChatMessageFailureCode } from '../enums/ChatMessageFailureCode.enum';
 
 /** The socket's message types, plus `unknown` for a REST code the SDK does not map. */
 export type ChatMessageType = SocketMessageType | 'unknown';
@@ -12,25 +13,6 @@ export type ChatMessageType = SocketMessageType | 'unknown';
  * message to a member. Other messages have none.
  */
 export type ChatMessageStatus = 'sending' | 'sent' | 'failed';
-
-/**
- * Why a message is `failed`. The list is fixed and the same for every
- * channel; a code the SDK does not know reads as `send_failed`.
- *
- * - `file_too_large`: an attachment exceeds the size limit
- * - `file_unavailable`: the channel could not fetch or read an attachment
- * - `unsupported_media`: the channel does not accept this content or file type
- * - `recipient_unavailable`: the recipient blocked the bot, left, or is unreachable
- * - `channel_unavailable`: the channel could not be reached
- * - `send_failed`: any other rejection
- */
-export type ChatMessageFailureCode =
-	| 'file_too_large'
-	| 'file_unavailable'
-	| 'unsupported_media'
-	| 'recipient_unavailable'
-	| 'channel_unavailable'
-	| 'send_failed';
 
 /** The reason of a `failed` message (ADR 12). */
 export interface ChatMessageFailure {
