@@ -22,7 +22,14 @@ import { toChatMessage } from '../utils/toChatMessage';
 import { toMessageFailure, toSendFailure } from '../utils/toMessageFailure';
 import { peer, socketMessage } from './helpers/fixtures';
 
-const chat = (id: string, seq: number, extra: Partial<ChatMessage> = {}) =>
+const chat = ({
+	id,
+	seq,
+	...extra
+}: Partial<ChatMessage> & {
+	id: string;
+	seq: number;
+}) =>
 	({
 		id,
 		threadId: 't-1',
@@ -38,13 +45,16 @@ const withHistory = (...messages: ChatMessage[]) =>
 		hasOlder: false,
 	});
 
-const statusFailed = (
-	messageId: string,
+const statusFailed = ({
+	messageId,
+	error,
+}: {
+	messageId: string;
 	error?: {
 		code: string;
 		message: string;
-	},
-) => ({
+	};
+}) => ({
 	name: ChatsSocketMessage.MessageStatus,
 	payload: {
 		threadId: 't-1',
@@ -58,11 +68,16 @@ const statusFailed = (
 	},
 });
 
-const messageById = (state: ThreadTimelineState, messageId: string) =>
-	state.messages.find(({ id }) => id === messageId);
+const messageById = ({
+	state,
+	messageId,
+}: {
+	state: ThreadTimelineState;
+	messageId: string;
+}) => state.messages.find(({ id }) => id === messageId);
 
 /** what axios rejects with for an HTTP error response */
-const httpError = (status: number, data?: unknown) =>
+const httpError = ({ status, data }: { status: number; data?: unknown }) =>
 	new AxiosError(
 		`Request failed with status code ${status}`,
 		AxiosError.ERR_BAD_REQUEST,
@@ -125,17 +140,33 @@ describe('toMessageFailure', () => {
 
 describe('toSendFailure', () => {
 	it('reads HTTP 413 or the api.file_too_large id as file_too_large', () => {
-		expect(toSendFailure(httpError(413))).toEqual({
-			code: 'file_too_large',
-		});
-		expect(toSendFailure(httpError(413, '<html>Too Large</html>'))).toEqual({
+		expect(
+			toSendFailure(
+				httpError({
+					status: 413,
+				}),
+			),
+		).toEqual({
 			code: 'file_too_large',
 		});
 		expect(
 			toSendFailure(
-				httpError(400, {
-					id: 'api.file_too_large',
-					detail: 'max 20 MB',
+				httpError({
+					status: 413,
+					data: '<html>Too Large</html>',
+				}),
+			),
+		).toEqual({
+			code: 'file_too_large',
+		});
+		expect(
+			toSendFailure(
+				httpError({
+					status: 400,
+					data: {
+						id: 'api.file_too_large',
+						detail: 'max 20 MB',
+					},
 				}),
 			),
 		).toEqual({
@@ -146,9 +177,12 @@ describe('toSendFailure', () => {
 	it('reads HTTP 422 api.file_rejected as send_failed with the server text', () => {
 		expect(
 			toSendFailure(
-				httpError(422, {
-					id: 'api.file_rejected',
-					detail: 'executable files are not allowed',
+				httpError({
+					status: 422,
+					data: {
+						id: 'api.file_rejected',
+						detail: 'executable files are not allowed',
+					},
 				}),
 			),
 		).toEqual({
@@ -164,9 +198,12 @@ describe('toSendFailure', () => {
 		]) {
 			expect(
 				toSendFailure(
-					httpError(422, {
-						id: 'api.file_rejected',
-						detail,
+					httpError({
+						status: 422,
+						data: {
+							id: 'api.file_rejected',
+							detail,
+						},
 					}),
 				),
 			).toEqual({
@@ -177,13 +214,19 @@ describe('toSendFailure', () => {
 
 	it('reads anything else as send_failed without a text', () => {
 		const otherErrors = [
-			httpError(422, {
-				id: 'api.validation',
-				detail: 'body is required',
+			httpError({
+				status: 422,
+				data: {
+					id: 'api.validation',
+					detail: 'body is required',
+				},
 			}),
-			httpError(500, {
-				id: 'api.internal',
-				detail: 'db down',
+			httpError({
+				status: 500,
+				data: {
+					id: 'api.internal',
+					detail: 'db down',
+				},
 			}),
 			new AxiosError('Network Error', AxiosError.ERR_NETWORK),
 			new Error('offline'),
@@ -309,19 +352,27 @@ describe('failure from catch-up', () => {
 				},
 			);
 
-		const failed = applyUpdates(withHistory(chat('m-1', 1)), {
-			threadId: 't-1',
-			messages: [
-				updated([
-					{
-						error: {
-							code: 'file_unavailable',
-							message: 'media url expired',
+		const failed = applyUpdates(
+			withHistory(
+				chat({
+					id: 'm-1',
+					seq: 1,
+				}),
+			),
+			{
+				threadId: 't-1',
+				messages: [
+					updated([
+						{
+							error: {
+								code: 'file_unavailable',
+								message: 'media url expired',
+							},
 						},
-					},
-				]),
-			],
-		});
+					]),
+				],
+			},
+		);
 		expect(failed.messages[0]).toMatchObject({
 			status: 'failed',
 			failure: {
@@ -343,30 +394,55 @@ describe('failure from catch-up', () => {
 
 describe('failure from the socket', () => {
 	it("sets MessageStatus failed's error, unknown codes as send_failed", () => {
-		let state = withHistory(chat('m-1', 1), chat('m-2', 2));
-		state = applySocketEvent(
-			state,
-			statusFailed('m-1', {
-				code: 'unsupported_media',
-				message: 'sticker not supported',
+		let state = withHistory(
+			chat({
+				id: 'm-1',
+				seq: 1,
+			}),
+			chat({
+				id: 'm-2',
+				seq: 2,
 			}),
 		);
 		state = applySocketEvent(
 			state,
-			statusFailed('m-2', {
-				code: 'brand_new_code',
-				message: 'whatever',
+			statusFailed({
+				messageId: 'm-1',
+				error: {
+					code: 'unsupported_media',
+					message: 'sticker not supported',
+				},
+			}),
+		);
+		state = applySocketEvent(
+			state,
+			statusFailed({
+				messageId: 'm-2',
+				error: {
+					code: 'brand_new_code',
+					message: 'whatever',
+				},
 			}),
 		);
 
-		expect(messageById(state, 'm-1')).toMatchObject({
+		expect(
+			messageById({
+				state,
+				messageId: 'm-1',
+			}),
+		).toMatchObject({
 			status: 'failed',
 			failure: {
 				code: 'unsupported_media',
 				message: 'sticker not supported',
 			},
 		});
-		expect(messageById(state, 'm-2')?.failure).toEqual({
+		expect(
+			messageById({
+				state,
+				messageId: 'm-2',
+			})?.failure,
+		).toEqual({
 			code: 'send_failed',
 			message: 'whatever',
 		});
@@ -374,8 +450,15 @@ describe('failure from the socket', () => {
 
 	it('reads a failed event without an error as send_failed', () => {
 		const state = applySocketEvent(
-			withHistory(chat('m-1', 1)),
-			statusFailed('m-1'),
+			withHistory(
+				chat({
+					id: 'm-1',
+					seq: 1,
+				}),
+			),
+			statusFailed({
+				messageId: 'm-1',
+			}),
 		);
 		expect(state.messages[0].failure).toEqual({
 			code: 'send_failed',
@@ -383,19 +466,30 @@ describe('failure from the socket', () => {
 	});
 
 	it("shows the newest member's reason", () => {
-		let state = withHistory(chat('m-1', 1));
-		state = applySocketEvent(
-			state,
-			statusFailed('m-1', {
-				code: 'recipient_unavailable',
-				message: 'left',
+		let state = withHistory(
+			chat({
+				id: 'm-1',
+				seq: 1,
 			}),
 		);
 		state = applySocketEvent(
 			state,
-			statusFailed('m-1', {
-				code: 'channel_unavailable',
-				message: 'timeout',
+			statusFailed({
+				messageId: 'm-1',
+				error: {
+					code: 'recipient_unavailable',
+					message: 'left',
+				},
+			}),
+		);
+		state = applySocketEvent(
+			state,
+			statusFailed({
+				messageId: 'm-1',
+				error: {
+					code: 'channel_unavailable',
+					message: 'timeout',
+				},
 			}),
 		);
 		expect(state.messages[0].failure).toEqual({
@@ -410,7 +504,10 @@ describe('failure of a rejected send', () => {
 		applyActionResult(createTimelineState('t-1'), {
 			action: TimelineAction.Send,
 			message: {
-				...chat('local-1', 0),
+				...chat({
+					id: 'local-1',
+					seq: 0,
+				}),
 				seq: undefined,
 				sendId: 'local-1',
 			},
@@ -446,16 +543,27 @@ describe('failure of a rejected send', () => {
 describe('failure cleared on confirm', () => {
 	const failedOnServer = () =>
 		applySocketEvent(
-			withHistory(chat('m-1', 1)),
-			statusFailed('m-1', {
-				code: 'recipient_unavailable',
-				message: 'blocked',
+			withHistory(
+				chat({
+					id: 'm-1',
+					seq: 1,
+				}),
+			),
+			statusFailed({
+				messageId: 'm-1',
+				error: {
+					code: 'recipient_unavailable',
+					message: 'blocked',
+				},
 			}),
 		);
 
 	it('goes with status when the history copy has no failures', () => {
 		const state = applyHistoryPage(failedOnServer(), [
-			chat('m-1', 1),
+			chat({
+				id: 'm-1',
+				seq: 1,
+			}),
 		]);
 		expect(state.messages[0].status).toBeUndefined();
 		expect('failure' in state.messages[0]).toBe(false);
@@ -480,7 +588,10 @@ describe('failure cleared on confirm', () => {
 			applyActionResult(createTimelineState('t-1'), {
 				action: TimelineAction.Send,
 				message: {
-					...chat('local-1', 0),
+					...chat({
+						id: 'local-1',
+						seq: 0,
+					}),
 					seq: undefined,
 					sendId: 'local-1',
 				},
@@ -506,22 +617,36 @@ describe('failure cleared on confirm', () => {
 
 	it('goes with status even when the shown copy has a newer edit', () => {
 		const edited = applySocketEvent(
-			applySocketEvent(withHistory(chat('m-1', 1)), {
-				name: ChatsSocketMessage.MessageEdited,
-				payload: {
-					id: 'm-1',
-					threadId: 't-1',
-					body: 'edited',
-					version: 2,
-				} as never,
-			}),
-			statusFailed('m-1', {
-				code: 'send_failed',
-				message: 'x',
+			applySocketEvent(
+				withHistory(
+					chat({
+						id: 'm-1',
+						seq: 1,
+					}),
+				),
+				{
+					name: ChatsSocketMessage.MessageEdited,
+					payload: {
+						id: 'm-1',
+						threadId: 't-1',
+						body: 'edited',
+						version: 2,
+					} as never,
+				},
+			),
+			statusFailed({
+				messageId: 'm-1',
+				error: {
+					code: 'send_failed',
+					message: 'x',
+				},
 			}),
 		);
 		const state = applyHistoryPage(edited, [
-			chat('m-1', 1),
+			chat({
+				id: 'm-1',
+				seq: 1,
+			}),
 		]);
 		expect(state.messages[0].body).toBe('edited');
 		expect(state.messages[0].status).toBeUndefined();
@@ -529,17 +654,27 @@ describe('failure cleared on confirm', () => {
 	});
 
 	it("takes an older-version copy's failure, keeping the newer edit", () => {
-		const edited = applySocketEvent(withHistory(chat('m-1', 1)), {
-			name: ChatsSocketMessage.MessageEdited,
-			payload: {
-				id: 'm-1',
-				threadId: 't-1',
-				body: 'edited',
-				version: 2,
-			} as never,
-		});
+		const edited = applySocketEvent(
+			withHistory(
+				chat({
+					id: 'm-1',
+					seq: 1,
+				}),
+			),
+			{
+				name: ChatsSocketMessage.MessageEdited,
+				payload: {
+					id: 'm-1',
+					threadId: 't-1',
+					body: 'edited',
+					version: 2,
+				} as never,
+			},
+		);
 		const state = applyHistoryPage(edited, [
-			chat('m-1', 1, {
+			chat({
+				id: 'm-1',
+				seq: 1,
 				status: 'failed',
 				failure: {
 					code: 'channel_unavailable',
@@ -557,7 +692,9 @@ describe('failure cleared on confirm', () => {
 
 	it("stays when the server's copy still has failures", () => {
 		const state = applyHistoryPage(failedOnServer(), [
-			chat('m-1', 1, {
+			chat({
+				id: 'm-1',
+				seq: 1,
 				status: 'failed',
 				failure: {
 					code: 'channel_unavailable',
@@ -576,10 +713,18 @@ describe('failure cleared on confirm', () => {
 describe('failure of a deleted message', () => {
 	it('goes when the message becomes a tombstone', () => {
 		const failed = applySocketEvent(
-			withHistory(chat('m-1', 1)),
-			statusFailed('m-1', {
-				code: 'recipient_unavailable',
-				message: 'blocked',
+			withHistory(
+				chat({
+					id: 'm-1',
+					seq: 1,
+				}),
+			),
+			statusFailed({
+				messageId: 'm-1',
+				error: {
+					code: 'recipient_unavailable',
+					message: 'blocked',
+				},
 			}),
 		);
 		const state = applySocketEvent(failed, {

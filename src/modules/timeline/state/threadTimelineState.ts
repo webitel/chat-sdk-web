@@ -89,11 +89,15 @@ type ServerCopySource = 'rest' | 'socket';
  * the copy's `failed`, else none, as the server has it. A socket copy cannot
  * tell that a failure is gone: one the server reported for its id stays.
  */
-const failedAfterCopy = (
-	existing: ChatMessage,
-	incoming: ChatMessage,
-	source: ServerCopySource,
-): Pick<ChatMessage, 'status' | 'failure'> => {
+const failedAfterCopy = ({
+	existing,
+	incoming,
+	source,
+}: {
+	existing: ChatMessage;
+	incoming: ChatMessage;
+	source: ServerCopySource;
+}): Pick<ChatMessage, 'status' | 'failure'> => {
 	if (incoming.status === 'failed') {
 		return {
 			status: 'failed',
@@ -114,15 +118,23 @@ const failedAfterCopy = (
 };
 
 /** a server copy of a message replaces what is shown, keeping what the copy lacks */
-const mergeServerMessage = (
-	existing: ChatMessage,
-	incoming: ChatMessage,
-	source: ServerCopySource,
-): ChatMessage => {
+const mergeServerMessage = ({
+	existing,
+	incoming,
+	source,
+}: {
+	existing: ChatMessage;
+	incoming: ChatMessage;
+	source: ServerCopySource;
+}): ChatMessage => {
 	// the server has the message: it is no longer `sending`, and is `failed`
 	// only as `failedAfterCopy` says
 	const { status: _status, failure: _failure, ...rest } = existing;
-	const outcome = failedAfterCopy(existing, incoming, source);
+	const outcome = failedAfterCopy({
+		existing,
+		incoming,
+		source,
+	});
 	// an edit applied earlier may be newer than the copy (history has no version)
 	if ((existing.version ?? 0) > (incoming.version ?? 0)) {
 		return reuseIfUnchanged(existing, {
@@ -159,11 +171,15 @@ const findShownIndex = (
  * a send): one not shown yet is added, one shown is merged with its copy.
  * Unlike `setMessages`, it never drops a message.
  */
-const upsertMessages = (
-	state: ThreadTimelineState,
-	incoming: readonly ChatMessage[],
-	source: ServerCopySource = 'rest',
-): ThreadTimelineState => {
+const upsertMessages = ({
+	state,
+	incoming,
+	source = 'rest',
+}: {
+	state: ThreadTimelineState;
+	incoming: readonly ChatMessage[];
+	source?: ServerCopySource;
+}): ThreadTimelineState => {
 	if (!incoming.length) return state;
 	const messages = [
 		...state.messages,
@@ -180,7 +196,11 @@ const upsertMessages = (
 			continue;
 		}
 		const shown = messages[index];
-		const merged = mergeServerMessage(shown, message, source);
+		const merged = mergeServerMessage({
+			existing: shown,
+			incoming: message,
+			source,
+		});
 		if (merged === shown) continue;
 		reorder ||= merged.seq !== shown.seq;
 		messages[index] = merged;
@@ -426,7 +446,10 @@ export function applyHistoryPage(
 				),
 			)
 		: state;
-	const next = upsertMessages(base, own);
+	const next = upsertMessages({
+		state: base,
+		incoming: own,
+	});
 	return hasOlder === undefined || hasOlder === next.hasOlder
 		? next
 		: {
@@ -443,15 +466,15 @@ export function applySocketEvent(
 	if (event.payload.threadId !== state.threadId) return state;
 	switch (event.name) {
 		case ChatsSocketMessage.ThreadMessage:
-			return upsertMessages(
+			return upsertMessages({
 				state,
-				[
+				incoming: [
 					toChatMessage(event.payload, {
 						threadId: state.threadId,
 					}),
 				],
-				'socket',
-			);
+				source: 'socket',
+			});
 		case ChatsSocketMessage.MessageEdited:
 			return applyEdit(state, event.payload);
 		case ChatsSocketMessage.MessageDeleted:
@@ -514,14 +537,14 @@ export function applyUpdates(
 	changes: UpdatesThreadChanges,
 ): ThreadTimelineState {
 	if (changes.threadId !== state.threadId) return state;
-	let next = upsertMessages(
+	let next = upsertMessages({
 		state,
-		changes.messages.map((message) =>
+		incoming: changes.messages.map((message) =>
 			toChatMessage(message, {
 				threadId: state.threadId,
 			}),
 		),
-	);
+	});
 	for (const deleted of changes.deletedMessages ?? []) {
 		if (deleted.id) {
 			next = applyDeletion(next, {
@@ -606,13 +629,16 @@ export function applyActionResult(
 				: state;
 		}
 		case TimelineAction.Send:
-			return upsertMessages(state, [
-				{
-					...result.message,
-					status: 'sending',
-					failure: undefined,
-				},
-			]);
+			return upsertMessages({
+				state,
+				incoming: [
+					{
+						...result.message,
+						status: 'sending',
+						failure: undefined,
+					},
+				],
+			});
 		case TimelineAction.Sent: {
 			// the socket's copy may have arrived first: then the unsent one goes
 			if (state.messages.some(({ id }) => id === result.messageId)) {
