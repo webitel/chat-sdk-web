@@ -11,6 +11,7 @@
 ### Fixes
 
 - FIX a message the server could not deliver no longer loses `failed` (and its `failure`) to the socket's `ThreadMessage` copy of it, which carries no failures; a history or catch-up copy without failures still clears it, and a socket copy of a send the server never got (by `sendId`) still confirms it
+- FIX a deleted message (tombstone) is no longer `failed`, from history with `failures` or after `MessageDeleted` without `replacedBy`: it has neither `status: 'failed'` nor `failure`, so a UI shows no Retry and `timeline.retry` rejects it
 - FIX a history copy that reports a message `failed` is no longer ignored when the message shows a newer edit: the edit stays, and the message is `failed` with the copy's `failure`
 
 ### Internals

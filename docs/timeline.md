@@ -64,8 +64,9 @@ ms), `type` is `text` / `image` / … , `sender` is `{ id, contact, role }`.
 It also carries what the timeline maintains:
 
 - `reactions`: the bar, `{ emoji, count, reactedByMe, reactorIds? }`;
-- `deleted` / `deletedAt`: a tombstone. Hide it or show "deleted". A failed
-  message replaced by its retry is removed instead;
+- `deleted` / `deletedAt`: a tombstone. Hide it or show "deleted". A
+  tombstone is never `failed` and has no `failure`. A failed message
+  replaced by its retry is removed instead;
 - `status`: `sending` until the server confirms a message this client
   sent; `sent` once confirmed but before the server's copy (with its `seq`)
   arrives, then none; `failed` when the send was rejected (its `id` is still

@@ -239,7 +239,8 @@ const setInteractiveAnswer = (
 
 /**
  * A deletion: a message replaced by its retry (`replacedBy`) disappears; any
- * other stays as a tombstone (`deleted: true`), which the app may hide.
+ * other stays as a tombstone (`deleted: true`), which the app may hide. A
+ * tombstone is not `failed`: there is nothing left to retry.
  */
 const applyDeletion = (
 	state: ThreadTimelineState,
@@ -255,8 +256,9 @@ const applyDeletion = (
 ): ThreadTimelineState =>
 	replacedBy
 		? removeMessage(state, id)
-		: updateMessage(state, id, (message) => ({
+		: updateMessage(state, id, ({ status, failure: _failure, ...message }) => ({
 				...message,
+				status: status === 'failed' ? undefined : status,
 				deleted: true,
 				deletedAt: deletedAt ?? message.deletedAt,
 			}));

@@ -255,6 +255,22 @@ describe('failure from REST history', () => {
 		});
 	});
 
+	it('has no failure on a deleted message', () => {
+		const message = toChatMessage({
+			...restMessage([
+				{
+					error: {
+						code: 'recipient_unavailable',
+					},
+				},
+			]),
+			deleted: true,
+		});
+		expect(message.deleted).toBe(true);
+		expect(message.status).toBeUndefined();
+		expect('failure' in message).toBe(false);
+	});
+
 	it('has no failure on a message without failures', () => {
 		const message = toChatMessage(restMessage([]));
 		expect(message.status).toBeUndefined();
@@ -491,5 +507,33 @@ describe('failure cleared on confirm', () => {
 				code: 'channel_unavailable',
 			},
 		});
+	});
+});
+
+describe('failure of a deleted message', () => {
+	it('goes when the message becomes a tombstone', () => {
+		const failed = applySocketEvent(
+			withHistory(chat('m-1', 1)),
+			statusFailed('m-1', {
+				code: 'recipient_unavailable',
+				message: 'blocked',
+			}),
+		);
+		const state = applySocketEvent(failed, {
+			name: ChatsSocketMessage.MessageDeleted,
+			payload: {
+				id: 'm-1',
+				threadId: 't-1',
+				deletedBy: peer(),
+				createdAt: 1000,
+				deletedAt: 2000,
+			},
+		});
+		expect(state.messages[0]).toMatchObject({
+			deleted: true,
+			deletedAt: 2000,
+		});
+		expect(state.messages[0].status).toBeUndefined();
+		expect('failure' in state.messages[0]).toBe(false);
 	});
 });

@@ -197,6 +197,21 @@ const fromSocket = (
 	metadata: message.metadata,
 });
 
+/**
+ * It did not reach some member: retryable, as after `MessageStatus` `failed`.
+ * One reason per member; the first one is shown. A deleted message is not
+ * failed: there is nothing left to retry.
+ */
+const failedOf = (
+	message: MessageModel,
+): Pick<ChatMessage, 'status' | 'failure'> =>
+	message.failures?.length && !message.deleted
+		? {
+				status: 'failed',
+				failure: toMessageFailure(message.failures[0].error),
+			}
+		: {};
+
 const fromRest = (message: MessageModel, threadId: string): ChatMessage => ({
 	id: message.id,
 	threadId: message.threadId || threadId,
@@ -262,12 +277,7 @@ const fromRest = (message: MessageModel, threadId: string): ChatMessage => ({
 	),
 	deleted: message.deleted || undefined,
 	deletedAt: toNumber(message.deletedAt),
-	// it did not reach some member: retryable, as after `MessageStatus` `failed`
-	status: message.failures?.length ? 'failed' : undefined,
-	// one reason per member; the first one is shown
-	failure: message.failures?.length
-		? toMessageFailure(message.failures[0].error)
-		: undefined,
+	...failedOf(message),
 });
 
 /**
