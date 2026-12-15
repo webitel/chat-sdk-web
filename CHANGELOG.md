@@ -17,7 +17,7 @@
 
 ### Internals
 
-- TEST failure codes from history, from `MessageStatus` `failed` and from a rejected send (413, `api.file_too_large`, 422 `api.file_rejected`, others); unknown codes map to `send_failed`; the failure is cleared on confirm (also past a newer edit), on retry and on discard; an aborted send still leaves nothing
+- TEST failure codes from history, from `MessageStatus` `failed` and from a rejected send (413, `api.file_too_large`, 422 `api.file_rejected`, others); unknown codes map to `send_failed`; the failure is cleared on confirm (also past a newer edit), on retry and on discard; an aborted send still leaves nothing; catch-up (`applyUpdates` with `Message` instances) sets and clears it; a socket copy keeps a reported failure; a tombstone has none; a non-string `detail` is left out
 
 ## [0.0.28] - 2026-12-14
 
