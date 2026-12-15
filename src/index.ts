@@ -166,6 +166,7 @@ export {
 	type ChatSystemMember,
 	ChatSystemMessageType, // system.type of membership messages: member_added, …
 	CONTACT_CENTRE_CONTACT_TYPE, // contact.type of a Webitel user (unconfirmed by BE, WS-218)
+	canRetryMessage, // whether timeline.retry accepts a message: failed, of a type the timeline sends
 	compareByLastMessage, // thread previews' default order: newest message first
 	createThreadPreviews, // each thread's newest message and unread count, for a thread list
 	createThreadTimeline, // one thread's messages kept up to date (ADR 6)

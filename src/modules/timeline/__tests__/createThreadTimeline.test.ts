@@ -15,6 +15,8 @@ import {
 	createThreadTimeline,
 	type ThreadTimelineOptions,
 } from '../createThreadTimeline';
+import type { ChatMessage } from '../types/ChatMessage.types';
+import { canRetryMessage } from '../utils/canRetryMessage';
 import { peer, socketMessage } from './helpers/fixtures';
 
 const serviceConfig = testServiceConfig();
@@ -498,6 +500,39 @@ describe('createThreadTimeline', () => {
 		expect(ids(timeline)).toEqual([
 			'm-server',
 		]);
+	});
+
+	it('canRetryMessage says what retry accepts', async () => {
+		const { timeline, socket } = setup([
+			restMessage('m-1', 1),
+			{
+				...restMessage('m-2', 2),
+				type: 5,
+			},
+		]);
+		await timeline.load();
+		const failMessage = (messageId: string) =>
+			socket.emit(ChatsSocketMessage.MessageStatus, {
+				threadId: 't-1',
+				messageId,
+				status: 'failed',
+				member: peer(),
+			});
+		const shown = (messageId: string) =>
+			timeline.getSnapshot().messages.find(({ id }) => id === messageId);
+
+		// not failed yet
+		expect(canRetryMessage(shown('m-1') as ChatMessage)).toBe(false);
+		await expect(timeline.retry('m-1')).rejects.toThrow('has not failed');
+
+		failMessage('m-1');
+		failMessage('m-2');
+		// an interactive message is not one the timeline sends
+		expect(canRetryMessage(shown('m-2') as ChatMessage)).toBe(false);
+		await expect(timeline.retry('m-2')).rejects.toThrow('cannot be retried');
+
+		expect(canRetryMessage(shown('m-1') as ChatMessage)).toBe(true);
+		await expect(timeline.retry('m-1')).resolves.toBeUndefined();
 	});
 
 	it('retries a message the server could not deliver with retryOf, and keeps it until replaced', async () => {
