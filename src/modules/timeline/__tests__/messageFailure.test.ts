@@ -152,15 +152,24 @@ describe('toSendFailure', () => {
 			code: 'send_failed',
 			message: 'executable files are not allowed',
 		});
-		expect(
-			toSendFailure(
-				httpError(422, {
-					id: 'api.file_rejected',
-				}),
-			),
-		).toEqual({
-			code: 'send_failed',
-		});
+		for (const detail of [
+			undefined,
+			'',
+			{
+				reason: 'not a string',
+			},
+		]) {
+			expect(
+				toSendFailure(
+					httpError(422, {
+						id: 'api.file_rejected',
+						detail,
+					}),
+				),
+			).toEqual({
+				code: 'send_failed',
+			});
+		}
 	});
 
 	it('reads anything else as send_failed without a text', () => {

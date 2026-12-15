@@ -39,11 +39,15 @@ export const toMessageFailure = (
 		message: error?.message || undefined,
 	});
 
-/** a Webitel API error body: `{ id: 'api.…', detail, code, status }` */
+/** a Webitel API error body: `{ id: 'api.…', detail, code, status }`; unchecked JSON */
 interface ApiErrorBody {
-	id?: string;
-	detail?: string;
+	id?: unknown;
+	detail?: unknown;
 }
+
+/** a value of an error body, when it is a non-empty string */
+const textOf = (value: unknown) =>
+	typeof value === 'string' && value ? value : undefined;
 
 const HTTP_PAYLOAD_TOO_LARGE = 413;
 const HTTP_UNPROCESSABLE_ENTITY = 422;
@@ -64,7 +68,7 @@ export const toSendFailure = (err: unknown): ChatMessageFailure => {
 	}
 	const status = err.response?.status;
 	const body = err.response?.data;
-	const errorId = typeof body === 'object' ? body?.id : undefined;
+	const errorId = typeof body === 'object' ? textOf(body?.id) : undefined;
 	if (status === HTTP_PAYLOAD_TOO_LARGE || errorId === 'api.file_too_large') {
 		return {
 			code: 'file_too_large',
@@ -73,7 +77,7 @@ export const toSendFailure = (err: unknown): ChatMessageFailure => {
 	if (status === HTTP_UNPROCESSABLE_ENTITY && errorId === 'api.file_rejected') {
 		return omitUndefined({
 			code: 'send_failed',
-			message: body?.detail || undefined,
+			message: textOf(body?.detail),
 		});
 	}
 	return {
