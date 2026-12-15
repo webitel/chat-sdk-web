@@ -379,10 +379,21 @@ export function createThreadTimeline({
 		}
 	};
 
-	const sendOptimistic = async (
-		send: TimelineSend,
-		upload?: MessageUploadOptions,
-	) => {
+	/**
+	 * Shows the send as `sending` before it goes out, and as `failed` (with its
+	 * failure) by the time it rejects, so a caller never loses what was sent.
+	 * `dropOnFailure`: a failed attempt goes instead, for a retry whose
+	 * original stays on screen.
+	 */
+	const sendOptimistic = async ({
+		send,
+		upload,
+		dropOnFailure = false,
+	}: {
+		send: TimelineSend;
+		upload?: MessageUploadOptions;
+		dropOnFailure?: boolean;
+	}) => {
 		if (disposed) return;
 		const sendId = nextSendId();
 		const { replyToMessageId } = send.params;
@@ -410,13 +421,14 @@ export function createThreadTimeline({
 				);
 			}
 		} catch (err) {
-			// the caller cancelled it before it went out: nothing to retry
-			const aborted = isAbortedBy(err, upload?.signal);
-			if (aborted) unsentSends.delete(sendId);
+			// the caller cancelled it before it went out: nothing to retry; a
+			// dropped attempt leaves its original to be retried instead
+			const removed = dropOnFailure || isAbortedBy(err, upload?.signal);
+			if (removed) unsentSends.delete(sendId);
 			setState(
 				applyActionResult(
 					state,
-					aborted
+					removed
 						? {
 								action: TimelineAction.SendAborted,
 								sendId,
@@ -452,11 +464,20 @@ export function createThreadTimeline({
 			const send = message.sendId && unsentSends.get(message.sendId);
 			if (!send) throw new Error(`Message ${messageId} cannot be sent again`);
 			discardUnsent(messageId);
-			await sendOptimistic(send, upload);
+			await sendOptimistic({
+				send,
+				upload,
+			});
 			return;
 		}
-		// the server has it but could not deliver it: it replaces it on retryOf
-		await sendOptimistic(toRetrySend(message), upload);
+		// the server has it but could not deliver it: it replaces it on
+		// retryOf. Until then it stays, so a failed attempt goes and the
+		// original keeps its Retry: one copy, never two
+		await sendOptimistic({
+			send: toRetrySend(message),
+			upload,
+			dropOnFailure: true,
+		});
 	};
 
 	const edit = async (messageId: string, body: string) => {
@@ -601,22 +622,26 @@ export function createThreadTimeline({
 		load,
 		loadOlder,
 		send: (params, upload) =>
-			sendOptimistic(
-				{
+			sendOptimistic({
+				send: {
 					kind: 'message',
 					params,
 				},
 				upload,
-			),
+			}),
 		sendLocation: (params) =>
 			sendOptimistic({
-				kind: 'location',
-				params,
+				send: {
+					kind: 'location',
+					params,
+				},
 			}),
 		sendContact: (params) =>
 			sendOptimistic({
-				kind: 'contact',
-				params,
+				send: {
+					kind: 'contact',
+					params,
+				},
 			}),
 		retry,
 		discardUnsent,

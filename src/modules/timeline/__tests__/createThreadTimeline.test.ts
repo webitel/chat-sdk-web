@@ -339,6 +339,30 @@ describe('createThreadTimeline', () => {
 		});
 	});
 
+	// apps rely on it: a rejected send never loses what was typed
+	it('has shown a send as failed by the time it rejects', async () => {
+		const { timeline, sendMessage } = setup();
+		sendMessage.mockRejectedValueOnce(new Error('offline'));
+		const sending = timeline.send({
+			body: 'hi',
+		});
+		expect(timeline.getSnapshot().messages).toMatchObject([
+			{
+				body: 'hi',
+				status: 'sending',
+			},
+		]);
+
+		await expect(sending).rejects.toThrow('offline');
+
+		expect(timeline.getSnapshot().messages).toMatchObject([
+			{
+				body: 'hi',
+				status: 'failed',
+			},
+		]);
+	});
+
 	it('retries a send the server never got, as it was', async () => {
 		const { timeline, sendMessage } = setup();
 		sendMessage.mockRejectedValueOnce(new Error('offline'));
@@ -602,6 +626,38 @@ describe('createThreadTimeline', () => {
 				status: 'failed',
 			},
 		]);
+	});
+
+	it('keeps one copy of a message the server could not deliver when its retry fails too', async () => {
+		const { timeline, sendMessage, socket } = setup([
+			restMessage('m-1', 1),
+		]);
+		await timeline.load();
+		socket.emit(ChatsSocketMessage.MessageStatus, {
+			threadId: 't-1',
+			messageId: 'm-1',
+			status: 'failed',
+			member: peer(),
+		});
+		sendMessage.mockRejectedValueOnce(new Error('offline'));
+
+		await expect(timeline.retry('m-1')).rejects.toThrow('offline');
+
+		// the attempt goes: the original stays failed, to be retried again
+		expect(timeline.getSnapshot().messages).toMatchObject([
+			{
+				id: 'm-1',
+				status: 'failed',
+			},
+		]);
+		await timeline.retry('m-1');
+		expect(sendMessage).toHaveBeenLastCalledWith(
+			{
+				body: 'body m-1',
+				retryOf: 'm-1',
+			},
+			expect.anything(),
+		);
 	});
 
 	it('retries a confirmed send that failed before its seq arrived with retryOf, not as unsent', async () => {
