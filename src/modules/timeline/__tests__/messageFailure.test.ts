@@ -1,13 +1,16 @@
 import { AxiosError, AxiosHeaders } from 'axios';
 import { describe, expect, it } from 'vitest';
 
+import { createMessage } from '../../messages/classes/Message.class';
 import type { MessageModel } from '../../messages/types/Message.types';
+import { testServiceConfig } from '../../shared/__tests__/helpers/restTestUtils';
 import { ChatsSocketMessage } from '../../socket/enums/ChatsSocketMessage.enum';
 import { TimelineAction } from '../enums/TimelineAction.enum';
 import {
 	applyActionResult,
 	applyHistoryPage,
 	applySocketEvent,
+	applyUpdates,
 	createTimelineState,
 } from '../state/threadTimelineState';
 import type {
@@ -284,6 +287,57 @@ describe('failure from REST history', () => {
 		const message = toChatMessage(restMessage([]));
 		expect(message.status).toBeUndefined();
 		expect('failure' in message).toBe(false);
+	});
+});
+
+describe('failure from catch-up', () => {
+	it("takes the updated message's failures, and clears a reported one", () => {
+		const serviceConfig = testServiceConfig();
+		const updated = (failures?: MessageModel['failures']) =>
+			createMessage(
+				{
+					id: 'm-1',
+					threadId: 't-1',
+					body: 'body m-1',
+					type: 1,
+					seq: '1',
+					createdAt: '1000',
+					failures,
+				} as MessageModel,
+				{
+					serviceConfig,
+				},
+			);
+
+		const failed = applyUpdates(withHistory(chat('m-1', 1)), {
+			threadId: 't-1',
+			messages: [
+				updated([
+					{
+						error: {
+							code: 'file_unavailable',
+							message: 'media url expired',
+						},
+					},
+				]),
+			],
+		});
+		expect(failed.messages[0]).toMatchObject({
+			status: 'failed',
+			failure: {
+				code: 'file_unavailable',
+				message: 'media url expired',
+			},
+		});
+
+		const delivered = applyUpdates(failed, {
+			threadId: 't-1',
+			messages: [
+				updated(),
+			],
+		});
+		expect(delivered.messages[0].status).toBeUndefined();
+		expect('failure' in delivered.messages[0]).toBe(false);
 	});
 });
 
