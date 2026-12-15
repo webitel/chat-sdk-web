@@ -2,6 +2,7 @@ import type { WebitelImApiGatewayV1Interactive } from '@webitel/api-services/gen
 
 import type { SocketMessageType } from '../../socket/types/models/SocketMessageModel.types';
 import type { SocketPeerModel } from '../../socket/types/models/SocketPeerModel.types';
+import type { ChatMessageFailureCode } from '../enums/ChatMessageFailureCode.enum';
 
 /** The socket's message types, plus `unknown` for a REST code the SDK does not map. */
 export type ChatMessageType = SocketMessageType | 'unknown';
@@ -12,6 +13,14 @@ export type ChatMessageType = SocketMessageType | 'unknown';
  * message to a member. Other messages have none.
  */
 export type ChatMessageStatus = 'sending' | 'sent' | 'failed';
+
+/** The reason of a `failed` message (ADR 12). */
+export interface ChatMessageFailure {
+	/** what a UI picks its text by */
+	readonly code: ChatMessageFailureCode;
+	/** the channel's raw text, for logs/tooltips only */
+	readonly message?: string;
+}
 
 export interface ChatMessageImage {
 	/** the storage file id */
@@ -136,4 +145,6 @@ export interface ChatMessage {
 	/** Unix ms */
 	readonly deletedAt?: number;
 	readonly status?: ChatMessageStatus;
+	/** why the message failed; set only together with `status: 'failed'` */
+	readonly failure?: ChatMessageFailure;
 }

@@ -266,6 +266,9 @@ the peer is the target.
 - **`retryOf`**: a message of the caller's that the server could not deliver
   (`MessageStatus` `failed`, or `failures` in history). The server removes
   it and announces it deleted with `replacedBy` set to the new message.
+  Each failure carries `error: { code, message }`; `toChatMessage` and the
+  timeline turn it into the message's `failure`
+  ([timeline](timeline.md#snapshot)).
 
 `sendContact` and `sendLocation` take both as well.
 

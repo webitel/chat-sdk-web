@@ -1,5 +1,24 @@
 # `@webitel/chat-web-sdk` Changelog
 
+## [Unreleased]
+
+### New features
+
+- ADDED `ChatMessage.failure` (`{ code, message? }`) — why a `failed` message failed, set only together with `status: 'failed'`. `code` is a `ChatMessageFailureCode`: `file_too_large`, `file_unavailable`, `unsupported_media`, `recipient_unavailable`, `channel_unavailable` or `send_failed`, the backend's fixed list; an unknown code reads as `send_failed`. `message` is the channel's or server's raw text, for logs and tooltips only. Filled from history (`failures[0].error`), from the live `MessageStatus` `failed` event's `error` (the newest one replaces it), and from a send the timeline sees rejected: HTTP 413 or error id `api.file_too_large` is `file_too_large`; HTTP 422 `api.file_rejected` is `send_failed` with the server's `detail`; anything else is `send_failed`. It goes with `status`: a server copy without failures, a confirmed send, a retry or a discard leaves none. See ADR 12
+- ADDED `failure?` on `applyActionResult`'s `sendFailed` result; without it the message's failure is `send_failed`
+- ADDED `ChatMessageFailureCode` enum (`FileTooLarge: 'file_too_large'`, …, `SendFailed: 'send_failed'`; also the type of its values) and `ChatMessageFailure` type — re-exported from the package root
+
+### Fixes
+
+- FIX a message the server could not deliver no longer loses `failed` (and its `failure`) to the socket's `ThreadMessage` copy of it, which carries no failures; a history or catch-up copy without failures still clears it, and a socket copy of a send the server never got (by `sendId`) still confirms it
+- FIX a deleted message (tombstone) is no longer `failed`, from history with `failures` or after `MessageDeleted` without `replacedBy`: it has neither `status: 'failed'` nor `failure`, so a UI shows no Retry and `timeline.retry` rejects it
+- FIX a rejected send's `failure.message` is only ever a string: a 422 `api.file_rejected` body whose `detail` is not a non-empty string leaves it out
+- FIX a history copy that reports a message `failed` is no longer ignored when the message shows a newer edit: the edit stays, and the message is `failed` with the copy's `failure`
+
+### Internals
+
+- TEST failure codes from history, from `MessageStatus` `failed` and from a rejected send (413, `api.file_too_large`, 422 `api.file_rejected`, others); unknown codes map to `send_failed`; the failure is cleared on confirm (also past a newer edit), on retry and on discard; an aborted send still leaves nothing; catch-up (`applyUpdates` with `Message` instances) sets and clears it; a socket copy keeps a reported failure; a tombstone has none; a non-string `detail` is left out
+
 ## [0.0.28] - 2026-12-14
 
 ### New features

@@ -19,6 +19,7 @@ export {
 	type TypingTrackerOptions,
 	type TypingTrackerSnapshot,
 } from './createTypingTracker';
+export { ChatMessageFailureCode } from './enums/ChatMessageFailureCode.enum';
 export { TimelineAction } from './enums/TimelineAction.enum';
 export { compareByLastMessage } from './state/threadPreviewsState';
 export {
@@ -32,6 +33,7 @@ export {
 export type {
 	ChatMessage,
 	ChatMessageDocument,
+	ChatMessageFailure,
 	ChatMessageImage,
 	ChatMessageInteractive,
 	ChatMessageInteractiveAnswer,

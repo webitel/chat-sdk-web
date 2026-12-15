@@ -31,6 +31,7 @@ import type {
 import { findSelfMemberId } from './utils/findSelfMemberId';
 import { isUnsent } from './utils/isUnsent';
 import { toChatMessage } from './utils/toChatMessage';
+import { toSendFailure } from './utils/toMessageFailure';
 import {
 	type TimelineSend,
 	toPendingMessage,
@@ -413,12 +414,19 @@ export function createThreadTimeline({
 			const aborted = isAbortedBy(err, upload?.signal);
 			if (aborted) unsentSends.delete(sendId);
 			setState(
-				applyActionResult(state, {
-					action: aborted
-						? TimelineAction.SendAborted
-						: TimelineAction.SendFailed,
-					sendId,
-				}),
+				applyActionResult(
+					state,
+					aborted
+						? {
+								action: TimelineAction.SendAborted,
+								sendId,
+							}
+						: {
+								action: TimelineAction.SendFailed,
+								sendId,
+								failure: toSendFailure(err),
+							},
+				),
 			);
 			throw err;
 		}
