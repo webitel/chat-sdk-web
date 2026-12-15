@@ -1,4 +1,5 @@
 import { isAxiosError } from 'axios';
+import isString from 'lodash/isString';
 
 import { ChatMessageFailureCode } from '../enums/ChatMessageFailureCode.enum';
 import type { ChatMessageFailure } from '../types/ChatMessage.types';
@@ -38,7 +39,7 @@ interface ApiErrorBody {
 
 /** a value of an error body, when it is a non-empty string */
 const textOf = (value: unknown) =>
-	typeof value === 'string' && value ? value : undefined;
+	isString(value) && value ? value : undefined;
 
 const HTTP_PAYLOAD_TOO_LARGE = 413;
 const HTTP_UNPROCESSABLE_ENTITY = 422;
