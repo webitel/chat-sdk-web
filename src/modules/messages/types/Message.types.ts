@@ -67,9 +67,12 @@ interface MessageUploadOptions {
 	/** Called as the files go out. */
 	onProgress?: (progress: MessageUploadProgress) => void;
 	/**
-	 * Called once the files are in storage, before the message goes out, with
-	 * their storage ids: what a send `uploaded` (by reference) repeats them
-	 * with. Not called for files sent by reference.
+	 * Called by a send (`sendMessage`, `sendDocument`, `sendImage`, the
+	 * timeline's `send` / `retry`) once its files are in storage, before the
+	 * message goes out, with their storage ids in the order given: what a send
+	 * `uploaded` (by reference) repeats them with. Not called for files sent
+	 * by reference, nor by the bare `uploadFiles` / `uploadMediaFiles`, which
+	 * return the files themselves. One that throws is logged; the send goes on.
 	 */
 	onUploaded?: (files: readonly MessageUploadedFile[]) => void;
 	/** Aborts the upload, and the send if it has not gone out yet. */

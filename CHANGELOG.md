@@ -4,8 +4,8 @@
 
 ### New features
 
-- ADDED `onUploaded(files)` in a send's upload options (`sendMessage(params, { onUploaded })`, `timeline.send(params, { onUploaded })`, `timeline.retry(id, { onUploaded })`) — called once the files are in storage, before the message goes out, with their storage ids (`{ id, fileName, mimeType, sizeBytes }[]`, in the order given): what sends them again by reference (`attachments.uploaded`). Not called for files sent by reference. The send response carries no file ids, so this is where they come from
-- ADDED `TimelineAction.Uploaded` (`applyActionResult(state, { action: 'uploaded', sendId, files })`) — gives the unsent message of `sendId` its files' storage ids (`images[].id` / `documents[].id`, by position); the timeline applies it from `onUploaded`
+- ADDED `onUploaded(files)` in a send's upload options (`sendMessage(params, { onUploaded })`, `timeline.send(params, { onUploaded })`, `timeline.retry(id, { onUploaded })`) — called once the files are in storage, before the message goes out, with their storage ids (`{ id, fileName, mimeType, sizeBytes }[]`, in the order given): what sends them again by reference (`attachments.uploaded`). Not called for files sent by reference, nor by the bare `uploadFiles` / `uploadMediaFiles`. One that throws is logged and the send goes on. The send response carries no file ids, so this is where they come from
+- ADDED `TimelineAction.Uploaded` (`applyActionResult(state, { action: 'uploaded', sendId, files })`) — gives the unsent message of `sendId` its files' storage ids (`images[].id` / `documents[].id`, by position; nothing changes unless there is one id per file); the timeline applies it from `onUploaded`
 
 ### Fixes
 
@@ -13,7 +13,7 @@
 
 ### Internals
 
-- TEST the timeline retries a confirmed file send that failed before its socket copy with the stored ids and passes the caller's `onUploaded` on; `uploaded` sets the ids on the unsent message and they stay once it is confirmed; `sendDocumentMessage` reports the ids before the send goes out (and nothing for files by reference) without putting `onUploaded` in the request; `routeMessageSend` passes `onUploaded` on to a send with files only
+- TEST the timeline retries a confirmed file send that failed before its socket copy with the stored ids and passes the caller's `onUploaded` on; `uploaded` sets the ids on the unsent message and they stay once it is confirmed; `uploaded` with another number of ids than files changes nothing; `sendDocumentMessage` reports the ids before the send goes out (and nothing for files by reference) without putting `onUploaded` in the request, and still sends when `onUploaded` throws; `routeMessageSend` passes `onUploaded` on to a send with files only
 
 ## [0.0.31] - 2026-12-16
 

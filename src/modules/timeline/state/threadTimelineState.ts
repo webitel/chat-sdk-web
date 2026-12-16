@@ -51,7 +51,9 @@ const reuseIfUnchanged = (previous: ChatMessage, next: ChatMessage) => {
 
 /**
  * `message` with the storage ids of its files, in the order they were sent:
- * what a retry sends them again by, should the server's copy never come
+ * what a retry sends them again by, should the server's copy never come.
+ * Unchanged unless there is one id per file: matched by position, a list of
+ * another length would give a file another one's id.
  */
 const withFileIds = ({
 	message,
@@ -60,6 +62,8 @@ const withFileIds = ({
 	message: ChatMessage;
 	files: readonly MessageUploadedFile[];
 }): ChatMessage => {
+	const shown = message.images ?? message.documents ?? [];
+	if (shown.length !== files.length) return message;
 	const idAt = (index: number) => files[index]?.id;
 	return {
 		...message,

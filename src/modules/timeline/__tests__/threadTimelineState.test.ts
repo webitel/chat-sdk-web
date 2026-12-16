@@ -763,6 +763,19 @@ describe('own actions', () => {
 				files: [],
 			}),
 		).toBe(confirmed);
+		// not one id per file: by position, a file could get another one's id
+		expect(
+			applyActionResult(sending, {
+				action: 'uploaded',
+				sendId: 'local-1',
+				files: [
+					{
+						id: 'f-1',
+						fileName: 'a.pdf',
+					},
+				],
+			}),
+		).toBe(sending);
 	});
 
 	it('an aborted send is removed, sending or failed; a confirmed one stays', () => {

@@ -296,6 +296,39 @@ describe('sendDocumentMessage', () => {
 		]);
 	});
 
+	it('sends the message even when onUploaded throws', async () => {
+		const file = new File([], 'a.pdf', {
+			type: 'application/pdf',
+		});
+		mockUploadFiles.mockResolvedValue([
+			{
+				id: 5,
+				name: 'a.pdf',
+				size: 0,
+				mime: 'application/pdf',
+				shared: '/s/5',
+			},
+		]);
+		const apiResponse = {
+			id: 'msg-1',
+		} as MessageSendDocumentRawResponse;
+		mockSendDocumentMessageApi.mockResolvedValue(apiResponse);
+		const consoleError = vi
+			.spyOn(console, 'error')
+			.mockImplementation(() => {});
+
+		await expect(
+			sendDocumentMessage(serviceConfig, {
+				...baseParams(file),
+				onUploaded: () => {
+					throw new Error('callback bug');
+				},
+			}),
+		).resolves.toBe(apiResponse);
+		expect(consoleError).toHaveBeenCalledOnce();
+		consoleError.mockRestore();
+	});
+
 	it('reports nothing for files already in storage', async () => {
 		mockSendDocumentMessageApi.mockResolvedValue(
 			{} as MessageSendDocumentRawResponse,

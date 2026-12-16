@@ -88,8 +88,13 @@ const sendDocumentMessage = async (
 				sizeBytes: `${file.size}`,
 			}));
 
-	// the caller keeps the ids to send the same files again by reference
-	onUploaded?.(uploadedDocuments);
+	// the caller keeps the ids to send the same files again by reference; a
+	// callback that throws must not fail a send whose files are uploaded
+	try {
+		onUploaded?.(uploadedDocuments);
+	} catch (err) {
+		console.error('[@webitel/chat-web-sdk] onUploaded threw', err);
+	}
 
 	// an abort stops a send that has not gone out; one already going out is
 	// not cancelled: the server may have it, and the outcome would be unknown
