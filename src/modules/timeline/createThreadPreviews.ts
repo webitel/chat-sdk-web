@@ -15,6 +15,7 @@ import {
 	compareByLastMessage,
 	readsAll,
 	sortThreadIds,
+	THREAD_PREVIEW_FIELDS,
 	toThreadPreview,
 	withCreatedThread,
 	withLastMessageChange,
@@ -44,7 +45,9 @@ const REFETCH_PAGE = 100;
  * and the tab counters. For a list of threads without opening each one;
  * which threads are listed, tabs and paging stay the app's.
  *
- * `seed()` it with every `fetchThreads` page. From there the socket moves
+ * `seed()` it with every `fetchThreads` page, fetched with
+ * `fields: THREAD_PREVIEW_FIELDS` (the default answer has no `last_msg`).
+ * From there the socket moves
  * the rows: live messages move a thread forward and count up its unread,
  * the caller's reads (`applyRead`, a timeline given `previews`, or
  * `MessageStatus` `read` from the caller on another device) bring it down.
@@ -120,6 +123,9 @@ export function createThreadPreviews({
 			const { items } = await threadsService.fetchThreads({
 				ids: page,
 				size: page.length,
+				fields: [
+					...THREAD_PREVIEW_FIELDS,
+				],
 			});
 			seed(items ?? []);
 		}

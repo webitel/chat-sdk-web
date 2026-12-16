@@ -21,7 +21,10 @@ export {
 } from './createTypingTracker';
 export { ChatMessageFailureCode } from './enums/ChatMessageFailureCode.enum';
 export { TimelineAction } from './enums/TimelineAction.enum';
-export { compareByLastMessage } from './state/threadPreviewsState';
+export {
+	compareByLastMessage,
+	THREAD_PREVIEW_FIELDS,
+} from './state/threadPreviewsState';
 export {
 	applyActionResult,
 	applyHistoryPage,

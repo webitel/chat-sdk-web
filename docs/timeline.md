@@ -375,7 +375,11 @@ threads: its newest message, the caller's unread count and the update time,
 the list order, plus the tab counters.
 
 ```ts
-import { createThreadPreviews, createThreadsService } from '@webitel/chat-web-sdk';
+import {
+	createThreadPreviews,
+	createThreadsService,
+	THREAD_PREVIEW_FIELDS,
+} from '@webitel/chat-web-sdk';
 
 const threadsService = createThreadsService(serviceConfig);
 const previews = createThreadPreviews({
@@ -385,7 +389,11 @@ const previews = createThreadPreviews({
 	counters: true,
 });
 
-const { items } = await threadsService.fetchThreads({ size: 30 });
+// ask for the preview's fields: the default answer has no last_msg
+const { items } = await threadsService.fetchThreads({
+	size: 30,
+	fields: [...THREAD_PREVIEW_FIELDS],
+});
 previews.seed(items); // and every next page
 
 previews.subscribe(() => renderList(previews.getSnapshot()));
@@ -405,6 +413,11 @@ What moves each row:
 | the caller read it elsewhere: `MessageStatus` `read` from the caller | the event's `unreadCount` |
 | `ThreadCreated` / the caller's `MemberLeft` | added / removed |
 | reconnect, the tab visible again | every held thread re-fetched |
+
+Seed with pages fetched with `fields: THREAD_PREVIEW_FIELDS` (`id`, `lastMsg`,
+`unreadCount`, `updatedAt`, `members`); the previews' own re-fetches ask for
+them too. The server's default answer leaves out `last_msg`: a row seeded
+from it has no newest message, and a re-fetch would keep a stale one.
 
 The rows follow the socket. Only what it cannot tell is re-fetched through
 `threadsService`, after changes settle (`refetchDelayMs`, 1 s):

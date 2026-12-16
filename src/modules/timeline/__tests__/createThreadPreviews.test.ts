@@ -4,6 +4,7 @@ import { createFakeSocketClient } from '../../socket/__tests__/helpers/fakeSocke
 import { ChatsSocketMessage } from '../../socket/enums/ChatsSocketMessage.enum';
 import type { IThread } from '../../threads/types/Thread.types';
 import { createThreadPreviews } from '../createThreadPreviews';
+import { THREAD_PREVIEW_FIELDS } from '../state/threadPreviewsState';
 import { peer, socketMessage, socketThread } from './helpers/fixtures';
 
 /** a thread as `fetchThreads` returns it: newest message `seq`, unread count */
@@ -161,6 +162,9 @@ describe('createThreadPreviews', () => {
 				't-1',
 			],
 			size: 1,
+			fields: [
+				...THREAD_PREVIEW_FIELDS,
+			],
 		});
 		expect(previews.getThread('t-1')?.unreadCount).toBe(1);
 
@@ -362,6 +366,9 @@ describe('createThreadPreviews', () => {
 				't-2',
 			],
 			size: 2,
+			fields: [
+				...THREAD_PREVIEW_FIELDS,
+			],
 		});
 	});
 
