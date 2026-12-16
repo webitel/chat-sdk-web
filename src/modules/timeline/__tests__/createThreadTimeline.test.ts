@@ -1477,6 +1477,22 @@ describe('createThreadTimeline', () => {
 			expect(revokeObjectURL).toHaveBeenCalledTimes(2);
 		});
 
+		it('revokes the object urls of a sent message deleted before its server copy', async () => {
+			const revokeObjectURL = spyObjectUrls();
+			const { timeline, socket } = setup();
+			await sendImages({
+				timeline,
+			});
+
+			socket.emit(ChatsSocketMessage.MessageDeleted, {
+				id: 'm-server',
+				threadId: 't-1',
+			});
+
+			expect(timeline.getSnapshot().messages[0].deleted).toBe(true);
+			expect(revokeObjectURL).toHaveBeenCalledTimes(2);
+		});
+
 		it('keeps the object urls of a failed send', async () => {
 			const revokeObjectURL = spyObjectUrls();
 			const { timeline, sendMessage } = setup();

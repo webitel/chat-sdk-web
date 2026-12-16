@@ -30,7 +30,7 @@ export const objectUrlsOf = (message: ChatMessage): string[] =>
 /**
  * The object urls a timeline made for the files it sends, each revoked once:
  * when no message shown has it any more (its server copy replaced it, it was
- * discarded, its send was aborted), or on dispose. A failed send keeps its
+ * discarded or deleted, its send was aborted), or on dispose. A failed send keeps its
  * own, to show until it is retried or discarded.
  */
 export const createPendingObjectUrls = () => {
@@ -52,10 +52,12 @@ export const createPendingObjectUrls = () => {
 		track: (message: ChatMessage) => {
 			for (const url of objectUrlsOf(message)) owned.add(url);
 		},
-		/** revokes those `messages` no longer show */
+		/** revokes those `messages` no longer show; a tombstone shows no files */
 		release: (messages: readonly ChatMessage[]) => {
 			if (!owned.size) return;
-			const shown = new Set(messages.flatMap(objectUrlsOf));
+			const shown = new Set(
+				messages.filter(({ deleted }) => !deleted).flatMap(objectUrlsOf),
+			);
 			for (const url of owned) {
 				if (!shown.has(url)) revoke(url);
 			}

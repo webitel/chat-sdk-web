@@ -64,7 +64,8 @@ ms), `type` is `text` / `image` / … , `sender` is `{ id, contact, role }`.
   one (no `URL.createObjectURL`, or it throws): the send goes on without it. The timeline revokes it once the
   server's copy replaces the files (a sent image comes back as
   `documents[]`, [ADR 5](adr/0005-images-sent-as-documents.md)), the
-  message is discarded or aborted, or on `dispose()`
+  message is discarded, aborted or deleted (do not show a tombstone's
+  files), or on `dispose()`
   ([ADR 13](adr/0013-pending-attachments-carry-object-urls.md)). Tell a
   failed message by `status`, not by its URL.
 - `interactiveAnswer`: the button pressed on an interactive message,

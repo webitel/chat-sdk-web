@@ -43,6 +43,8 @@ it is revoked, so whoever makes one has to revoke it, once.
     `documents[]` come;
   - `discardUnsent` removed the message, or its send was aborted (or a
     retry with `retryOf` failed and was removed);
+  - the message was deleted: a tombstone shows no files, though it still
+    carries the revoked URL;
   - `dispose()`: every URL still owned. A send that settles after it
     changes nothing.
 - A `failed` send keeps its URLs: it is still shown and can be retried.
