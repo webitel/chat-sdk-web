@@ -1,6 +1,7 @@
 import { AxiosError, AxiosHeaders, CanceledError } from 'axios';
 import { describe, expect, it, vi } from 'vitest';
 
+import { MessageAttachmentType } from '../../messages/enums/MessageAttachmentType.enum';
 import type {
 	MessageHistorySearchResult,
 	MessageModel,
@@ -1335,5 +1336,338 @@ describe('createThreadTimeline', () => {
 		expect(socket.listenerCount()).toBe(0);
 		expect(listener).not.toHaveBeenCalled();
 		expect(timeline.getSnapshot().messages).toEqual([]);
+	});
+
+	describe('object urls of the files a send uploads', () => {
+		const spyObjectUrls = () => {
+			let created = 0;
+			vi.spyOn(URL, 'createObjectURL').mockImplementation(() => {
+				created += 1;
+				return `blob:test/${created}`;
+			});
+			return vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {});
+		};
+
+		const png = (name: string) =>
+			new File(
+				[
+					'png',
+				],
+				name,
+				{
+					type: 'image/png',
+				},
+			);
+
+		const sendImages = ({
+			timeline,
+			upload,
+		}: {
+			timeline: ReturnType<typeof setup>['timeline'];
+			upload?: Parameters<ReturnType<typeof setup>['timeline']['send']>[1];
+		}) =>
+			timeline.send(
+				{
+					attachments: {
+						type: MessageAttachmentType.Images,
+						files: [
+							png('a.png'),
+							png('b.png'),
+						],
+					},
+				},
+				upload,
+			);
+
+		/** the server's copy of the images: documents with their storage urls (ADR 5) */
+		const serverCopy = (sendId?: string) =>
+			socketMessage('m-server', 3, {
+				sendId,
+				type: 'document',
+				body: '',
+				documents: [
+					{
+						id: 'f-a',
+						name: 'a.png',
+						mime: 'image/png',
+						url: 'https://host/f-a',
+					},
+					{
+						id: 'f-b',
+						name: 'b.png',
+						mime: 'image/png',
+						url: 'https://host/f-b',
+					},
+				],
+			} as Parameters<typeof socketMessage>[2]);
+
+		const urlsShown = (timeline: ReturnType<typeof setup>['timeline']) =>
+			timeline
+				.getSnapshot()
+				.messages.flatMap(({ images = [], documents = [] }) => [
+					...images.map(({ url }) => url),
+					...documents.map(({ url }) => url),
+				]);
+
+		it('shows a sending image by its object url, and revokes it once the server copy replaces it', async () => {
+			const revokeObjectURL = spyObjectUrls();
+			const { timeline, sendMessage, socket } = setup();
+			let resolveSend: (value: { id: string }) => void = () => {};
+			sendMessage.mockImplementationOnce(
+				() =>
+					new Promise((resolve) => {
+						resolveSend = resolve;
+					}),
+			);
+
+			const sending = sendImages({
+				timeline,
+			});
+			const [pending] = timeline.getSnapshot().messages;
+			expect(pending.status).toBe('sending');
+			expect(urlsShown(timeline)).toEqual([
+				'blob:test/1',
+				'blob:test/2',
+			]);
+			expect(revokeObjectURL).not.toHaveBeenCalled();
+
+			socket.emit(ChatsSocketMessage.ThreadMessage, serverCopy(pending.sendId));
+			resolveSend({
+				id: 'm-server',
+			});
+			await sending;
+
+			expect(urlsShown(timeline)).toEqual([
+				'https://host/f-a',
+				'https://host/f-b',
+			]);
+			expect(revokeObjectURL.mock.calls).toEqual([
+				[
+					'blob:test/1',
+				],
+				[
+					'blob:test/2',
+				],
+			]);
+		});
+
+		it('keeps the object urls of a send confirmed before its server copy, until the copy comes', async () => {
+			const revokeObjectURL = spyObjectUrls();
+			const { timeline, socket } = setup();
+
+			await sendImages({
+				timeline,
+			});
+			expect(timeline.getSnapshot().messages[0]).toMatchObject({
+				id: 'm-server',
+				status: 'sent',
+			});
+			expect(urlsShown(timeline)).toEqual([
+				'blob:test/1',
+				'blob:test/2',
+			]);
+			expect(revokeObjectURL).not.toHaveBeenCalled();
+
+			socket.emit(ChatsSocketMessage.ThreadMessage, serverCopy());
+
+			expect(urlsShown(timeline)).toEqual([
+				'https://host/f-a',
+				'https://host/f-b',
+			]);
+			expect(revokeObjectURL).toHaveBeenCalledTimes(2);
+		});
+
+		it('revokes the object urls of a sent message deleted before its server copy', async () => {
+			const revokeObjectURL = spyObjectUrls();
+			const { timeline, socket } = setup();
+			await sendImages({
+				timeline,
+			});
+
+			socket.emit(ChatsSocketMessage.MessageDeleted, {
+				id: 'm-server',
+				threadId: 't-1',
+			});
+
+			expect(timeline.getSnapshot().messages[0].deleted).toBe(true);
+			expect(revokeObjectURL).toHaveBeenCalledTimes(2);
+		});
+
+		it('keeps the object urls of a failed send', async () => {
+			const revokeObjectURL = spyObjectUrls();
+			const { timeline, sendMessage } = setup();
+			sendMessage.mockRejectedValueOnce(new Error('network'));
+
+			await expect(
+				sendImages({
+					timeline,
+				}),
+			).rejects.toThrow('network');
+
+			expect(timeline.getSnapshot().messages[0].status).toBe('failed');
+			expect(urlsShown(timeline)).toEqual([
+				'blob:test/1',
+				'blob:test/2',
+			]);
+			expect(revokeObjectURL).not.toHaveBeenCalled();
+		});
+
+		it('revokes the object urls of a failed send it discards', async () => {
+			const revokeObjectURL = spyObjectUrls();
+			const { timeline, sendMessage } = setup();
+			sendMessage.mockRejectedValueOnce(new Error('network'));
+			await expect(
+				sendImages({
+					timeline,
+				}),
+			).rejects.toThrow('network');
+
+			timeline.discardUnsent(timeline.getSnapshot().messages[0].id);
+
+			expect(revokeObjectURL.mock.calls).toEqual([
+				[
+					'blob:test/1',
+				],
+				[
+					'blob:test/2',
+				],
+			]);
+		});
+
+		it('revokes the object urls of an aborted send', async () => {
+			const revokeObjectURL = spyObjectUrls();
+			const { timeline, sendMessage } = setup();
+			const controller = new AbortController();
+			sendMessage.mockImplementationOnce(async () => {
+				controller.abort();
+				throw new CanceledError();
+			});
+
+			await expect(
+				sendImages({
+					timeline,
+					upload: {
+						signal: controller.signal,
+					},
+				}),
+			).rejects.toBeInstanceOf(CanceledError);
+
+			expect(timeline.getSnapshot().messages).toEqual([]);
+			expect(revokeObjectURL).toHaveBeenCalledTimes(2);
+		});
+
+		it('retries a failed send with new object urls, revoking the old ones once', async () => {
+			const revokeObjectURL = spyObjectUrls();
+			const { timeline, sendMessage } = setup();
+			sendMessage.mockRejectedValueOnce(new Error('network'));
+			await expect(
+				sendImages({
+					timeline,
+				}),
+			).rejects.toThrow('network');
+			sendMessage.mockRejectedValueOnce(new Error('network'));
+
+			await expect(
+				timeline.retry(timeline.getSnapshot().messages[0].id),
+			).rejects.toThrow('network');
+
+			expect(urlsShown(timeline)).toEqual([
+				'blob:test/3',
+				'blob:test/4',
+			]);
+			expect(revokeObjectURL.mock.calls).toEqual([
+				[
+					'blob:test/1',
+				],
+				[
+					'blob:test/2',
+				],
+			]);
+		});
+
+		it('sends files without object urls when making one throws', async () => {
+			vi.spyOn(URL, 'createObjectURL').mockImplementation(() => {
+				throw new TypeError('The "obj" argument must be an instance of Blob');
+			});
+			const { timeline, sendMessage } = setup();
+			let resolveSend: (value: { id: string }) => void = () => {};
+			sendMessage.mockImplementationOnce(
+				() =>
+					new Promise((resolve) => {
+						resolveSend = resolve;
+					}),
+			);
+
+			const sending = sendImages({
+				timeline,
+			});
+
+			expect(sendMessage).toHaveBeenCalledOnce();
+			const [pending] = timeline.getSnapshot().messages;
+			expect(pending.status).toBe('sending');
+			expect(pending.images).toEqual([
+				{
+					name: 'a.png',
+					mime: 'image/png',
+				},
+				{
+					name: 'b.png',
+					mime: 'image/png',
+				},
+			]);
+			resolveSend({
+				id: 'm-server',
+			});
+			await sending;
+		});
+
+		it('drops an object url whose revoke throws, and revokes it no more', async () => {
+			spyObjectUrls().mockImplementation(() => {
+				throw new Error('revoke failed');
+			});
+			const { timeline, sendMessage } = setup();
+			sendMessage.mockRejectedValueOnce(new Error('network'));
+			await expect(
+				sendImages({
+					timeline,
+				}),
+			).rejects.toThrow('network');
+
+			timeline.discardUnsent(timeline.getSnapshot().messages[0].id);
+			timeline.dispose();
+
+			expect(timeline.getSnapshot().messages).toEqual([]);
+			expect(URL.revokeObjectURL).toHaveBeenCalledTimes(2);
+		});
+
+		it('revokes the object urls on dispose, once, even when the send fails after', async () => {
+			const revokeObjectURL = spyObjectUrls();
+			const { timeline, sendMessage } = setup();
+			let rejectSend: (reason: Error) => void = () => {};
+			sendMessage.mockImplementationOnce(
+				() =>
+					new Promise((_resolve, reject) => {
+						rejectSend = reject;
+					}),
+			);
+			const sending = sendImages({
+				timeline,
+			});
+
+			timeline.dispose();
+			expect(revokeObjectURL).toHaveBeenCalledTimes(2);
+			timeline.dispose();
+			rejectSend(new Error('network'));
+			await expect(sending).rejects.toThrow('network');
+
+			expect(revokeObjectURL.mock.calls).toEqual([
+				[
+					'blob:test/1',
+				],
+				[
+					'blob:test/2',
+				],
+			]);
+		});
 	});
 });

@@ -30,6 +30,7 @@ import type {
 } from './types/ThreadTimelineState.types';
 import { findSelfMemberId } from './utils/findSelfMemberId';
 import { isUnsent } from './utils/isUnsent';
+import { createPendingObjectUrls } from './utils/pendingObjectUrls';
 import { toChatMessage } from './utils/toChatMessage';
 import { toSendFailure } from './utils/toMessageFailure';
 import {
@@ -101,6 +102,8 @@ export interface IThreadTimeline {
 	 * once as `sending`, becomes the server's message when confirmed, or
 	 * `failed`; the promise rejects on failure. `upload` reports the files'
 	 * progress and can abort them (`signal`); an aborted send is removed.
+	 * Its files show by object URLs until the server's copy replaces them
+	 * (ADR 13).
 	 */
 	send: (
 		params: MessageSendParams,
@@ -145,7 +148,10 @@ export interface IThreadTimeline {
 	 * the socket reconnects.
 	 */
 	catchUp: (cursor?: string) => Promise<void>;
-	/** Stops listening to the socket; later calls change nothing. */
+	/**
+	 * Stops listening to the socket and revokes the object URLs of files still
+	 * shown from this client's sends; later calls change nothing.
+	 */
 	dispose: () => void;
 }
 
@@ -217,6 +223,8 @@ export function createThreadTimeline({
 	let markedReadSeq = 0;
 	/** the newest `seq` acked as delivered; live messages the socket acks itself */
 	let ackedSeq = 0;
+	/** the object urls of the files this timeline sends (ADR 13) */
+	const pendingObjectUrls = createPendingObjectUrls();
 
 	const publish = () => {
 		const next: ThreadTimelineSnapshot = {
@@ -236,6 +244,9 @@ export function createThreadTimeline({
 	const setState = (next: ThreadTimelineState) => {
 		if (disposed || next === state) return;
 		state = next;
+		// a server copy replaced them, or their message went; before the
+		// listeners, so one that throws cannot keep them
+		pendingObjectUrls.release(state.messages);
 		publish();
 	};
 
@@ -398,14 +409,16 @@ export function createThreadTimeline({
 		const sendId = nextSendId();
 		const { replyToMessageId } = send.params;
 		unsentSends.set(sendId, send);
+		const pending = toPendingMessage(send, {
+			threadId: thread.id,
+			sendId,
+			quoted: state.messages.find(({ id }) => id === replyToMessageId),
+		});
+		pendingObjectUrls.track(pending);
 		setState(
 			applyActionResult(state, {
 				action: TimelineAction.Send,
-				message: toPendingMessage(send, {
-					threadId: thread.id,
-					sendId,
-					quoted: state.messages.find(({ id }) => id === replyToMessageId),
-				}),
+				message: pending,
 			}),
 		);
 		try {
@@ -656,6 +669,7 @@ export function createThreadTimeline({
 			disposed = true;
 			for (const unsubscribe of unsubscribes) unsubscribe();
 			listeners.clear();
+			pendingObjectUrls.releaseAll();
 		},
 	};
 }

@@ -8,6 +8,7 @@ import type {
 } from '../../messages/types/Message.types';
 import type { ChatMessage } from '../types/ChatMessage.types';
 import { isRetryableType } from './canRetryMessage';
+import { createPendingObjectUrl } from './pendingObjectUrls';
 
 /** A send the timeline shows before the server confirms it, and can repeat. */
 export type TimelineSend =
@@ -35,7 +36,10 @@ const toReplyTo = (quoted: ChatMessage): ChatMessage['replyTo'] => ({
 	isDeleted: quoted.deleted,
 });
 
-/** what a message send shows: the files by name, as far as the params tell */
+/**
+ * what a message send shows: the files by name, as far as the params tell;
+ * a file uploaded now also by an object url (ADR 13), which the timeline revokes
+ */
 const messageContent = ({
 	body,
 	attachments,
@@ -53,11 +57,17 @@ const messageContent = ({
 				mime: mimeType,
 				size: sizeBytes === undefined ? undefined : Number(sizeBytes),
 			}))
-		: castArray(attachments.files ?? []).map(({ name, type, size }) => ({
-				name,
-				mime: type,
-				size,
-			}));
+		: castArray(attachments.files ?? []).map((file) => {
+				const url = createPendingObjectUrl(file);
+				return {
+					name: file.name,
+					mime: file.type,
+					size: file.size,
+					...(url && {
+						url,
+					}),
+				};
+			});
 	return attachments.type === MessageAttachmentType.Images
 		? {
 				type: 'image',
