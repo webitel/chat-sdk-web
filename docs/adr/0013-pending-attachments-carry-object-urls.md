@@ -29,9 +29,12 @@ it is revoked, so whoever makes one has to revoke it, once.
 
 - `toPendingMessage` gives each file a send uploads (`attachments.files`)
   `url = URL.createObjectURL(file)`. A file sent by reference
-  (`attachments.uploaded`, a retry with `retryOf`) has none. Where the
-  runtime has no `URL.createObjectURL` (jsdom, some SSR runtimes) there is
-  none either.
+  (`attachments.uploaded`, a retry with `retryOf`) has none. The URL is a
+  preview, never a reason for a send to fail: where the runtime has no
+  `URL.createObjectURL` (some SSR runtimes, some test DOMs), or where it
+  throws (Node's, which vitest's jsdom environment exposes, throws for
+  anything but a `Blob`), there is none and the send goes on. A revoke that
+  throws is not tried again.
 - The timeline that made the URL owns it and revokes it once, when no
   message it shows has it any more:
   - the server's copy replaced the message's files (socket, history or

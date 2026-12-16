@@ -1569,6 +1569,61 @@ describe('createThreadTimeline', () => {
 			]);
 		});
 
+		it('sends files without object urls when making one throws', async () => {
+			vi.spyOn(URL, 'createObjectURL').mockImplementation(() => {
+				throw new TypeError('The "obj" argument must be an instance of Blob');
+			});
+			const { timeline, sendMessage } = setup();
+			let resolveSend: (value: { id: string }) => void = () => {};
+			sendMessage.mockImplementationOnce(
+				() =>
+					new Promise((resolve) => {
+						resolveSend = resolve;
+					}),
+			);
+
+			const sending = sendImages({
+				timeline,
+			});
+
+			expect(sendMessage).toHaveBeenCalledOnce();
+			const [pending] = timeline.getSnapshot().messages;
+			expect(pending.status).toBe('sending');
+			expect(pending.images).toEqual([
+				{
+					name: 'a.png',
+					mime: 'image/png',
+				},
+				{
+					name: 'b.png',
+					mime: 'image/png',
+				},
+			]);
+			resolveSend({
+				id: 'm-server',
+			});
+			await sending;
+		});
+
+		it('drops an object url whose revoke throws, and revokes it no more', async () => {
+			spyObjectUrls().mockImplementation(() => {
+				throw new Error('revoke failed');
+			});
+			const { timeline, sendMessage } = setup();
+			sendMessage.mockRejectedValueOnce(new Error('network'));
+			await expect(
+				sendImages({
+					timeline,
+				}),
+			).rejects.toThrow('network');
+
+			timeline.discardUnsent(timeline.getSnapshot().messages[0].id);
+			timeline.dispose();
+
+			expect(timeline.getSnapshot().messages).toEqual([]);
+			expect(URL.revokeObjectURL).toHaveBeenCalledTimes(2);
+		});
+
 		it('revokes the object urls on dispose, once, even when the send fails after', async () => {
 			const revokeObjectURL = spyObjectUrls();
 			const { timeline, sendMessage } = setup();

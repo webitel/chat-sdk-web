@@ -33,8 +33,16 @@ describe('pendingObjectUrls', () => {
 	});
 
 	it('makes no url where the runtime has no URL.createObjectURL', () => {
-		// jsdom has none
 		URL.createObjectURL = undefined as unknown as typeof URL.createObjectURL;
+
+		expect(createPendingObjectUrl(new Blob())).toBeUndefined();
+	});
+
+	it('makes no url when URL.createObjectURL throws', () => {
+		// Node's throws for anything but a Blob, as a fake file in a test
+		vi.spyOn(URL, 'createObjectURL').mockImplementation(() => {
+			throw new TypeError('The "obj" argument must be an instance of Blob');
+		});
 
 		expect(createPendingObjectUrl(new Blob())).toBeUndefined();
 	});

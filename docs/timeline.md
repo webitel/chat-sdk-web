@@ -60,7 +60,8 @@ ms), `type` is `text` / `image` / … , `sender` is `{ id, contact, role }`.
 - `images[].url` / `documents[].url`: where the file loads from. While this
   client sends a file (`sending`, `failed`, or `sent` before the server's
   copy), it is a `blob:` object URL of the file itself, so a UI can show the
-  upload: treat `blob:` as a safe URL. The timeline revokes it once the
+  upload: treat `blob:` as a safe URL. None where the runtime cannot make
+  one (no `URL.createObjectURL`, or it throws): the send goes on without it. The timeline revokes it once the
   server's copy replaces the files (a sent image comes back as
   `documents[]`, [ADR 5](adr/0005-images-sent-as-documents.md)), the
   message is discarded or aborted, or on `dispose()`

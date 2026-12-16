@@ -4,13 +4,19 @@ const OBJECT_URL_SCHEME = 'blob:';
 
 /**
  * An object url for a file a send uploads, so its message shows the file
- * before the server has it (ADR 13). None where the runtime has no
- * `URL.createObjectURL` (jsdom, some SSR runtimes): the file shows by name.
+ * before the server has it (ADR 13). A preview only, never a reason for the
+ * send to fail: none where the runtime has no `URL.createObjectURL` (some
+ * SSR runtimes, some test DOMs) or where it throws (Node's, for anything but
+ * a `Blob`); the file then shows by name.
  */
-export const createPendingObjectUrl = (file: Blob): string | undefined =>
-	typeof URL.createObjectURL === 'function'
-		? URL.createObjectURL(file)
-		: undefined;
+export const createPendingObjectUrl = (file: Blob): string | undefined => {
+	if (typeof URL.createObjectURL !== 'function') return undefined;
+	try {
+		return URL.createObjectURL(file);
+	} catch {
+		return undefined;
+	}
+};
 
 /** the object urls (`blob:`) a message's images and documents show */
 export const objectUrlsOf = (message: ChatMessage): string[] =>
@@ -30,9 +36,15 @@ export const objectUrlsOf = (message: ChatMessage): string[] =>
 export const createPendingObjectUrls = () => {
 	const owned = new Set<string>();
 
+	// dropped first: a revoke that throws is not tried again, and never
+	// fails the state change or the dispose that asked for it
 	const revoke = (url: string) => {
 		owned.delete(url);
-		URL.revokeObjectURL(url);
+		try {
+			URL.revokeObjectURL(url);
+		} catch {
+			// a preview's cleanup: nothing to report, nothing to retry
+		}
 	};
 
 	return {
