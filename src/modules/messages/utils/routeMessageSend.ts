@@ -26,11 +26,14 @@ export async function routeMessageSend(
 	messagesService: IMessagesService,
 	to: MessagePeer,
 	{ body, attachments, replyToMessageId, retryOf }: MessageSendParams,
-	{ sendId, onProgress, signal }: MessageSendOptions = {},
+	{ sendId, onProgress, onUploaded, signal }: MessageSendOptions = {},
 ): Promise<MessageSendResponse> {
 	const upload = {
 		...(onProgress && {
 			onProgress,
+		}),
+		...(onUploaded && {
+			onUploaded,
 		}),
 		...(signal && {
 			signal,
