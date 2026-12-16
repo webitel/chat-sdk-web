@@ -1,9 +1,12 @@
 import { AxiosError, AxiosHeaders, CanceledError } from 'axios';
 import { describe, expect, it, vi } from 'vitest';
 
+import { MessageAttachmentType } from '../../messages/enums/MessageAttachmentType.enum';
 import type {
 	MessageHistorySearchResult,
 	MessageModel,
+	MessageSendOptions,
+	MessageSendParams,
 } from '../../messages/types/Message.types';
 import {
 	mockAxios,
@@ -688,6 +691,76 @@ describe('createThreadTimeline', () => {
 		expect(sendMessage).toHaveBeenLastCalledWith(
 			{
 				body: 'hi',
+				retryOf: 'm-confirmed',
+			},
+			expect.anything(),
+		);
+	});
+
+	it('retries a confirmed file send that failed before its socket copy with the stored file ids', async () => {
+		const { timeline, sendMessage, socket } = setup();
+		const file = new File(
+			[
+				'abc',
+			],
+			'a.pdf',
+			{
+				type: 'application/pdf',
+			},
+		);
+		const storedFile = {
+			id: 'f-1',
+			fileName: 'a.pdf',
+			mimeType: 'application/pdf',
+			sizeBytes: '3',
+		};
+		// the thread uploads the files, reports their storage ids, then sends
+		sendMessage.mockImplementationOnce((async (
+			_params: MessageSendParams,
+			options: MessageSendOptions,
+		) => {
+			options.onUploaded?.([
+				storedFile,
+			]);
+			return {
+				id: 'm-confirmed',
+			};
+		}) as never);
+		const onUploaded = vi.fn();
+		await timeline.send(
+			{
+				attachments: {
+					type: MessageAttachmentType.Documents,
+					files: [
+						file,
+					],
+				},
+			},
+			{
+				onUploaded,
+			},
+		);
+		expect(onUploaded).toHaveBeenCalledExactlyOnceWith([
+			storedFile,
+		]);
+		// the server could not deliver it, and its own copy never came
+		socket.emit(ChatsSocketMessage.MessageStatus, {
+			threadId: 't-1',
+			messageId: 'm-confirmed',
+			status: 'failed',
+			member: peer(),
+		});
+
+		await timeline.retry('m-confirmed');
+
+		expect(sendMessage).toHaveBeenLastCalledWith(
+			{
+				attachments: {
+					type: MessageAttachmentType.Documents,
+					uploaded: [
+						storedFile,
+					],
+				},
 				retryOf: 'm-confirmed',
 			},
 			expect.anything(),

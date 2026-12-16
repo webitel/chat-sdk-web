@@ -248,6 +248,79 @@ describe('sendDocumentMessage', () => {
 			file,
 		]);
 	});
+	it('reports the storage ids of the uploaded files before the send goes out', async () => {
+		const file = new File(
+			[
+				'abc',
+			],
+			'a.pdf',
+			{
+				type: 'application/pdf',
+			},
+		);
+		mockUploadFiles.mockResolvedValue([
+			{
+				id: 5,
+				name: 'a.pdf',
+				size: 3,
+				mime: 'application/pdf',
+				shared: '/s/5',
+			},
+		]);
+		mockSendDocumentMessageApi.mockResolvedValue(
+			{} as MessageSendDocumentRawResponse,
+		);
+		const onUploaded = vi.fn(() => {
+			expect(mockSendDocumentMessageApi).not.toHaveBeenCalled();
+		});
+
+		await sendDocumentMessage(serviceConfig, {
+			...baseParams(file),
+			onUploaded,
+		});
+
+		expect(onUploaded).toHaveBeenCalledExactlyOnceWith([
+			{
+				fileName: 'a.pdf',
+				id: '5',
+				mimeType: 'application/pdf',
+				sizeBytes: '3',
+			},
+		]);
+		// an option, not part of the request; the upload needs only progress and signal
+		expect(mockSendDocumentMessageApi.mock.calls[0][0]).not.toHaveProperty(
+			'onUploaded',
+		);
+		expect(mockUploadFiles).toHaveBeenCalledWith('thread-doc', [
+			file,
+		]);
+	});
+
+	it('reports nothing for files already in storage', async () => {
+		mockSendDocumentMessageApi.mockResolvedValue(
+			{} as MessageSendDocumentRawResponse,
+		);
+		const onUploaded = vi.fn();
+
+		await sendDocumentMessage(serviceConfig, {
+			uploaded: [
+				{
+					id: '42',
+					fileName: 'a.pdf',
+				},
+			],
+			to: {
+				threadId: 'thread-doc',
+			},
+			onUploaded,
+		});
+
+		expect(onUploaded).not.toHaveBeenCalled();
+		expect(mockSendDocumentMessageApi.mock.calls[0][0]).not.toHaveProperty(
+			'onUploaded',
+		);
+	});
+
 	it('sends files already in storage by reference, without uploading', async () => {
 		mockSendDocumentMessageApi.mockResolvedValue(
 			{} as MessageSendDocumentRawResponse,

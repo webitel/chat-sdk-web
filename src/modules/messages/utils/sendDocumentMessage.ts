@@ -20,7 +20,8 @@ const sendDocumentMessage = async (
 	config: ServiceConfig,
 	params: MessageSendDocumentParams,
 ): Promise<MessageSendDocumentRawResponse> => {
-	const { files, uploaded, body, onProgress, signal, ...rest } = params;
+	const { files, uploaded, body, onProgress, onUploaded, signal, ...rest } =
+		params;
 	const messagesService = getMessagesService(config);
 	// passed on only when given, so a plain send calls exactly as before
 	const uploadOptions:
@@ -86,6 +87,9 @@ const sendDocumentMessage = async (
 				mimeType: file.mime,
 				sizeBytes: `${file.size}`,
 			}));
+
+	// the caller keeps the ids to send the same files again by reference
+	onUploaded?.(uploadedDocuments);
 
 	// an abort stops a send that has not gone out; one already going out is
 	// not cancelled: the server may have it, and the outcome would be unknown

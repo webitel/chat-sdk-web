@@ -1,5 +1,6 @@
 import isEqual from 'lodash/isEqual';
 
+import type { MessageUploadedFile } from '../../messages/types/Message.types';
 import { ChatsSocketMessage } from '../../socket/enums/ChatsSocketMessage.enum';
 import type { ThreadModel } from '../../threads/types/Thread.types';
 import type { UpdatesThreadChanges } from '../../updates/types/Updates.types';
@@ -46,6 +47,35 @@ const reuseIfUnchanged = (previous: ChatMessage, next: ChatMessage) => {
 	// counts keys: without them, equal content compares equal
 	const compacted = omitUndefined(next);
 	return isEqual(previous, compacted) ? previous : compacted;
+};
+
+/**
+ * `message` with the storage ids of its files, in the order they were sent:
+ * what a retry sends them again by, should the server's copy never come
+ */
+const withFileIds = ({
+	message,
+	files,
+}: {
+	message: ChatMessage;
+	files: readonly MessageUploadedFile[];
+}): ChatMessage => {
+	const idAt = (index: number) => files[index]?.id;
+	return {
+		...message,
+		...(message.images && {
+			images: message.images.map((image, index) => ({
+				...image,
+				id: idAt(index) ?? image.id,
+			})),
+		}),
+		...(message.documents && {
+			documents: message.documents.map((document, index) => ({
+				...document,
+				id: idAt(index) ?? document.id,
+			})),
+		}),
+	};
 };
 
 /** an unsent message by the `sendId` it was sent with */
@@ -640,6 +670,17 @@ export function applyActionResult(
 					},
 				],
 			});
+		case TimelineAction.Uploaded: {
+			const pending = findPending(state, result.sendId);
+			return pending
+				? updateMessage(state, pending.id, (message) =>
+						withFileIds({
+							message,
+							files: result.files,
+						}),
+					)
+				: state;
+		}
 		case TimelineAction.Sent: {
 			// the socket's copy may have arrived first: then the unsent one goes
 			if (state.messages.some(({ id }) => id === result.messageId)) {

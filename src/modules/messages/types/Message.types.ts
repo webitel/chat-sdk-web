@@ -66,6 +66,12 @@ interface MessageUploadProgress {
 interface MessageUploadOptions {
 	/** Called as the files go out. */
 	onProgress?: (progress: MessageUploadProgress) => void;
+	/**
+	 * Called once the files are in storage, before the message goes out, with
+	 * their storage ids: what a send `uploaded` (by reference) repeats them
+	 * with. Not called for files sent by reference.
+	 */
+	onUploaded?: (files: readonly MessageUploadedFile[]) => void;
 	/** Aborts the upload, and the send if it has not gone out yet. */
 	signal?: AbortSignal;
 }
@@ -138,8 +144,8 @@ type MessageSendAttachments = {
 /**
  * Files to upload, or files already in storage sent by reference (no upload):
  * `{ id }` is the storage file id, as `ChatMessage` documents and images carry
- * it. The SDK keeps no record of what was uploaded: the ids come from a
- * message the server stored, e.g. the failed message `timeline.retry` resends.
+ * it: from a message the server stored, or from a send's `onUploaded`, e.g.
+ * the failed message `timeline.retry` resends.
  */
 type MessageSendFiles =
 	| {

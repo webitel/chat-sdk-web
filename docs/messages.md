@@ -25,7 +25,7 @@ const messagesService = createMessagesService(serviceConfig);
 
 ## Sending
 
-`sendMessage(params, { sendId?, onProgress?, signal? })` is on every peer
+`sendMessage(params, { sendId?, onProgress?, onUploaded?, signal? })` is on every peer
 (`IThread`, `IContact`).
 A message has an optional text `body` and at most one kind of
 `attachments`:
@@ -61,7 +61,11 @@ await thread.sendMessage({
   together. **`signal`** (an `AbortSignal`) aborts the upload, and the send
   if it has not gone out yet; the promise rejects. A send already going out
   is not cancelled: the server may have it, so its outcome would be unknown.
-  Sends without files ignore both. The [timeline](timeline.md) takes them as
+  **`onUploaded`** gets the files' storage ids (`{ id, fileName, mimeType,
+  sizeBytes }[]`, in the order given) once they are uploaded, before the
+  message goes out: what sends them again by reference (below). Not called
+  for files sent by reference.
+  Sends without files ignore all three. The [timeline](timeline.md) takes them as
   `timeline.send(params, { onProgress, signal })`; an aborted send is
   removed from it. It tells an abort by the error, the signal's `reason` or
   axios' `CanceledError`, so an axios interceptor of yours should pass a
@@ -273,9 +277,9 @@ the peer is the target.
 `sendContact` and `sendLocation` take both as well.
 
 Files already in storage can be sent by reference instead of uploading them
-again, with their storage ids. The SDK keeps no record of uploads: take the
-ids from a message the server stored (a `ChatMessage`'s `documents[].id` /
-`images[].id`), such as the failed message you retry:
+again, with their storage ids: from a message the server stored (a
+`ChatMessage`'s `documents[].id` / `images[].id`), such as the failed message
+you retry, or from the send's `onUploaded`:
 
 ```ts
 await thread.sendMessage({
@@ -287,4 +291,6 @@ await thread.sendMessage({
 });
 ```
 
-The [thread timeline](timeline.md)'s `retry(id)` does this for you.
+The [thread timeline](timeline.md)'s `retry(id)` does this for you. It keeps
+the ids of the files a send uploaded on its message, so a send the server
+confirmed but whose copy never came is retried with the same files too.

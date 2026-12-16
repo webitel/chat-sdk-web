@@ -14,9 +14,10 @@ const service = () =>
 	};
 
 describe('routeMessageSend upload options', () => {
-	it('passes onProgress and signal to a send with files', async () => {
+	it('passes onProgress, onUploaded and signal to a send with files', async () => {
 		const messagesService = service();
 		const onProgress = vi.fn();
+		const onUploaded = vi.fn();
 		const { signal } = new AbortController();
 		const files = [
 			new File(
@@ -41,6 +42,7 @@ describe('routeMessageSend upload options', () => {
 			{
 				sendId: 's-1',
 				onProgress,
+				onUploaded,
 				signal,
 			},
 		);
@@ -52,6 +54,7 @@ describe('routeMessageSend upload options', () => {
 			},
 			files,
 			onProgress,
+			onUploaded,
 			signal,
 			body: undefined,
 		});
@@ -71,6 +74,7 @@ describe('routeMessageSend upload options', () => {
 			{
 				sendId: 's-1',
 				onProgress: vi.fn(),
+				onUploaded: vi.fn(),
 			},
 		);
 

@@ -380,6 +380,39 @@ export function createThreadTimeline({
 	};
 
 	/**
+	 * `upload` for a send that uploads files, keeping their storage ids on its
+	 * message once they are in storage: the send response does not carry them,
+	 * and a retry of a message the server has must send them by reference
+	 * even when the server's copy never came. The caller's `onUploaded` too.
+	 */
+	const keepingFileIds = ({
+		send,
+		sendId,
+		upload,
+	}: {
+		send: TimelineSend;
+		sendId: string;
+		upload?: MessageUploadOptions;
+	}): MessageUploadOptions | undefined => {
+		if (send.kind !== 'message' || !send.params.attachments?.files) {
+			return upload;
+		}
+		return {
+			...upload,
+			onUploaded: (files) => {
+				setState(
+					applyActionResult(state, {
+						action: TimelineAction.Uploaded,
+						sendId,
+						files,
+					}),
+				);
+				upload?.onUploaded?.(files);
+			},
+		};
+	};
+
+	/**
 	 * Shows the send as `sending` before it goes out, and as `failed` (with its
 	 * failure) by the time it rejects, so a caller never loses what was sent.
 	 * `dropOnFailure`: a failed attempt goes instead, for a retry whose
@@ -409,7 +442,15 @@ export function createThreadTimeline({
 			}),
 		);
 		try {
-			const response = await dispatch(send, sendId, upload);
+			const response = await dispatch(
+				send,
+				sendId,
+				keepingFileIds({
+					send,
+					sendId,
+					upload,
+				}),
+			);
 			unsentSends.delete(sendId);
 			if (response?.id) {
 				setState(
