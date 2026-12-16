@@ -1,5 +1,12 @@
 # `@webitel/chat-web-sdk` Changelog
 
+## [Unreleased]
+
+### Fixes
+
+- FIX a failed `retry` of a message the server could not deliver no longer leaves a second `failed` copy next to it: the attempt is removed, the original stays `failed` and can be retried again, and the retry rejects
+- DOCS `send` and `retry`: by the time either rejects, the message is on screen as `failed` (a test pins it), so a UI may clear its draft
+
 ## [0.0.30] - 2026-12-16
 
 ### New features
