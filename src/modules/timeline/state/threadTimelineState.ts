@@ -136,15 +136,23 @@ const mergeServerMessage = ({
 		incoming,
 		source,
 	});
+	// a copy with files replaces the shown ones whole, edited or not: a send's
+	// images come back as documents (ADR 5), its object urls go (ADR 13)
+	const files = (incoming.images || incoming.documents) && {
+		images: incoming.images,
+		documents: incoming.documents,
+	};
 	// an edit applied earlier may be newer than the copy (history has no version)
 	if ((existing.version ?? 0) > (incoming.version ?? 0)) {
 		return reuseIfUnchanged(existing, {
 			...rest,
+			...files,
 			...outcome,
 		});
 	}
 	return reuseIfUnchanged(existing, {
 		...rest,
+		...files,
 		...incoming,
 		status: outcome.status,
 		failure: outcome.failure,

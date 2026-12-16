@@ -678,6 +678,53 @@ describe('own actions', () => {
 		).toBe(state);
 	});
 
+	it("the server copy of a sent image replaces its images with the copy's documents, edited or not", () => {
+		const documents = [
+			{
+				id: 'f-1',
+				name: 'a.png',
+				mime: 'image/png',
+				url: 'https://host/f-1',
+			},
+		];
+		const copy = {
+			name: ChatsSocketMessage.ThreadMessage,
+			payload: socketMessage('m-2', 2, {
+				sendId: 'local-1',
+				type: 'document',
+				documents,
+			} as Parameters<typeof socketMessage>[2]),
+		} as const;
+		const sending = (extra: Partial<ChatMessage> = {}) =>
+			applyActionResult(createTimelineState('t-1'), {
+				action: 'send',
+				message: pending('local-1', {
+					type: 'image',
+					images: [
+						{
+							name: 'a.png',
+							mime: 'image/png',
+							url: 'blob:test/1',
+						},
+					],
+					...extra,
+				}),
+			});
+
+		for (const state of [
+			sending(),
+			// an edit newer than the copy keeps its body, not the send's files
+			sending({
+				body: 'edited',
+				version: 5,
+			}),
+		]) {
+			const [shown] = applySocketEvent(state, copy).messages;
+			expect(shown).not.toHaveProperty('images');
+			expect(shown.documents).toEqual(documents);
+		}
+	});
+
 	it('a send confirmed before its echo takes the server id; a rejected one is failed', () => {
 		const sending = applyActionResult(createTimelineState('t-1'), {
 			action: 'send',

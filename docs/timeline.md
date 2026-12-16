@@ -57,6 +57,15 @@ ms), `type` is `text` / `image` / … , `sender` is `{ id, contact, role }`.
 - `interactive`: an interactive message's buttons, typed
   (`ChatMessageInteractive`): `markup.rows[].buttons[]` with `id`, `label`,
   `callback.data` (`url`, `request` for other kinds), or a `listReply`.
+- `images[].url` / `documents[].url`: where the file loads from. While this
+  client sends a file (`sending`, `failed`, or `sent` before the server's
+  copy), it is a `blob:` object URL of the file itself, so a UI can show the
+  upload: treat `blob:` as a safe URL. The timeline revokes it once the
+  server's copy replaces the files (a sent image comes back as
+  `documents[]`, [ADR 5](adr/0005-images-sent-as-documents.md)), the
+  message is discarded or aborted, or on `dispose()`
+  ([ADR 13](adr/0013-pending-attachments-carry-object-urls.md)). Tell a
+  failed message by `status`, not by its URL.
 - `interactiveAnswer`: the button pressed on an interactive message,
   `{ buttonCode, callbackData?, reactedAt?, reactedBy? }`, from history and
   live, so a reload still shows the answer.
@@ -254,7 +263,7 @@ const { status } = getMessageDelivery(
 | `answerInteractive(id, { buttonCode, callbackData? })` | presses a button of an interactive message; shown as its `interactiveAnswer` |
 | `markRead()` | reads the thread up to its newest message. Sends nothing when the caller's read position already has it (the thread's `readStates`, with `self`, or what this timeline sent, even if that request failed), so it is safe to call on every render or focus. A failed read is not sent again: the next newer message is |
 | `catchUp(cursor?)` | `fetchUpdates` from the last cursor seen, merged in; a full reload when the server says `resync`, when there is no cursor yet, or when `fetchUpdates` fails. Runs by itself on `Resync` and after the socket reconnects |
-| `dispose()` | stops listening to the socket; later events change nothing |
+| `dispose()` | stops listening to the socket; later events change nothing. Revokes the object URLs of files still shown from this client's sends |
 
 After each load and catch-up the timeline acks the newest message as
 delivered (`socket.ack`), and again on `Connected` if the socket had not

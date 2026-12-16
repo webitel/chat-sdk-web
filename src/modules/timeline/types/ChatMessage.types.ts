@@ -27,6 +27,10 @@ export interface ChatMessageImage {
 	readonly id?: string;
 	readonly name?: string;
 	readonly mime?: string;
+	/**
+	 * where the file loads from; a `blob:` object URL while this client sends
+	 * it, revoked by the timeline once the server's copy replaces it (ADR 13)
+	 */
 	readonly url?: string;
 	/** in pixels; REST history has it, the socket does not send it */
 	readonly width?: number;
@@ -41,6 +45,10 @@ export interface ChatMessageDocument {
 	readonly mime?: string;
 	/** bytes */
 	readonly size?: number;
+	/**
+	 * where the file loads from; a `blob:` object URL while this client sends
+	 * it, revoked by the timeline once the server's copy replaces it (ADR 13)
+	 */
 	readonly url?: string;
 }
 
