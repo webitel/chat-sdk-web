@@ -57,6 +57,17 @@ ms), `type` is `text` / `image` / … , `sender` is `{ id, contact, role }`.
 - `interactive`: an interactive message's buttons, typed
   (`ChatMessageInteractive`): `markup.rows[].buttons[]` with `id`, `label`,
   `callback.data` (`url`, `request` for other kinds), or a `listReply`.
+- `images[].url` / `documents[].url`: where the file loads from. While this
+  client sends a file (`sending`, `failed`, or `sent` before the server's
+  copy), it is a `blob:` object URL of the file itself, so a UI can show the
+  upload: treat `blob:` as a safe URL. None where the runtime cannot make
+  one (no `URL.createObjectURL`, or it throws): the send goes on without it. The timeline revokes it once the
+  server's copy replaces the files (a sent image comes back as
+  `documents[]`, [ADR 5](adr/0005-images-sent-as-documents.md)), the
+  message is discarded, aborted or deleted (do not show a tombstone's
+  files), or on `dispose()`
+  ([ADR 13](adr/0013-pending-attachments-carry-object-urls.md)). Tell a
+  failed message by `status`, not by its URL.
 - `interactiveAnswer`: the button pressed on an interactive message,
   `{ buttonCode, callbackData?, reactedAt?, reactedBy? }`, from history and
   live, so a reload still shows the answer.
@@ -246,15 +257,15 @@ const { status } = getMessageDelivery(
 | --- | --- |
 | `load()` | the newest page, replacing what is shown (unsent messages stay) |
 | `loadOlder()` | the page before the oldest message; nothing when `hasOlder` is false |
-| `send(params, upload?)` | shown at once as `sending`, swapped for the server's message by `sendId`, or marked `failed`: by the time the promise rejects, the message is on screen as `failed`, so a UI may clear its draft. `replyToMessageId` makes it a reply, shown quoting the message on screen. `upload` (`{ onProgress?, signal? }`) reports the files' progress and aborts them; an aborted send is removed, not `failed` ([messages](messages.md#sending)) |
+| `send(params, upload?)` | shown at once as `sending`, swapped for the server's message by `sendId`, or marked `failed`: by the time the promise rejects, the message is on screen as `failed`, so a UI may clear its draft. `replyToMessageId` makes it a reply, shown quoting the message on screen. `upload` (`{ onProgress?, onUploaded?, signal? }`) reports the files' progress and storage ids and aborts them; an aborted send is removed, not `failed` ([messages](messages.md#sending)). Once the files are uploaded, the message's `images[].id` / `documents[].id` are their storage ids |
 | `sendLocation(params)` / `sendContact(params)` | a location or a contact card, shown at once like `send` |
-| `retry(id)` | sends a `failed` message again. One the server never got goes out as it was, files included; one it could not deliver goes out with `retryOf`, files by reference, and the server then replaces the old one (`replacedBy`); until then the old one stays, so an attempt that fails is removed and the old one stays `failed`, one copy. Rejects for a message that is not `failed`, or of a kind the timeline does not send (interactive, system): `canRetryMessage(message)` tells beforehand |
+| `retry(id)` | sends a `failed` message again. One the server never got goes out as it was, files included; one it could not deliver goes out with `retryOf`, files by reference (the storage ids from the server's copy, or those its own upload got when the copy never came), and the server then replaces the old one (`replacedBy`); until then the old one stays, so an attempt that fails is removed and the old one stays `failed`, one copy. Rejects for a message that is not `failed`, or of a kind the timeline does not send (interactive, system): `canRetryMessage(message)` tells beforehand |
 | `discardUnsent(id)` | removes a message the server never got (`sending` / `failed`, still under its `sendId`); one on the server stays: retry it |
 | `edit(id, body)` / `delete(id)` / `react(id, emoji)` | through the API; the result shows from the response, even if the socket never echoes the caller's own action. `react(id, '')` clears. `delete` is best-effort: a message the server skipped (not in `deletedIds`) stays, and the promise still resolves |
 | `answerInteractive(id, { buttonCode, callbackData? })` | presses a button of an interactive message; shown as its `interactiveAnswer` |
 | `markRead()` | reads the thread up to its newest message. Sends nothing when the caller's read position already has it (the thread's `readStates`, with `self`, or what this timeline sent, even if that request failed), so it is safe to call on every render or focus. A failed read is not sent again: the next newer message is |
 | `catchUp(cursor?)` | `fetchUpdates` from the last cursor seen, merged in; a full reload when the server says `resync`, when there is no cursor yet, or when `fetchUpdates` fails. Runs by itself on `Resync` and after the socket reconnects |
-| `dispose()` | stops listening to the socket; later events change nothing |
+| `dispose()` | stops listening to the socket; later events change nothing. Revokes the object URLs of files still shown from this client's sends |
 
 After each load and catch-up the timeline acks the newest message as
 delivered (`socket.ack`), and again on `Connected` if the socket had not

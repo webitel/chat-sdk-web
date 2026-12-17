@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { MessageAttachmentType } from '../../messages/enums/MessageAttachmentType.enum';
 import type { ChatMessage } from '../types/ChatMessage.types';
@@ -111,6 +111,85 @@ describe('toPendingMessage', () => {
 				},
 			],
 		});
+	});
+
+	it('gives each file uploaded now an object url, and a file sent by reference none', () => {
+		let created = 0;
+		const createObjectURL = vi
+			.spyOn(URL, 'createObjectURL')
+			.mockImplementation(() => {
+				created += 1;
+				return `blob:test/${created}`;
+			});
+		const file = (name: string, type: string) =>
+			new File(
+				[
+					'abc',
+				],
+				name,
+				{
+					type,
+				},
+			);
+		const image = file('a.png', 'image/png');
+		const document = file('b.pdf', 'application/pdf');
+
+		const images = toPendingMessage(
+			{
+				kind: 'message',
+				params: {
+					attachments: {
+						type: MessageAttachmentType.Images,
+						files: [
+							image,
+						],
+					},
+				},
+			},
+			ids,
+		);
+		const documents = toPendingMessage(
+			{
+				kind: 'message',
+				params: {
+					attachments: {
+						type: MessageAttachmentType.Documents,
+						files: document,
+					},
+				},
+			},
+			ids,
+		);
+		const byReference = toPendingMessage(
+			{
+				kind: 'message',
+				params: {
+					attachments: {
+						type: MessageAttachmentType.Documents,
+						uploaded: [
+							{
+								id: '42',
+								fileName: 'c.pdf',
+								mimeType: 'application/pdf',
+							},
+						],
+					},
+				},
+			},
+			ids,
+		);
+
+		expect(images.images?.[0]?.url).toBe('blob:test/1');
+		expect(documents.documents?.[0]?.url).toBe('blob:test/2');
+		expect(byReference.documents?.[0]).not.toHaveProperty('url');
+		expect(createObjectURL.mock.calls).toEqual([
+			[
+				image,
+			],
+			[
+				document,
+			],
+		]);
 	});
 
 	it('shows a location and a contact card', () => {

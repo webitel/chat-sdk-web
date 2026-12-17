@@ -1,5 +1,6 @@
 import isEqual from 'lodash/isEqual';
 
+import type { MessageUploadedFile } from '../../messages/types/Message.types';
 import { ChatsSocketMessage } from '../../socket/enums/ChatsSocketMessage.enum';
 import type { ThreadModel } from '../../threads/types/Thread.types';
 import type { UpdatesThreadChanges } from '../../updates/types/Updates.types';
@@ -46,6 +47,39 @@ const reuseIfUnchanged = (previous: ChatMessage, next: ChatMessage) => {
 	// counts keys: without them, equal content compares equal
 	const compacted = omitUndefined(next);
 	return isEqual(previous, compacted) ? previous : compacted;
+};
+
+/**
+ * `message` with the storage ids of its files, in the order they were sent:
+ * what a retry sends them again by, should the server's copy never come.
+ * Unchanged unless there is one id per file: matched by position, a list of
+ * another length would give a file another one's id.
+ */
+const withFileIds = ({
+	message,
+	files,
+}: {
+	message: ChatMessage;
+	files: readonly MessageUploadedFile[];
+}): ChatMessage => {
+	const shown = message.images ?? message.documents ?? [];
+	if (shown.length !== files.length) return message;
+	const idAt = (index: number) => files[index]?.id;
+	return {
+		...message,
+		...(message.images && {
+			images: message.images.map((image, index) => ({
+				...image,
+				id: idAt(index) ?? image.id,
+			})),
+		}),
+		...(message.documents && {
+			documents: message.documents.map((document, index) => ({
+				...document,
+				id: idAt(index) ?? document.id,
+			})),
+		}),
+	};
 };
 
 /** an unsent message by the `sendId` it was sent with */
@@ -136,15 +170,23 @@ const mergeServerMessage = ({
 		incoming,
 		source,
 	});
+	// a copy with files replaces the shown ones whole, edited or not: a send's
+	// images come back as documents (ADR 5), its object urls go (ADR 13)
+	const files = (incoming.images || incoming.documents) && {
+		images: incoming.images,
+		documents: incoming.documents,
+	};
 	// an edit applied earlier may be newer than the copy (history has no version)
 	if ((existing.version ?? 0) > (incoming.version ?? 0)) {
 		return reuseIfUnchanged(existing, {
 			...rest,
+			...files,
 			...outcome,
 		});
 	}
 	return reuseIfUnchanged(existing, {
 		...rest,
+		...files,
 		...incoming,
 		status: outcome.status,
 		failure: outcome.failure,
@@ -640,6 +682,17 @@ export function applyActionResult(
 					},
 				],
 			});
+		case TimelineAction.Uploaded: {
+			const pending = findPending(state, result.sendId);
+			return pending
+				? updateMessage(state, pending.id, (message) =>
+						withFileIds({
+							message,
+							files: result.files,
+						}),
+					)
+				: state;
+		}
 		case TimelineAction.Sent: {
 			// the socket's copy may have arrived first: then the unsent one goes
 			if (state.messages.some(({ id }) => id === result.messageId)) {

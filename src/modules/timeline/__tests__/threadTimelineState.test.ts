@@ -678,6 +678,53 @@ describe('own actions', () => {
 		).toBe(state);
 	});
 
+	it("the server copy of a sent image replaces its images with the copy's documents, edited or not", () => {
+		const documents = [
+			{
+				id: 'f-1',
+				name: 'a.png',
+				mime: 'image/png',
+				url: 'https://host/f-1',
+			},
+		];
+		const copy = {
+			name: ChatsSocketMessage.ThreadMessage,
+			payload: socketMessage('m-2', 2, {
+				sendId: 'local-1',
+				type: 'document',
+				documents,
+			} as Parameters<typeof socketMessage>[2]),
+		} as const;
+		const sending = (extra: Partial<ChatMessage> = {}) =>
+			applyActionResult(createTimelineState('t-1'), {
+				action: 'send',
+				message: pending('local-1', {
+					type: 'image',
+					images: [
+						{
+							name: 'a.png',
+							mime: 'image/png',
+							url: 'blob:test/1',
+						},
+					],
+					...extra,
+				}),
+			});
+
+		for (const state of [
+			sending(),
+			// an edit newer than the copy keeps its body, not the send's files
+			sending({
+				body: 'edited',
+				version: 5,
+			}),
+		]) {
+			const [shown] = applySocketEvent(state, copy).messages;
+			expect(shown).not.toHaveProperty('images');
+			expect(shown.documents).toEqual(documents);
+		}
+	});
+
 	it('a send confirmed before its echo takes the server id; a rejected one is failed', () => {
 		const sending = applyActionResult(createTimelineState('t-1'), {
 			action: 'send',
@@ -700,6 +747,82 @@ describe('own actions', () => {
 				sendId: 'local-1',
 			}).messages[0].status,
 		).toBe('failed');
+	});
+
+	it("an upload gives the unsent message its files' storage ids, kept once confirmed", () => {
+		const sending = applyActionResult(createTimelineState('t-1'), {
+			action: 'send',
+			message: pending('local-1', {
+				type: 'document',
+				body: '',
+				documents: [
+					{
+						name: 'a.pdf',
+						size: 3,
+					},
+					{
+						name: 'b.pdf',
+						size: 4,
+					},
+				],
+			}),
+		});
+		const uploaded = applyActionResult(sending, {
+			action: 'uploaded',
+			sendId: 'local-1',
+			files: [
+				{
+					id: 'f-1',
+					fileName: 'a.pdf',
+				},
+				{
+					id: 'f-2',
+					fileName: 'b.pdf',
+				},
+			],
+		});
+		const confirmed = applyActionResult(uploaded, {
+			action: 'sent',
+			sendId: 'local-1',
+			messageId: 'm-9',
+		});
+
+		expect(confirmed.messages[0]).toMatchObject({
+			id: 'm-9',
+			documents: [
+				{
+					id: 'f-1',
+					name: 'a.pdf',
+					size: 3,
+				},
+				{
+					id: 'f-2',
+					name: 'b.pdf',
+					size: 4,
+				},
+			],
+		});
+		// nothing unsent under that sendId: nothing changes
+		expect(
+			applyActionResult(confirmed, {
+				action: 'uploaded',
+				sendId: 'local-1',
+				files: [],
+			}),
+		).toBe(confirmed);
+		// not one id per file: by position, a file could get another one's id
+		expect(
+			applyActionResult(sending, {
+				action: 'uploaded',
+				sendId: 'local-1',
+				files: [
+					{
+						id: 'f-1',
+						fileName: 'a.pdf',
+					},
+				],
+			}),
+		).toBe(sending);
 	});
 
 	it('an aborted send is removed, sending or failed; a confirmed one stays', () => {

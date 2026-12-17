@@ -5,6 +5,8 @@
 export const TimelineAction = {
 	/** shown at once, as `sending` */
 	Send: 'send',
+	/** a send's files are in storage: the unsent message gets their ids */
+	Uploaded: 'uploaded',
 	/** the server confirmed a send */
 	Sent: 'sent',
 	SendFailed: 'sendFailed',

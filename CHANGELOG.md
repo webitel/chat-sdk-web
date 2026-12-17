@@ -1,5 +1,23 @@
 # `@webitel/chat-web-sdk` Changelog
 
+## [0.0.32] - 2026-12-16
+
+### New features
+
+- ADDED `url` on a sending message's own files: the timeline gives each file a send uploads (`attachments.files`) an object URL (`URL.createObjectURL(file)`) in `images[].url` / `documents[].url`, so a UI previews a sending or failed upload with no file bookkeeping of its own. A file sent by reference has none. Treat a `blob:` URL as safe to load next to `https:`, and read it from the current snapshot only: the timeline revokes it once no message it shows has it — the server's copy replaced the files, `discardUnsent`, an aborted send, a failed retry that was removed, a delete, or `dispose()`. A `failed` send keeps its URLs; a send confirmed before its copy keeps them until the copy comes. The pure update functions make and revoke none. See ADR 13
+- ADDED `onUploaded(files)` in a send's upload options (`sendMessage(params, { onUploaded })`, `timeline.send(params, { onUploaded })`, `timeline.retry(id, { onUploaded })`) — called once the files are in storage, before the message goes out, with their storage ids (`{ id, fileName, mimeType, sizeBytes }[]`, in the order given): what sends them again by reference (`attachments.uploaded`). Not called for files sent by reference, nor by the bare `uploadFiles` / `uploadMediaFiles`. One that throws is logged and the send goes on. The send response carries no file ids, so this is where they come from
+- ADDED `TimelineAction.Uploaded` (`applyActionResult(state, { action: 'uploaded', sendId, files })`) — gives the unsent message of `sendId` its files' storage ids (`images[].id` / `documents[].id`, by position; nothing changes unless there is one id per file); the timeline applies it from `onUploaded`
+
+### Fixes
+
+- FIX a preview URL never fails a send: where `URL.createObjectURL` is missing or throws (SSR, some test DOMs), the file has no `url` and the send goes on; a revoke that throws is not tried again
+- FIX `timeline.retry` of a file send the server confirmed but could not deliver (`MessageStatus` `failed`) before its own copy of the message arrived now sends the same files by reference, with their storage ids. Before, the message still showed the send's local files, without ids, so the retry went out with `uploaded` files that had no `id` and lost its attachments. Rare: the server's copy, which carries the ids, usually comes first
+
+### Internals
+
+- TEST pending files get object URLs and files by reference none; the timeline revokes each URL once — on the server copy, discard, abort, a removed failed retry, delete (including a confirmed send deleted before its copy) and `dispose()` — keeps them on a `failed` send and on a send confirmed before its copy, and still sends when `URL.createObjectURL` is missing or throws
+- TEST the timeline retries a confirmed file send that failed before its socket copy with the stored ids and passes the caller's `onUploaded` on; `uploaded` sets the ids on the unsent message and they stay once it is confirmed; `uploaded` with another number of ids than files changes nothing; `sendDocumentMessage` reports the ids before the send goes out (and nothing for files by reference) without putting `onUploaded` in the request, and still sends when `onUploaded` throws; `routeMessageSend` passes `onUploaded` on to a send with files only
+
 ## [0.0.31] - 2026-12-16
 
 ### Fixes

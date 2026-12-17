@@ -3,6 +3,7 @@ import type {
 	MessageEditResponse,
 	MessageInteractiveCallbackResponse,
 	MessageSetReactionResponse,
+	MessageUploadedFile,
 } from '../../messages/types/Message.types';
 import type { ChatsSocketMessage } from '../../socket/enums/ChatsSocketMessage.enum';
 import type {
@@ -98,6 +99,16 @@ export type TimelineActionResult =
 			message: ChatMessage & {
 				sendId: string;
 			};
+	  }
+	/**
+	 * the send's files are in storage: its unsent message keeps their ids, so
+	 * a retry sends the same files by reference even when the server's copy
+	 * never came
+	 */
+	| {
+			action: typeof TimelineAction.Uploaded;
+			sendId: string;
+			files: readonly MessageUploadedFile[];
 	  }
 	| {
 			action: typeof TimelineAction.Sent;
