@@ -15,13 +15,7 @@ import { toNumber } from '../utils/toNumber';
  * `createThreadPreviews` wires them to the socket.
  */
 
-/**
- * The thread fields a preview is made of, for `fetchThreads({ fields })`:
- * `seed()` reads the newest message, the unread count, the update time and
- * the members (to find the caller's member). Asked for by name because the
- * server's default answer leaves out `last_msg`: a row seeded from it has
- * no newest message, and a re-fetch keeps a stale one.
- */
+/** `fetchThreads` fields `seed()` reads; the default answer has no `last_msg`. */
 export const THREAD_PREVIEW_FIELDS: readonly string[] = Object.freeze([
 	'id',
 	'lastMsg',
