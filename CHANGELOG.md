@@ -1,5 +1,15 @@
 # `@webitel/chat-web-sdk` Changelog
 
+## [0.0.33] - 2026-12-17
+
+### New features
+
+- ADDED `THREAD_PREVIEW_FIELDS` (`id`, `lastMsg`, `unreadCount`, `updatedAt`, `members`) — the `fetchThreads` fields `previews.seed()` reads. Fetch seed pages with `fields: [...THREAD_PREVIEW_FIELDS]`: the server's default answer has no `last_msg`
+
+### Fixes
+
+- FIX `createThreadPreviews`' own re-fetches (a thread first heard of live, all held threads after a reconnect or a return to the tab) ask for `THREAD_PREVIEW_FIELDS`, so a row no longer keeps a stale newest message while its unread count moves on
+
 ## [0.0.32] - 2026-12-16
 
 ### New features
