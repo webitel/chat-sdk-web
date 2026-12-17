@@ -186,6 +186,7 @@ export {
 	type MessageDeliveryOptions, // rule: 'any-member' (default) | 'every-client' (ADR 11)
 	type MessageDeliveryStatus,
 	type MessageOwnerContext,
+	THREAD_PREVIEW_FIELDS, // fetchThreads fields for previews.seed
 	type ThreadMemberReadState,
 	type ThreadPreview,
 	type ThreadPreviewsOptions,

@@ -15,6 +15,15 @@ import { toNumber } from '../utils/toNumber';
  * `createThreadPreviews` wires them to the socket.
  */
 
+/** `fetchThreads` fields `seed()` reads; the default answer has no `last_msg`. */
+export const THREAD_PREVIEW_FIELDS: readonly string[] = Object.freeze([
+	'id',
+	'lastMsg',
+	'unreadCount',
+	'updatedAt',
+	'members',
+]);
+
 /**
  * A thread as the server returned it, as a preview. `known` is the preview
  * held so far: a live message newer than the fetch stays the newest.

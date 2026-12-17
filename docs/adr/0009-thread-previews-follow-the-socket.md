@@ -47,7 +47,9 @@ Option 3, `createThreadPreviews`.
 
 - **Seeded, then live.** The app calls `seed()` with every page it fetches;
   each row starts from the server's `lastMsg`, `unreadCount` and
-  `updatedAt`, keeping a live message newer than the fetch. From there the
+  `updatedAt`, keeping a live message newer than the fetch. Pages and
+  re-fetches ask for them (`THREAD_PREVIEW_FIELDS`): the default answer has
+  no `last_msg`. From there the
   socket moves it: a message moves the row and counts unread unless it is
   the caller's; an edit or deletion of the newest message shows; the
   caller's read clears it.
