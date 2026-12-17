@@ -25,3 +25,6 @@ dist-ssr
 
 # agent working docs (design specs, implementation plans)
 docs/superpowers/
+
+# test coverage output
+/coverage
