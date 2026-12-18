@@ -153,7 +153,8 @@ export const getMessagesService = ({
 
 		const total = filesList.reduce((sum, { size }) => sum + size, 0);
 		const response = await axiosInstance.post(
-			`/storage/file/${uploadKey}/upload`,
+			// storage hands out links only to files uploaded for a chat (WMSG-486)
+			`/storage/file/${uploadKey}/upload?channel=chat`,
 			formData,
 			{
 				signal,

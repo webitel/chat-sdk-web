@@ -8,7 +8,7 @@ export interface ServiceConfigInputSchema extends Config {
 	 * The IM gateway's media endpoint: `https://your-host/im/media`, or a path
 	 * from the host root, `/im/media`, taken on `baseUrl`'s host (the endpoint
 	 * is not under `/api`). When set, files are uploaded there, which also
-	 * takes a guest's token. When not, to `{baseUrl}/storage/file/{key}/upload`,
+	 * takes a guest's token. When not, to `{baseUrl}/storage/file/{key}/upload?channel=chat`,
 	 * which takes a Webitel user's token only.
 	 */
 	mediaUrl?: string;

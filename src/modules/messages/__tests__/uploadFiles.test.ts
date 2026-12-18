@@ -263,7 +263,7 @@ describe('uploadFiles (storage)', () => {
 		);
 
 		expect(post).toHaveBeenCalledWith(
-			'/storage/file/t-1/upload',
+			'/storage/file/t-1/upload?channel=chat',
 			expect.any(FormData),
 			expect.objectContaining({
 				signal: controller.signal,
