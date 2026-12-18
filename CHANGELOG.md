@@ -1,5 +1,11 @@
 # `@webitel/chat-web-sdk` Changelog
 
+## [0.0.35] - 2026-12-18
+
+### Fixes
+
+- FIX files upload to storage with `channel=chat`: storage generates links only for chat uploads since WMSG-486, so every document send failed with 403 "failed to generate file link"
+
 ## [0.0.34] - 2026-12-18
 
 ### New features
