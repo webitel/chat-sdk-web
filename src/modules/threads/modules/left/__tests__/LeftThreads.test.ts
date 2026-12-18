@@ -124,9 +124,75 @@ describe('searchLeft', () => {
 			expect(thread).not.toHaveProperty(method);
 		}
 	});
+	it('reads the thread from thread_id when the backend lists membership periods', async () => {
+		const serviceConfig = testServiceConfig();
+		vi.spyOn(serviceConfig.axiosInstance, 'get').mockResolvedValueOnce({
+			data: {
+				items: [
+					{
+						id: 'period-1',
+						thread_id: 't-1',
+					},
+				],
+				next: false,
+			},
+		});
+
+		const [thread] = (await searchLeft(serviceConfig)()).items;
+
+		expect(thread?.id).toBe('t-1');
+		expect(thread?.membershipId).toBe('period-1');
+		expect(thread).not.toHaveProperty('threadId');
+	});
+
+	it('reads its history by the thread, not the membership period', async () => {
+		const serviceConfig = testServiceConfig();
+		const get = vi
+			.spyOn(serviceConfig.axiosInstance, 'get')
+			.mockResolvedValueOnce({
+				data: {
+					items: [
+						{
+							id: 'period-1',
+							thread_id: 't-1',
+						},
+					],
+					next: false,
+				},
+			})
+			.mockResolvedValueOnce({
+				data: {},
+			});
+
+		const [thread] = (await searchLeft(serviceConfig)()).items;
+		await thread?.fetchMessageHistory();
+
+		expect(get.mock.calls[1]?.[0]).toBe(
+			'/v1/threads/t-1/left_threads/messages',
+		);
+	});
 });
 
 describe('findLeftThread', () => {
+	it('finds a thread listed by its membership period', async () => {
+		const serviceConfig = testServiceConfig();
+		vi.spyOn(serviceConfig.axiosInstance, 'get').mockResolvedValueOnce({
+			data: {
+				items: [
+					{
+						id: 'period-1',
+						thread_id: 't-1',
+					},
+				],
+				next: false,
+			},
+		});
+
+		const thread = await findLeftThread(serviceConfig)('t-1');
+
+		expect(thread?.membershipId).toBe('period-1');
+	});
+
 	it('pages until it finds the thread', async () => {
 		const serviceConfig = testServiceConfig();
 		const get = mockPages(serviceConfig, threePages);
