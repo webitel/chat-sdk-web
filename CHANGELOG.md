@@ -1,5 +1,15 @@
 # `@webitel/chat-web-sdk` Changelog
 
+## [0.0.34] - 2026-12-18
+
+### New features
+
+- ADDED `membershipId` on a left thread — the caller's membership period the item is: SearchLeft lists one item per period
+
+### Fixes
+
+- FIX a left thread's `id` is the thread (`thread_id`; `id` from a backend that does not send it), not the membership period: `findLeftThread(threadId)` finds it again, and `fetchMessageHistory()` reads the thread's history instead of an empty one
+
 ## [0.0.33] - 2026-12-17
 
 ### New features
