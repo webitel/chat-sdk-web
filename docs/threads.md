@@ -95,8 +95,10 @@ const { items, next } = await threadsService.searchLeft({ page: 1, size: 30 });
 const left = await threadsService.findLeftThread(threadId);
 ```
 
-`findLeftThread` pages through `searchLeft` until it finds the thread: the
-gateway has no single-thread call for left threads. `queue` is the queue the
+The backend lists one item per membership period the caller left: `id` is
+the thread (from `thread_id`), `membershipId` the period. `findLeftThread`
+pages through `searchLeft` until it finds the thread: the gateway has no
+single-thread call for left threads. `queue` is the queue the
 caller received the thread through, when the backend knows it.
 `createLeftThread(raw, { serviceConfig })` wraps raw data you already have.
 
