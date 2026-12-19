@@ -41,7 +41,8 @@ const REFETCH_PAGE = 100;
 
 /**
  * The thread list's rows kept current from one socket subscription: each
- * thread's newest message, unread count and update time, the list order,
+ * thread's members, channel and queue as fetched, its newest message, unread
+ * count and update time, the list order,
  * and the tab counters. For a list of threads without opening each one;
  * which threads are listed, tabs and paging stay the app's.
  *
@@ -268,7 +269,10 @@ export function createThreadPreviews({
 		else applyRead(threadId, upToSeq);
 	};
 
-	/** the socket's thread is not a fetched one: no newest message, no unread count */
+	/**
+	 * The socket's thread is not a fetched one: no channel, no queue, members
+	 * as socket peers. It is fetched for what the row shows.
+	 */
 	const onThreadCreated = (thread: ISocketThread) => {
 		if (!thread.id) return;
 		if (self) {
@@ -281,6 +285,9 @@ export function createThreadPreviews({
 			next,
 		]);
 		refetch({
+			ids: [
+				thread.id,
+			],
 			counters: true,
 		});
 	};

@@ -1,6 +1,6 @@
 import type { IChatsSocketClient } from '../../socket/classes/ChatsSocketClient';
 import type { createThreadsService } from '../../threads/threadsService';
-import type { IThread } from '../../threads/types/Thread.types';
+import type { IThread, ThreadModel } from '../../threads/types/Thread.types';
 import type {
 	ThreadCountersParams,
 	ThreadCountersResult,
@@ -8,9 +8,21 @@ import type {
 import type { ThreadTimelineSelf } from '../createThreadTimeline';
 import type { ChatMessage } from './ChatMessage.types';
 
-/** One thread's row in a thread list: what changed last, and what is unread. */
+/**
+ * One thread's row in a thread list: who is in it, where it came from, what
+ * changed last, and what is unread.
+ */
 export interface ThreadPreview {
 	readonly threadId: string;
+	/**
+	 * The thread's members as the server returned them; a thread heard of only
+	 * from the socket has none until it is fetched.
+	 */
+	readonly members?: ThreadModel['members'];
+	/** The gateway or application the thread came through; none for an internal one. */
+	readonly channel?: ThreadModel['channel'];
+	/** The queue the thread came through, if any. */
+	readonly queue?: ThreadModel['queue'];
 	/** the newest message, as the timeline shows it; `deleted` once deleted */
 	readonly lastMessage?: ChatMessage;
 	/**

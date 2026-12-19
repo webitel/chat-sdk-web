@@ -22,6 +22,8 @@ export const THREAD_PREVIEW_FIELDS: readonly string[] = Object.freeze([
 	'unreadCount',
 	'updatedAt',
 	'members',
+	'channel',
+	'queue',
 ]);
 
 /**
@@ -47,6 +49,9 @@ export function toThreadPreview(
 			: fetched;
 	return {
 		threadId: thread.id,
+		members: thread.members,
+		channel: thread.channel,
+		queue: thread.queue,
 		lastMessage,
 		unreadCount: thread.unreadCount ?? 0,
 		updatedAt: Math.max(
@@ -94,6 +99,8 @@ export function withLiveMessage(
 	}
 	const unread = preview?.unreadCount;
 	return {
+		// who is in the thread and where it came from stay as fetched
+		...preview,
 		threadId,
 		lastMessage: message,
 		unreadCount: unread === undefined || mine ? unread : unread + 1,
