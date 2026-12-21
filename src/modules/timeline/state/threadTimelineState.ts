@@ -39,32 +39,40 @@ const bySeq = (earlier: SequencedMessage, later: SequencedMessage) =>
 const byCreatedAt = (earlier: ChatMessage, later: ChatMessage) =>
 	earlier.createdAt - later.createdAt;
 
-/** whether `message` was shown above `failed` when it failed (`failedAfter`) */
-const wasAbove = ({
+/**
+ * Whether `message` stays above `placed`, by what `placedAfter` says was above
+ * it: messages up to its `seq`, and the caller's earlier sends once resolved
+ * (a `seq`, or placed themselves without waiting for `placed`).
+ */
+const staysAbove = ({
 	message,
-	failed,
+	placed,
 }: {
 	message: ChatMessage;
-	failed: ChatMessage;
+	placed: ChatMessage & Required<Pick<ChatMessage, 'placedAfter'>>;
 }) => {
-	const { failedAfter } = failed;
-	if (!failedAfter) return isSequenced(message);
-	if (message.sendId && failedAfter.sendIds.includes(message.sendId)) {
-		return true;
+	const { seq, sendIds } = placed.placedAfter;
+	if (message.sendId && sendIds.includes(message.sendId)) {
+		return (
+			isSequenced(message) ||
+			(!!message.placedAfter &&
+				!(placed.sendId && message.placedAfter.sendIds.includes(placed.sendId)))
+		);
 	}
-	return (
-		isSequenced(message) &&
-		failedAfter.seq !== undefined &&
-		message.seq <= failedAfter.seq
-	);
+	return isSequenced(message) && seq !== undefined && message.seq <= seq;
 };
+
+const isPlaced = (
+	message: ChatMessage,
+): message is ChatMessage & Required<Pick<ChatMessage, 'placedAfter'>> =>
+	!isSequenced(message) && message.placedAfter !== undefined;
 
 /**
  * Oldest first by `seq`; messages on their way (sending, just sent) last, in
  * the order this client made them. A failed message without a `seq` yet
- * (rejected, or failed before its server copy came) stays below what it was
- * shown below when it failed, and above what came since. No client time is
- * compared with server time.
+ * (rejected, or failed before its server copy came) never moves: it stays
+ * below what was above it when it failed and above any message that came
+ * since. No client time is compared with server time.
  */
 const orderMessages = (messages: readonly ChatMessage[]): ChatMessage[] => {
 	const unsequenced = messages
@@ -72,21 +80,67 @@ const orderMessages = (messages: readonly ChatMessage[]): ChatMessage[] => {
 		.sort(byCreatedAt);
 	const ordered: ChatMessage[] = [
 		...messages.filter(isSequenced).sort(bySeq),
-		...unsequenced.filter(({ status }) => status !== 'failed'),
+		...unsequenced.filter((message) => !isPlaced(message)),
 	];
-	// in the order they were made: one shown above another failed first
-	for (const failed of unsequenced.filter(
-		({ status }) => status === 'failed',
-	)) {
-		const lastAbove = ordered.findLastIndex((message) =>
-			wasAbove({
-				message,
-				failed,
-			}),
-		);
-		ordered.splice(lastAbove + 1, 0, failed);
+	// in the order they were made: one shown above another is placed first
+	for (const placed of unsequenced.filter(isPlaced)) {
+		let insertAt = 0;
+		for (const [index, message] of ordered.entries()) {
+			if (
+				staysAbove({
+					message,
+					placed,
+				})
+			) {
+				insertAt = index + 1;
+			} else if (isSequenced(message)) {
+				// it came since: it and everything after it stay below
+				break;
+			}
+		}
+		ordered.splice(insertAt, 0, placed);
 	}
 	return ordered;
+};
+
+/**
+ * `message` placed below the history a page brings, when it failed before
+ * any was shown: the newest `seq` of the page that was not shown yet (one
+ * shown already came live, after it failed).
+ */
+const placeBelowHistory = ({
+	messages,
+	page,
+}: {
+	messages: readonly ChatMessage[];
+	page: readonly ChatMessage[];
+}): readonly ChatMessage[] => {
+	const shown = new Set(messages.map(({ id }) => id));
+	const newest = page
+		.filter(({ id }) => !shown.has(id))
+		.reduce<number | undefined>(
+			(latest, { seq }) => laterSeq(latest, seq),
+			undefined,
+		);
+	if (newest === undefined) return messages;
+	return messages.map((message) =>
+		isPlaced(message) && message.placedAfter.seq === undefined
+			? {
+					...message,
+					placedAfter: {
+						...message.placedAfter,
+						seq: newest,
+					},
+				}
+			: message,
+	);
+};
+
+/** a copy with a `seq` places the message: `placedAfter` goes */
+const withoutPlaceOnceSequenced = (message: ChatMessage): ChatMessage => {
+	if (!isSequenced(message) || !message.placedAfter) return message;
+	const { placedAfter: _placedAfter, ...rest } = message;
+	return rest;
 };
 
 /**
@@ -158,7 +212,7 @@ const removePending = (state: ThreadTimelineState, sendId: string) =>
  */
 const setMessages = (
 	state: ThreadTimelineState,
-	messages: ChatMessage[],
+	messages: readonly ChatMessage[],
 ): ThreadTimelineState =>
 	messages.length === state.messages.length &&
 	messages.every((message, i) => message === state.messages[i])
@@ -219,12 +273,7 @@ const mergeServerMessage = ({
 }): ChatMessage => {
 	// the server has the message: it is no longer `sending`, and is `failed`
 	// only as `failedAfterCopy` says
-	const {
-		status: _status,
-		failure: _failure,
-		failedAfter: _failedAfter,
-		...rest
-	} = existing;
+	const { status: _status, failure: _failure, ...rest } = existing;
 	const outcome = failedAfterCopy({
 		existing,
 		incoming,
@@ -299,11 +348,13 @@ const upsertMessages = ({
 			continue;
 		}
 		const shown = messages[index];
-		const merged = mergeServerMessage({
-			existing: shown,
-			incoming: message,
-			source,
-		});
+		const merged = withoutPlaceOnceSequenced(
+			mergeServerMessage({
+				existing: shown,
+				incoming: message,
+				source,
+			}),
+		);
 		if (merged === shown) continue;
 		reorder ||= merged.seq !== shown.seq;
 		messages[index] = merged;
@@ -351,13 +402,10 @@ const shownAbove = ({
 }: {
 	messages: readonly ChatMessage[];
 	message: ChatMessage;
-}): NonNullable<ChatMessage['failedAfter']> => {
+}): NonNullable<ChatMessage['placedAfter']> => {
 	const above = messages.slice(0, messages.indexOf(message));
 	return {
-		seq: above.reduce<number | undefined>(
-			(newest, { seq }) => laterSeq(newest, seq),
-			undefined,
-		),
+		seq: above.findLast(isSequenced)?.seq,
 		sendIds: above.flatMap(({ seq, sendId }) =>
 			seq === undefined && sendId
 				? [
@@ -370,7 +418,7 @@ const shownAbove = ({
 
 /**
  * A message fails. One without a `seq` yet (rejected, or failed before its
- * server copy came) keeps the place it failed at: `failedAfter`.
+ * server copy came) keeps the place it failed at: `placedAfter`.
  */
 const markFailed = ({
 	state,
@@ -387,8 +435,8 @@ const markFailed = ({
 		failure,
 		// a repeated failure (one per member) keeps the first place
 		...(!isSequenced(message) &&
-			!message.failedAfter && {
-				failedAfter: shownAbove({
+			!message.placedAfter && {
+				placedAfter: shownAbove({
 					messages: state.messages,
 					message,
 				}),
@@ -597,15 +645,19 @@ export function applyHistoryPage(
 ): ThreadTimelineState {
 	const own = page.filter(({ threadId }) => threadId === state.threadId);
 	const keepsShown = keepsAcrossReplace(shownWhenRequested);
-	const base = replace
-		? setMessages(
-				state,
-				state.messages.filter(
-					(message) =>
-						keepsShown(message) || own.some(({ id }) => id === message.id),
-				),
+	const kept = replace
+		? state.messages.filter(
+				(message) =>
+					keepsShown(message) || own.some(({ id }) => id === message.id),
 			)
-		: state;
+		: state.messages;
+	const base = setMessages(
+		state,
+		placeBelowHistory({
+			messages: kept,
+			page: own,
+		}),
+	);
 	const next = upsertMessages({
 		state: base,
 		incoming: own,
@@ -813,7 +865,19 @@ export function applyActionResult(
 		case TimelineAction.Sent: {
 			// the socket's copy may have arrived first: then the unsent one goes
 			if (state.messages.some(({ id }) => id === result.messageId)) {
-				return removePending(state, result.sendId);
+				// a REST copy has no sendId: it takes the send's, by which failed ones are placed
+				const next = updateMessage(
+					removePending(state, result.sendId),
+					result.messageId,
+					(message) =>
+						message.sendId
+							? message
+							: {
+									...message,
+									sendId: result.sendId,
+								},
+				);
+				return setMessages(next, orderMessages(next.messages));
 			}
 			const pending = findPending(state, result.sendId);
 			return pending
