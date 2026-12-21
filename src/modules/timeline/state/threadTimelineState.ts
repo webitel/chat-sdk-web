@@ -26,40 +26,67 @@ import { toNumber } from '../utils/toNumber';
 const isPending = (message: ChatMessage) =>
 	message.status === 'sending' || message.status === 'failed';
 
-const bySeq = (a: ChatMessage, b: ChatMessage) => (a.seq ?? 0) - (b.seq ?? 0);
+type SequencedMessage = ChatMessage & {
+	readonly seq: number;
+};
 
-const byCreatedAt = (a: ChatMessage, b: ChatMessage) =>
-	a.createdAt - b.createdAt;
+const isSequenced = (message: ChatMessage): message is SequencedMessage =>
+	message.seq !== undefined;
+
+const bySeq = (earlier: SequencedMessage, later: SequencedMessage) =>
+	earlier.seq - later.seq;
+
+const byCreatedAt = (earlier: ChatMessage, later: ChatMessage) =>
+	earlier.createdAt - later.createdAt;
+
+/** whether `message` was shown above `failed` when it failed (`failedAfter`) */
+const wasAbove = ({
+	message,
+	failed,
+}: {
+	message: ChatMessage;
+	failed: ChatMessage;
+}) => {
+	const { failedAfter } = failed;
+	if (!failedAfter) return isSequenced(message);
+	if (message.sendId && failedAfter.sendIds.includes(message.sendId)) {
+		return true;
+	}
+	return (
+		isSequenced(message) &&
+		failedAfter.seq !== undefined &&
+		message.seq <= failedAfter.seq
+	);
+};
 
 /**
- * Oldest first by `seq`. A failed message without one (never accepted) keeps
- * its place in time among them: no `seq` will come to place it. Messages on
- * their way (sending, just sent) come last, in the order they were made.
+ * Oldest first by `seq`; messages on their way (sending, just sent) last, in
+ * the order this client made them. A failed message without a `seq` yet
+ * (rejected, or failed before its server copy came) stays below what it was
+ * shown below when it failed, and above what came since. No client time is
+ * compared with server time.
  */
 const orderMessages = (messages: readonly ChatMessage[]): ChatMessage[] => {
-	const sequenced = messages.filter(({ seq }) => seq !== undefined).sort(bySeq);
 	const unsequenced = messages
-		.filter(({ seq }) => seq === undefined)
+		.filter((message) => !isSequenced(message))
 		.sort(byCreatedAt);
-	const failed = unsequenced.filter(({ status }) => status === 'failed');
-	const onTheWay = unsequenced.filter(({ status }) => status !== 'failed');
-	const ordered: ChatMessage[] = [];
-	let failedPlaced = 0;
-	for (const message of sequenced) {
-		while (
-			failedPlaced < failed.length &&
-			failed[failedPlaced].createdAt < message.createdAt
-		) {
-			ordered.push(failed[failedPlaced]);
-			failedPlaced += 1;
-		}
-		ordered.push(message);
-	}
-	return [
-		...ordered,
-		...failed.slice(failedPlaced),
-		...onTheWay,
+	const ordered: ChatMessage[] = [
+		...messages.filter(isSequenced).sort(bySeq),
+		...unsequenced.filter(({ status }) => status !== 'failed'),
 	];
+	// in the order they were made: one shown above another failed first
+	for (const failed of unsequenced.filter(
+		({ status }) => status === 'failed',
+	)) {
+		const lastAbove = ordered.findLastIndex((message) =>
+			wasAbove({
+				message,
+				failed,
+			}),
+		);
+		ordered.splice(lastAbove + 1, 0, failed);
+	}
+	return ordered;
 };
 
 /**
@@ -192,7 +219,12 @@ const mergeServerMessage = ({
 }): ChatMessage => {
 	// the server has the message: it is no longer `sending`, and is `failed`
 	// only as `failedAfterCopy` says
-	const { status: _status, failure: _failure, ...rest } = existing;
+	const {
+		status: _status,
+		failure: _failure,
+		failedAfter: _failedAfter,
+		...rest
+	} = existing;
 	const outcome = failedAfterCopy({
 		existing,
 		incoming,
@@ -309,7 +341,37 @@ const removeMessage = (
 		state.messages.filter(({ id }) => id !== messageId),
 	);
 
-/** a message without a `seq` that fails leaves the bottom for its place in time */
+/**
+ * What `message` is shown below in `messages`: the newest `seq` and the
+ * caller's sends without one (on their way, or failed above it).
+ */
+const shownAbove = ({
+	messages,
+	message,
+}: {
+	messages: readonly ChatMessage[];
+	message: ChatMessage;
+}): NonNullable<ChatMessage['failedAfter']> => {
+	const above = messages.slice(0, messages.indexOf(message));
+	return {
+		seq: above.reduce<number | undefined>(
+			(newest, { seq }) => laterSeq(newest, seq),
+			undefined,
+		),
+		sendIds: above.flatMap(({ seq, sendId }) =>
+			seq === undefined && sendId
+				? [
+						sendId,
+					]
+				: [],
+		),
+	};
+};
+
+/**
+ * A message fails. One without a `seq` yet (rejected, or failed before its
+ * server copy came) keeps the place it failed at: `failedAfter`.
+ */
 const markFailed = ({
 	state,
 	messageId,
@@ -323,6 +385,14 @@ const markFailed = ({
 		...message,
 		status: 'failed',
 		failure,
+		// a repeated failure (one per member) keeps the first place
+		...(!isSequenced(message) &&
+			!message.failedAfter && {
+				failedAfter: shownAbove({
+					messages: state.messages,
+					message,
+				}),
+			}),
 	}));
 	return next === state
 		? state

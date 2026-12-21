@@ -155,4 +155,13 @@ export interface ChatMessage {
 	readonly status?: ChatMessageStatus;
 	/** why the message failed; set only together with `status: 'failed'` */
 	readonly failure?: ChatMessageFailure;
+	/**
+	 * What a failed message without a `seq` yet was shown below when it
+	 * failed, so it stays there: messages up to `seq`, and the caller's
+	 * earlier sends by `sendId`. Set by the timeline.
+	 */
+	readonly failedAfter?: {
+		readonly seq?: number;
+		readonly sendIds: readonly string[];
+	};
 }

@@ -391,7 +391,6 @@ describe('createThreadTimeline', () => {
 	});
 
 	it('keeps a failed send in its place as newer messages arrive, and its retry goes where the server puts it', async () => {
-		vi.spyOn(Date, 'now').mockReturnValue(1500);
 		const { timeline, sendMessage, socket } = setup([
 			restMessage('m-1', 1),
 		]);

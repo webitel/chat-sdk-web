@@ -31,7 +31,7 @@ export interface ThreadMemberReadState {
  */
 export interface ThreadTimelineState {
 	readonly threadId: string;
-	/** oldest first, by `seq`; a failed one without a `seq` by `createdAt` among them; ones on their way come last */
+	/** oldest first, by `seq`; ones on their way last; a failed one without a `seq` yet where it failed */
 	readonly messages: readonly ChatMessage[];
 	/** by member id */
 	readonly readStates: Readonly<Record<string, ThreadMemberReadState>>;
