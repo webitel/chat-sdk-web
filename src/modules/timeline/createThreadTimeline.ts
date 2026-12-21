@@ -303,8 +303,11 @@ export function createThreadTimeline({
 	 * or without `self`.
 	 */
 	const readPosition = () => {
-		// own messages are told apart by `self` alone then; without it, not at all
-		if (!selfMemberId) return self ? markedReadSeq || undefined : undefined;
+		if (!selfMemberId) {
+			// own messages are told apart by `self` alone then; without it, not at all
+			if (!self || !markedReadSeq) return undefined;
+			return markedReadSeq;
+		}
 		const serverSeq = state.readStates[selfMemberId]?.readUpToSeq;
 		if (serverSeq === undefined && !markedReadSeq) return undefined;
 		return Math.max(serverSeq ?? 0, markedReadSeq);
@@ -344,19 +347,29 @@ export function createThreadTimeline({
 	const anchorHeld = () => anchoringLoad === loadRequest;
 
 	/**
+	 * At the bottom, what is shown counts as seen, once a `load()` has set the
+	 * divider from its pages.
+	 */
+	const markShownSeen = () => {
+		if (!atBottom || anchorHeld()) return;
+		seenSeq = Math.max(seenSeq, newestSent()?.seq ?? 0);
+	};
+
+	/**
 	 * `unreadCount` from the read position, and `unreadFromId` when `anchor`
 	 * and none is set: the first unread message after `seenSeq`, or with
 	 * `fromOldestShown` the oldest message shown (the first unread one was not
-	 * reached). At the bottom, what is shown counts as seen, once a `load()`
-	 * has set the divider from its pages. Returns whether either changed.
+	 * reached). Returns whether either changed.
 	 */
 	const updateUnread = ({
-		anchor = !atBottom && !anchorHeld(),
+		anchor,
 		fromOldestShown = false,
 	}: {
+		/** by default as a live message: away from the bottom, outside a load */
 		anchor?: boolean;
 		fromOldestShown?: boolean;
 	} = {}) => {
+		const shouldAnchor = anchor ?? (!atBottom && !anchorHeld());
 		const previousCount = unreadCount;
 		const previousFromId = unreadFromId;
 		const readUpToSeq = readPosition();
@@ -369,14 +382,14 @@ export function createThreadTimeline({
 						readUpToSeq,
 					});
 		unreadCount = unread.length;
-		if (anchor && unreadFromId === undefined) {
-			const first = unread.find(({ seq = 0 }) => seq > seenSeq);
-			unreadFromId =
-				first && fromOldestShown ? (oldestSent()?.id ?? first.id) : first?.id;
+		if (shouldAnchor && unreadFromId === undefined) {
+			const firstUnread = unread.find(({ seq = 0 }) => seq > seenSeq);
+			if (firstUnread) {
+				const oldestShown = fromOldestShown ? oldestSent() : undefined;
+				unreadFromId = (oldestShown ?? firstUnread).id;
+			}
 		}
-		if (atBottom && !anchorHeld()) {
-			seenSeq = Math.max(seenSeq, newestSent()?.seq ?? 0);
-		}
+		markShownSeen();
 		return unreadCount !== previousCount || unreadFromId !== previousFromId;
 	};
 
