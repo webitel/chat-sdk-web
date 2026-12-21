@@ -749,6 +749,78 @@ describe('own actions', () => {
 		).toBe('failed');
 	});
 
+	it('a failed send keeps its place in time as newer messages arrive; a sending one stays last', () => {
+		const send = ({
+			sendId,
+			createdAt,
+		}: {
+			sendId: string;
+			createdAt: number;
+		}) => ({
+			action: 'send' as const,
+			message: pending(sendId, {
+				createdAt,
+			}),
+		});
+		let state = applyActionResult(
+			withHistory(chat('m-1', 1)),
+			send({
+				sendId: 'local-1',
+				createdAt: 1500,
+			}),
+		);
+		state = applyActionResult(
+			state,
+			send({
+				sendId: 'local-2',
+				createdAt: 1600,
+			}),
+		);
+		state = applyActionResult(state, {
+			action: 'sendFailed',
+			sendId: 'local-1',
+		});
+		state = applySocketEvent(state, {
+			name: ChatsSocketMessage.ThreadMessage,
+			payload: socketMessage('m-2', 2),
+		});
+
+		expect(ids(state)).toEqual([
+			'm-1',
+			'local-1',
+			'm-2',
+			'local-2',
+		]);
+	});
+
+	it('a send that fails after newer messages arrived moves to its place in time', () => {
+		let state = applyActionResult(withHistory(chat('m-1', 1)), {
+			action: 'send',
+			message: pending('local-1', {
+				createdAt: 1500,
+			}),
+		});
+		state = applySocketEvent(state, {
+			name: ChatsSocketMessage.ThreadMessage,
+			payload: socketMessage('m-2', 2),
+		});
+		expect(ids(state)).toEqual([
+			'm-1',
+			'm-2',
+			'local-1',
+		]);
+
+		state = applyActionResult(state, {
+			action: 'sendFailed',
+			sendId: 'local-1',
+		});
+		expect(ids(state)).toEqual([
+			'm-1',
+			'local-1',
+			'm-2',
+		]);
+	});
+
 	it("an upload gives the unsent message its files' storage ids, kept once confirmed", () => {
 		const sending = applyActionResult(createTimelineState('t-1'), {
 			action: 'send',

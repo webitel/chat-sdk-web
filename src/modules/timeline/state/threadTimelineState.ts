@@ -26,12 +26,40 @@ import { toNumber } from '../utils/toNumber';
 const isPending = (message: ChatMessage) =>
 	message.status === 'sending' || message.status === 'failed';
 
-/** oldest first by `seq`; unsent messages last, in the order they were made */
-const compareMessages = (a: ChatMessage, b: ChatMessage) => {
-	if (a.seq !== undefined && b.seq !== undefined) return a.seq - b.seq;
-	if (a.seq !== undefined) return -1;
-	if (b.seq !== undefined) return 1;
-	return a.createdAt - b.createdAt;
+const bySeq = (a: ChatMessage, b: ChatMessage) => (a.seq ?? 0) - (b.seq ?? 0);
+
+const byCreatedAt = (a: ChatMessage, b: ChatMessage) =>
+	a.createdAt - b.createdAt;
+
+/**
+ * Oldest first by `seq`. A failed message without one (never accepted) keeps
+ * its place in time among them: no `seq` will come to place it. Messages on
+ * their way (sending, just sent) come last, in the order they were made.
+ */
+const orderMessages = (messages: readonly ChatMessage[]): ChatMessage[] => {
+	const sequenced = messages.filter(({ seq }) => seq !== undefined).sort(bySeq);
+	const unsequenced = messages
+		.filter(({ seq }) => seq === undefined)
+		.sort(byCreatedAt);
+	const failed = unsequenced.filter(({ status }) => status === 'failed');
+	const onTheWay = unsequenced.filter(({ status }) => status !== 'failed');
+	const ordered: ChatMessage[] = [];
+	let failedPlaced = 0;
+	for (const message of sequenced) {
+		while (
+			failedPlaced < failed.length &&
+			failed[failedPlaced].createdAt < message.createdAt
+		) {
+			ordered.push(failed[failedPlaced]);
+			failedPlaced += 1;
+		}
+		ordered.push(message);
+	}
+	return [
+		...ordered,
+		...failed.slice(failedPlaced),
+		...onTheWay,
+	];
 };
 
 /**
@@ -248,8 +276,7 @@ const upsertMessages = ({
 		reorder ||= merged.seq !== shown.seq;
 		messages[index] = merged;
 	}
-	if (reorder) messages.sort(compareMessages);
-	return setMessages(state, messages);
+	return setMessages(state, reorder ? orderMessages(messages) : messages);
 };
 
 const updateMessage = (
@@ -281,6 +308,26 @@ const removeMessage = (
 		state,
 		state.messages.filter(({ id }) => id !== messageId),
 	);
+
+/** a message without a `seq` that fails leaves the bottom for its place in time */
+const markFailed = ({
+	state,
+	messageId,
+	failure,
+}: {
+	state: ThreadTimelineState;
+	messageId: string;
+	failure: ChatMessage['failure'];
+}): ThreadTimelineState => {
+	const next = updateMessage(state, messageId, (message) => ({
+		...message,
+		status: 'failed',
+		failure,
+	}));
+	return next === state
+		? state
+		: setMessages(next, orderMessages(next.messages));
+};
 
 /**
  * The pressed button replaces an earlier one. The same button again keeps
@@ -541,11 +588,11 @@ export function applySocketEvent(
 			if (status === 'failed') {
 				// the newest member's reason replaces an earlier one
 				return messageId
-					? updateMessage(state, messageId, (message) => ({
-							...message,
-							status: 'failed',
+					? markFailed({
+							state,
+							messageId,
 							failure: toMessageFailure(error),
-						}))
+						})
 					: state;
 			}
 			return setReadState(
@@ -711,13 +758,13 @@ export function applyActionResult(
 		case TimelineAction.SendFailed: {
 			const pending = findPending(state, result.sendId);
 			return pending
-				? updateMessage(state, pending.id, (message) => ({
-						...message,
-						status: 'failed',
+				? markFailed({
+						state,
+						messageId: pending.id,
 						failure: result.failure ?? {
 							code: ChatMessageFailureCode.SendFailed,
 						},
-					}))
+					})
 				: state;
 		}
 		case TimelineAction.SendAborted:
