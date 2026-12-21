@@ -111,7 +111,7 @@ Everything besides the two configs is optional.
 
 | Option                   | Default | What it does                                                                                                                                                 |
 | ------------------------ | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `socketConfig`           | —       | `createSocketConfig({ baseUrl, accessToken })`. `accessToken` is a string, a getter, or an async getter.                                                     |
+| `socketConfig`           | —       | `createSocketConfig({ baseUrl, accessToken })`. `baseUrl` is a `ws(s)` URL or a path (`/im/ws`) on the page's host; `http(s)` opens as `ws(s)`. `accessToken` is a string, a getter, or an async getter. |
 | `serviceConfig`          | —       | `createServiceConfig(...)`; used to turn socket payloads into SDK entities (`ISocketMessage`, `IThread`).                                                    |
 | `reconnect`              | on      | `false` turns automatic reconnect off. `{ initialDelay, maxDelay }` tunes the backoff (ms). A delay that is not a positive number falls back to its default. |
 | `reconnect.initialDelay` | `1000`  | Wait before the first retry after a drop.                                                                                                                    |
@@ -348,7 +348,7 @@ stop();
 | `socket connect superseded`   | Another `connect()` / `reconnect()` replaced this attempt.                     |
 | `browser went offline`        | `followBrowserNetwork` saw the browser go offline.                             |
 | _(your getter's error)_       | The `accessToken` getter threw or rejected.                                    |
-| `Invalid URL` (`TypeError`)   | `socketConfig.baseUrl` is not a valid URL. Not retried.                        |
+| `Invalid URL` (`TypeError`)   | `socketConfig.baseUrl` is not a URL, or is a path with no page to resolve it against. Not retried. |
 
 With reconnect on, a rejected call is not the end: the client keeps retrying.
 Server-side errors arrive as `ChatsSocketMessage.Error` messages, as do frames
