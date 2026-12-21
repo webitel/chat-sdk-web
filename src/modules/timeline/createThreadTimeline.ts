@@ -50,9 +50,9 @@ export interface ThreadTimelineSnapshot extends ThreadTimelineState {
 	readonly selfMemberId?: string;
 	/**
 	 * The first unread incoming message: where a "New messages" divider goes.
-	 * Set by `load()`, or by a message that arrives while the view is not at
-	 * the bottom (`setAtBottom`); stays put when the thread is read, until
-	 * `dismissUnread()`.
+	 * Set by the first `load()`, or by a message that arrives (or a reload
+	 * shows) while the view is not at the bottom (`setAtBottom`); stays put
+	 * when the thread is read, until `dismissUnread()`.
 	 */
 	readonly unreadFromId?: string;
 	/**
@@ -265,6 +265,8 @@ export function createThreadTimeline({
 	let seenSeq = 0;
 	/** the `load()` that sets `unreadFromId` itself once its pages are in */
 	let anchoringLoad = 0;
+	/** the first `load()` succeeded: later ones are reloads (catch-up), not an open */
+	let loadedOnce = false;
 
 	const publish = () => {
 		const next: ThreadTimelineSnapshot = {
@@ -296,24 +298,34 @@ export function createThreadTimeline({
 
 	/**
 	 * The caller's read position: theirs on the server or what this timeline
-	 * marked, whichever is newer. Unknown without their member id (their own
-	 * messages cannot be told apart) or with neither position.
+	 * marked, whichever is newer; without their member id (not a member when
+	 * the timeline was made), what this timeline marked. Unknown with neither,
+	 * or without `self`.
 	 */
 	const readPosition = () => {
-		if (!selfMemberId) return undefined;
+		// own messages are told apart by `self` alone then; without it, not at all
+		if (!selfMemberId) return self ? markedReadSeq || undefined : undefined;
 		const serverSeq = state.readStates[selfMemberId]?.readUpToSeq;
 		if (serverSeq === undefined && !markedReadSeq) return undefined;
 		return Math.max(serverSeq ?? 0, markedReadSeq);
 	};
 
 	/**
+	 * Whether the `load()` ending now sets `unreadFromId`: the first one
+	 * always (the thread opens), a reload only away from the bottom, as a
+	 * live message would.
+	 */
+	const loadAnchors = () => !loadedOnce || !atBottom;
+
+	/**
 	 * An unread message may be older than the oldest shown: `load()` pages
-	 * back for it while there is no `unreadFromId` yet.
+	 * back for it while there is no `unreadFromId` yet and it would set one.
 	 */
 	const unreadBeforeShown = () => {
 		const readUpToSeq = readPosition();
 		const oldestSeq = oldestSent()?.seq;
 		if (
+			!loadAnchors() ||
 			readUpToSeq === undefined ||
 			oldestSeq === undefined ||
 			unreadFromId !== undefined ||
@@ -456,9 +468,9 @@ export function createThreadTimeline({
 
 	/**
 	 * The newest page, then older ones (at most `UNREAD_PAGES_BACK`) until the
-	 * first unread message is shown; `unreadFromId` is set once they are in,
-	 * on the oldest message shown when it was not reached. One `loading`
-	 * throughout.
+	 * first unread message is shown; `unreadFromId` is set once they are in
+	 * (`loadAnchors`), on the oldest message shown when it was not reached.
+	 * One `loading` throughout.
 	 */
 	const load = async () => {
 		if (disposed) return;
@@ -494,9 +506,10 @@ export function createThreadTimeline({
 		anchoringLoad = 0;
 		if (shown) {
 			updateUnread({
-				anchor: true,
+				anchor: loadAnchors(),
 				fromOldestShown: unreadBeforeShown(),
 			});
+			loadedOnce = true;
 		}
 		// still loading: this publishes
 		setLoading(false, failure);

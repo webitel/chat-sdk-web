@@ -4,7 +4,7 @@
 
 ### New features
 
-- ADDED `unreadFromId` and `unreadCount` on the timeline snapshot — the first unread incoming message (where a "New messages" divider goes; kept when the thread is read) and how many incoming messages are after the caller's read position. `load()` pages back up to 3 pages to reach the first unread message
+- ADDED `unreadFromId` and `unreadCount` on the timeline snapshot — the first unread incoming message (where a "New messages" divider goes; kept when the thread is read) and how many incoming messages are after the caller's read position (what this timeline marked, when the caller was no member yet). The first `load()` pages back up to 3 pages to reach the first unread message; a reload marks only away from the bottom
 - ADDED `timeline.setAtBottom(atBottom)` — whether the newest messages are in view (`false` until the view says so); while at the bottom, arriving messages never set `unreadFromId`
 - ADDED `timeline.dismissUnread()` — clears `unreadFromId`; it comes back only for messages that arrive later
 

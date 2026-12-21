@@ -151,7 +151,9 @@ An incoming message is one from another member: not the caller's
 (`isOwnMessage`, as `getMessageDelivery` tells `mine`), not a system notice,
 not a tombstone. It is unread when its `seq` is after the caller's read
 position: the newer of theirs in `readStates` and what this timeline sent
-with `markRead()`. Without `self` matching a member, or with neither
+with `markRead()`. When `self` matched no member (the caller joined after the
+timeline was made), only what this timeline sent counts, and own messages
+are told apart by `self`'s contact. Without `self`, or with neither
 position, the position is unknown: no divider, `unreadCount` 0.
 (`GET /v1/threads/{id}` does not send `read_states` yet, so on open the
 position is usually unknown until the first `markRead()`.)
@@ -163,19 +165,21 @@ position is usually unknown until the first `markRead()`.)
 - `unreadFromId`: the first unread incoming message, where a "New messages"
   divider goes. Once set it stays, through `markRead()` too, until
   `dismissUnread()`. It is set:
-  - by `load()`, when an incoming message is unread. When the read position
-    is older than the page, `load()` fetches up to 3 older pages (one
+  - by the first `load()`, when an incoming message is unread. When the read
+    position is older than the page, it fetches up to 3 older pages (one
     `loading` throughout) to reach it; still not reached, the divider goes
     on the oldest message shown;
   - while the view is not at the bottom, by the first unread incoming
-    message that arrives or is already shown.
+    message that arrives or is already shown, a later `load()` (catch-up's
+    reload after a reconnect) included.
 
 `setAtBottom(atBottom)` tells the timeline whether the newest messages are
 in view. It starts `false`: a timeline kept while its chat has no view on
 screen (listed, minimised) sets the divider for what arrives meanwhile.
 Call `setAtBottom(true)` once the view settles at the bottom, `false` when
 the user scrolls up or the view goes. While at the bottom, arriving messages
-count as seen and never set the divider, not even after scrolling away.
+and what a reload shows count as seen and never set the divider, not even
+after scrolling away.
 
 `dismissUnread()` clears `unreadFromId` (the user typed, left, or saw it).
 It comes back only for messages that arrive later, never for those already

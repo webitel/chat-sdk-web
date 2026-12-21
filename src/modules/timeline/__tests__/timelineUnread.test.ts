@@ -61,18 +61,21 @@ const clientMessages = ({ from, to }: { from: number; to: number }) =>
 			}),
 	);
 
-/** the server's history: newest first, paged by the oldest message's id */
+/**
+ * The server's history: newest first, paged by the oldest message's id. Read
+ * on every fetch, so a test can add to `history` for a reload.
+ */
 const fakeHistory = ({
 	history,
 	pageSize,
 }: {
 	history: MessageModel[];
 	pageSize: number;
-}) => {
-	const newestFirst = [
-		...history,
-	].sort((left, right) => Number(right.seq) - Number(left.seq));
-	return vi.fn(async ({ cursorId }: { cursorId?: string }) => {
+}) =>
+	vi.fn(async ({ cursorId }: { cursorId?: string }) => {
+		const newestFirst = [
+			...history,
+		].sort((left, right) => Number(right.seq) - Number(left.seq));
 		const start = cursorId
 			? newestFirst.findIndex(({ id }) => id === cursorId) + 1
 			: 0;
@@ -86,18 +89,20 @@ const fakeHistory = ({
 			}),
 		};
 	});
-};
 
 const setup = ({
 	history = [],
 	readUpToSeq,
 	pageSize = 50,
 	withSelf = true,
+	selfIsMember = true,
 }: {
 	history?: MessageModel[];
 	readUpToSeq?: number;
 	pageSize?: number;
 	withSelf?: boolean;
+	/** false: the caller joined after the timeline was made (no `selfMemberId`) */
+	selfIsMember?: boolean;
 }) => {
 	const socket = createFakeSocketClient();
 	const fetchMessageHistory = fakeHistory({
@@ -114,13 +119,17 @@ const setup = ({
 			markRead,
 			sendMessage,
 			members: [
-				{
-					id: ME,
-					contact: {
-						id: 'c-me',
-						sub: `sub-${ME}`,
-					},
-				},
+				...(selfIsMember
+					? [
+							{
+								id: ME,
+								contact: {
+									id: 'c-me',
+									sub: `sub-${ME}`,
+								},
+							},
+						]
+					: []),
 				{
 					id: CLIENT,
 					contact: {
@@ -144,6 +153,7 @@ const setup = ({
 		...(withSelf && {
 			self: {
 				id: 'c-me',
+				sub: `sub-${ME}`,
 			},
 		}),
 	});
@@ -268,7 +278,7 @@ describe('createThreadTimeline: unread messages', () => {
 	});
 
 	it('guesses nothing without the caller, even with read positions', async () => {
-		const { timeline } = setup({
+		const { timeline, arrive } = setup({
 			history: clientMessages({
 				from: 1,
 				to: 4,
@@ -278,6 +288,11 @@ describe('createThreadTimeline: unread messages', () => {
 		});
 
 		await timeline.load();
+		await timeline.markRead();
+		arrive({
+			id: 'm-5',
+			seq: 5,
+		});
 
 		expect(
 			unread({
@@ -680,5 +695,133 @@ describe('createThreadTimeline: unread messages', () => {
 		timeline.setAtBottom(true);
 
 		expect(timeline.getSnapshot()).toBe(before);
+	});
+
+	describe('reloads (catch-up)', () => {
+		/** at the bottom or not, two client messages come during a socket gap, then a resync reloads */
+		const reloadAfterGap = async ({ atBottom }: { atBottom: boolean }) => {
+			const history = clientMessages({
+				from: 1,
+				to: 2,
+			});
+			const { timeline, socket, fetchMessageHistory } = setup({
+				history,
+				readUpToSeq: 2,
+			});
+			await timeline.load();
+			timeline.setAtBottom(atBottom);
+			history.push(
+				...clientMessages({
+					from: 3,
+					to: 4,
+				}),
+			);
+
+			socket.emit(ChatsSocketMessage.Resync, {});
+			await vi.waitFor(() => {
+				expect(fetchMessageHistory).toHaveBeenCalledTimes(2);
+				expect(timeline.getSnapshot().loading).toBe(false);
+			});
+			return timeline;
+		};
+
+		it('does not mark what a reload shows at the bottom, not even after scrolling away', async () => {
+			const timeline = await reloadAfterGap({
+				atBottom: true,
+			});
+
+			expect(
+				unread({
+					timeline,
+				}),
+			).toEqual({
+				unreadFromId: undefined,
+				unreadCount: 2,
+			});
+			timeline.setAtBottom(false);
+			expect(timeline.getSnapshot().unreadFromId).toBeUndefined();
+		});
+
+		it('marks the first message a reload shows away from the bottom', async () => {
+			const timeline = await reloadAfterGap({
+				atBottom: false,
+			});
+
+			expect(
+				unread({
+					timeline,
+				}),
+			).toEqual({
+				unreadFromId: 'm-3',
+				unreadCount: 2,
+			});
+		});
+	});
+
+	describe('the caller joined after the timeline was made', () => {
+		it('counts from what this timeline marked read, and tells own messages by contact', async () => {
+			const { timeline, markRead, arrive } = setup({
+				history: clientMessages({
+					from: 1,
+					to: 2,
+				}),
+				selfIsMember: false,
+			});
+			await timeline.load();
+			expect(timeline.getSnapshot().selfMemberId).toBeUndefined();
+			expect(timeline.getSnapshot().unreadCount).toBe(0);
+
+			await timeline.markRead();
+			expect(markRead).toHaveBeenCalledWith({
+				id: 'm-2',
+			});
+			timeline.setAtBottom(true);
+			timeline.setAtBottom(false);
+			for (const seq of [
+				3,
+				4,
+				5,
+			]) {
+				arrive({
+					id: `m-${seq}`,
+					seq,
+				});
+			}
+			arrive({
+				id: 'm-6',
+				seq: 6,
+				sender: ME,
+			});
+
+			expect(
+				unread({
+					timeline,
+				}),
+			).toEqual({
+				unreadFromId: 'm-3',
+				unreadCount: 3,
+			});
+		});
+
+		it('guesses nothing before it marked anything', async () => {
+			const { timeline } = setup({
+				history: clientMessages({
+					from: 1,
+					to: 4,
+				}),
+				selfIsMember: false,
+			});
+
+			await timeline.load();
+
+			expect(
+				unread({
+					timeline,
+				}),
+			).toEqual({
+				unreadFromId: undefined,
+				unreadCount: 0,
+			});
+		});
 	});
 });
