@@ -43,6 +43,7 @@ one: safe for `===` checks and memoised rendering.
 | `hasOlder` | there may be history before the first message |
 | `loading` / `error` | a history page is loading / the last load failed |
 | `selfMemberId` | the caller's member id, when the `self` option matched a member |
+| `unreadFromId` / `unreadCount` | where a "New messages" divider goes, and how many messages are unread: [Unread messages](#unread-messages) |
 
 A `ChatMessage` is plain read-only data, the same shape whether it came from
 history or the socket: `createdAt`, `editedAt` and `seq` are numbers (Unix
@@ -143,6 +144,42 @@ It reads `readStates`, which the timeline keeps from the thread's read states,
 `MessageStatus` and catch-up; it works on your own store's state too, with
 the caller's member id as `selfMemberId`. Why it is a function and not a
 field of the message: [ADR 8](adr/0008-delivery-status-derived-not-stored.md).
+
+### Unread messages
+
+An incoming message is one from another member: not the caller's
+(`isOwnMessage`, as `getMessageDelivery` tells `mine`), not a system notice,
+not a tombstone. It is unread when its `seq` is after the caller's read
+position: the newer of theirs in `readStates` and what this timeline sent
+with `markRead()`. Without `self` matching a member, or with neither
+position, the position is unknown: no divider, `unreadCount` 0.
+(`GET /v1/threads/{id}` does not send `read_states` yet, so on open the
+position is usually unknown until the first `markRead()`.)
+
+- `unreadCount`: the incoming messages shown after the read position. It
+  drops as soon as `markRead()` is called, before the server answers, and
+  when the caller reads elsewhere (`MessageStatus`). For a scroll-to-bottom
+  badge.
+- `unreadFromId`: the first unread incoming message, where a "New messages"
+  divider goes. Once set it stays, through `markRead()` too, until
+  `dismissUnread()`. It is set:
+  - by `load()`, when an incoming message is unread. When the read position
+    is older than the page, `load()` fetches up to 3 older pages (one
+    `loading` throughout) to reach it; still not reached, the divider goes
+    on the oldest message shown;
+  - while the view is not at the bottom, by the first unread incoming
+    message that arrives or is already shown.
+
+`setAtBottom(atBottom)` tells the timeline whether the newest messages are
+in view. It starts `false`: a timeline kept while its chat has no view on
+screen (listed, minimised) sets the divider for what arrives meanwhile.
+Call `setAtBottom(true)` once the view settles at the bottom, `false` when
+the user scrolls up or the view goes. While at the bottom, arriving messages
+count as seen and never set the divider, not even after scrolling away.
+
+`dismissUnread()` clears `unreadFromId` (the user typed, left, or saw it).
+It comes back only for messages that arrive later, never for those already
+shown, a reload included.
 
 ### Can it be retried
 
@@ -255,7 +292,7 @@ const { status } = getMessageDelivery(
 
 | Method | What happens |
 | --- | --- |
-| `load()` | the newest page, replacing what is shown (unsent messages stay) |
+| `load()` | the newest page, replacing what is shown (unsent messages stay); older pages too when the first unread message is before it ([Unread messages](#unread-messages)) |
 | `loadOlder()` | the page before the oldest message; nothing when `hasOlder` is false |
 | `send(params, upload?)` | shown at once as `sending`, swapped for the server's message by `sendId`, or marked `failed`: by the time the promise rejects, the message is on screen as `failed`, so a UI may clear its draft. `replyToMessageId` makes it a reply, shown quoting the message on screen. `upload` (`{ onProgress?, onUploaded?, signal? }`) reports the files' progress and storage ids and aborts them; an aborted send is removed, not `failed` ([messages](messages.md#sending)). Once the files are uploaded, the message's `images[].id` / `documents[].id` are their storage ids |
 | `sendLocation(params)` / `sendContact(params)` | a location or a contact card, shown at once like `send` |
@@ -264,6 +301,7 @@ const { status } = getMessageDelivery(
 | `edit(id, body)` / `delete(id)` / `react(id, emoji)` | through the API; the result shows from the response, even if the socket never echoes the caller's own action. `react(id, '')` clears. `delete` is best-effort: a message the server skipped (not in `deletedIds`) stays, and the promise still resolves |
 | `answerInteractive(id, { buttonCode, callbackData? })` | presses a button of an interactive message; shown as its `interactiveAnswer` |
 | `markRead()` | reads the thread up to its newest message. Sends nothing when the caller's read position already has it (the thread's `readStates`, with `self`, or what this timeline sent, even if that request failed), so it is safe to call on every render or focus. A failed read is not sent again: the next newer message is |
+| `setAtBottom(atBottom)` / `dismissUnread()` | the view's position and the divider's dismissal: [Unread messages](#unread-messages) |
 | `catchUp(cursor?)` | `fetchUpdates` from the last cursor seen, merged in; a full reload when the server says `resync`, when there is no cursor yet, or when `fetchUpdates` fails. Runs by itself on `Resync` and after the socket reconnects |
 | `dispose()` | stops listening to the socket; later events change nothing. Revokes the object URLs of files still shown from this client's sends |
 
