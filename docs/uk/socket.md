@@ -72,23 +72,23 @@ await socket.disconnect();
 camelCase; названі нижче типи експортуються з кореня пакета (`Connected`,
 `Disconnected` та `Error` — звичайні об'єкти).
 
-| `ChatsSocketMessage`            | Дані                                                             | Що означає                                                                                                                  | Що робити                                                                                                                                                                                                                                                                                        |
-| ------------------------------- | ---------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `Connected`                     | `{ ok, connectionId, serverVersion, updatesCursor? }`            | Сервер прийняв сокет.                                                                                                       | `updatesCursor` збігається зі збереженим вами: нічого не пропущено; інакше надолужте через `fetchUpdates(savedCursor)` ([оновлення](updates.md)).                                                                                                                                                |
-| `Disconnected`                  | `{ code, reason, status }`                                       | Сервер зараз закриє сокет.                                                                                                  | Зазвичай нічого: клієнт перепідключається сам, якщо його не створено з `reconnect: false`. Він повторює спроби за будь-якого `status`: за `UNAUTHORIZED` переконайтеся, що гетер токена повертає свіжий токен; за `FORBIDDEN` / `EVICTED` викличте `disconnect()`, якщо цю сесію слід припинити. |
-| `Resync`                        | `SocketResyncEventPayload`                                       | Живі події цього з'єднання було втрачено.                                                                                   | Надолужте через `fetchUpdates(cursor)` (якщо курсора немає — зі збереженим вами); див. [оновлення](updates.md).                                                                                                                                                                                  |
-| `ThreadMessage`                 | `ISocketMessage`                                                 | Нове повідомлення у формі сокета: `createdAt` в Unix ms, `type` як `text` / `image` / ….                                    | Додайте його до його треду. Історія повертає `IMessage`: `toChatMessage` зводить обидва до однієї форми ([таймлайн](timeline.md)).                                                                                                                                                               |
-| `MessageEdited`                 | `SocketMessageEditedEventPayload`                                | Змінився вміст повідомлення.                                                                                                | Замініть вміст повідомлення з цим `id`; старішу `version` ігноруйте.                                                                                                                                                                                                                             |
-| `MessageDeleted`                | `SocketMessageDeletedEventPayload`                               | Повідомлення видалено.                                                                                                      | Приберіть повідомлення з цим `id`. Якщо є `replacedBy`, невдале повідомлення замінила його повторна спроба: приберіть його без заглушки.                                                                                                                                                         |
-| `MessageStatus`                 | `SocketMessageStatusEventPayload`                                | Повідомлення `delivered` / `read` до `upToSeq`, або `messageId` має стан `failed`.                                          | Оновіть статус цих повідомлень.                                                                                                                                                                                                                                                                  |
-| `MessageReaction`               | `SocketMessageReactionEventPayload`                              | Змінилися реакції на повідомлення.                                                                                          | Замініть усю панель реакцій; `[]` означає, що їх не лишилося.                                                                                                                                                                                                                                    |
-| `Typing`                        | `SocketTypingEventPayload`                                       | Хтось набирає текст.                                                                                                        | Покажіть «…набирає текст», сховайте через `timeoutMs`.                                                                                                                                                                                                                                           |
-| `ThreadCreated`                 | `ISocketThread`                                                  | Створено тред, у якому є користувач, у формі сокета: `createdAt` в Unix ms, `members` як піри.                              | Додайте його до списку тредів; завантажте його заради `lastMsg`, `unreadCount` та решти.                                                                                                                                                                                                         |
-| `MemberAdded` / `MemberLeft`    | `SocketMemberAddedEventPayload` / `SocketMemberLeftEventPayload` | Учасник приєднався до треду або залишив його; подію отримує кожен учасник. `contactId` — хто, `action` — `joined` / `left`. | Коли `contactId` — це сам користувач: додайте тред до списку або приберіть із нього. Інакше оновіть учасників треду.                                                                                                                                                                             |
-| `ThreadTagsChanged`             | `SocketThreadTagsChangedEventPayload`                            | Змінилися власні теги користувача на треді (наприклад, відкладання).                                                        | Замініть теги, які тримаєте; `[]` означає, що їх немає.                                                                                                                                                                                                                                          |
-| `InteractiveCallback`           | `SocketInteractiveCallbackEventPayload`                          | Учасник натиснув інтерактивну кнопку.                                                                                       | —                                                                                                                                                                                                                                                                                                |
-| `VariableSet` / `VariableFlush` | `SocketVariablesEventPayload`                                    | Змінні треду задано або видалено. Назви збережено як надіслано.                                                             | Сервер не каже, який це тред: завантажте змінні, які показуєте, повторно.                                                                                                                                                                                                                        |
-| `Error`                         | `{ code, message, details }`                                     | Помилка сервера або фрейм, який SDK не зміг розібрати чи не знає (`code: -1`).                                              | За `code: -1` дивіться `details.cause`; `Unknown event:` означає, що треба оновити SDK.                                                                                                                                                                                                          |
+| `ChatsSocketMessage` | Дані | Що означає | Що робити |
+| --- | --- | --- | --- |
+| `Connected` | `{ ok, connectionId, serverVersion, updatesCursor? }` | Сервер прийняв сокет. | `updatesCursor` збігається зі збереженим вами: нічого не пропущено; інакше надолужте через `fetchUpdates(savedCursor)` ([оновлення](updates.md)). |
+| `Disconnected` | `{ code, reason, status }` | Сервер зараз закриє сокет. | Зазвичай нічого: клієнт перепідключається сам, якщо його не створено з `reconnect: false`. Він повторює спроби за будь-якого `status`: за `UNAUTHORIZED` переконайтеся, що гетер токена повертає свіжий токен; за `FORBIDDEN` / `EVICTED` викличте `disconnect()`, якщо цю сесію слід припинити. |
+| `Resync` | `SocketResyncEventPayload` | Живі події цього з'єднання було втрачено. | Надолужте через `fetchUpdates(cursor)` (якщо курсора немає — зі збереженим вами); див. [оновлення](updates.md). |
+| `ThreadMessage` | `ISocketMessage` | Нове повідомлення у формі сокета: `createdAt` в Unix ms, `type` як `text` / `image` / …. | Додайте його до його треду. Історія повертає `IMessage`: `toChatMessage` зводить обидва до однієї форми ([таймлайн](timeline.md)). |
+| `MessageEdited` | `SocketMessageEditedEventPayload` | Змінився вміст повідомлення. | Замініть вміст повідомлення з цим `id`; старішу `version` ігноруйте. |
+| `MessageDeleted` | `SocketMessageDeletedEventPayload` | Повідомлення видалено. | Приберіть повідомлення з цим `id`. Якщо є `replacedBy`, невдале повідомлення замінила його повторна спроба: приберіть його без заглушки. |
+| `MessageStatus` | `SocketMessageStatusEventPayload` | Повідомлення `delivered` / `read` до `upToSeq`, або `messageId` має стан `failed`. | Оновіть статус цих повідомлень. |
+| `MessageReaction` | `SocketMessageReactionEventPayload` | Змінилися реакції на повідомлення. | Замініть усю панель реакцій; `[]` означає, що їх не лишилося. |
+| `Typing` | `SocketTypingEventPayload` | Хтось набирає текст. | Покажіть «…набирає текст», сховайте через `timeoutMs`. |
+| `ThreadCreated` | `ISocketThread` | Створено тред, у якому є користувач, у формі сокета: `createdAt` в Unix ms, `members` як піри. | Додайте його до списку тредів; завантажте його заради `lastMsg`, `unreadCount` та решти. |
+| `MemberAdded` / `MemberLeft` | `SocketMemberAddedEventPayload` / `SocketMemberLeftEventPayload` | Учасник приєднався до треду або залишив його; подію отримує кожен учасник. `contactId` — хто, `action` — `joined` / `left`. | Коли `contactId` — це сам користувач: додайте тред до списку або приберіть із нього. Інакше оновіть учасників треду. |
+| `ThreadTagsChanged` | `SocketThreadTagsChangedEventPayload` | Змінилися власні теги користувача на треді (наприклад, відкладання). | Замініть теги, які тримаєте; `[]` означає, що їх немає. |
+| `InteractiveCallback` | `SocketInteractiveCallbackEventPayload` | Учасник натиснув інтерактивну кнопку. | — |
+| `VariableSet` / `VariableFlush` | `SocketVariablesEventPayload` | Змінні треду задано або видалено. Назви збережено як надіслано. | Сервер не каже, який це тред: завантажте змінні, які показуєте, повторно. |
+| `Error` | `{ code, message, details }` | Помилка сервера або фрейм, який SDK не зміг розібрати чи не знає (`code: -1`). | За `code: -1` дивіться `details.cause`; `Unknown event:` означає, що треба оновити SDK. |
 
 Більшість подій мають сторону надсилання в REST API: `message.edit()`,
 `delete()`, `react()`, `markRead()`, `sendInteractiveCallback()`,
@@ -113,29 +113,29 @@ socket.onMessage(ChatsSocketMessage.MessageEdited, (data) => {
 
 Усе, крім двох конфігів, необов'язкове.
 
-| Опція                    | Типово    | Що робить                                                                                                                                                                                                       |
-| ------------------------ | --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `socketConfig`           | —         | `createSocketConfig({ baseUrl, accessToken })`. `baseUrl` — URL `ws(s)` або шлях (`/im/ws`) на хості сторінки; `http(s)` відкривається як `ws(s)`. `accessToken` — рядок, гетер або асинхронний гетер.          |
-| `serviceConfig`          | —         | `createServiceConfig(...)`; потрібен, щоб перетворювати дані сокета на сутності SDK (`ISocketMessage`, `IThread`).                                                                                              |
-| `reconnect`              | увімкнено | `false` вимикає автоматичне перепідключення. `{ initialDelay, maxDelay }` налаштовує затримки (мс). Затримка, яка не є додатним числом, замінюється на типову.                                                  |
-| `reconnect.initialDelay` | `1000`    | Пауза перед першою повторною спробою після обриву.                                                                                                                                                              |
-| `reconnect.maxDelay`     | `30000`   | Пауза подвоюється з кожною невдалою спробою, але не більше цього значення.                                                                                                                                      |
-| `connectTimeout`         | `10000`   | Спроба, яку сервер не прийняв за стільки мс, вважається невдалою (і повторюється). Враховує й час роботи гетера токена. `0` або `Infinity` вимикає обмеження; від'ємне значення чи `NaN` замінюється на типове. |
-| `followBrowserNetwork`   | `false`   | Одразу реагувати на події браузера `offline` / `online`. Див. [нижче](#браузер-офлайн--онлайн).                                                                                                                 |
-| `followPageVisibility`   | `true`    | Виконувати заплановану спробу, щойно вкладка знову стала видимою. Див. [нижче](#повернення-на-вкладку).                                                                                                         |
-| `ackDelivery`            | `true`    | Підтверджувати серверу кожне живе `ThreadMessage`, щоб воно вважалося доставленим. Див. [нижче](#підтвердження-доставки).                                                                                       |
+| Опція | Типово | Що робить |
+| --- | --- | --- |
+| `socketConfig` | — | `createSocketConfig({ baseUrl, accessToken })`. `baseUrl` — URL `ws(s)` або шлях (`/im/ws`) на хості сторінки; `http(s)` відкривається як `ws(s)`. `accessToken` — рядок, гетер або асинхронний гетер. |
+| `serviceConfig` | — | `createServiceConfig(...)`; потрібен, щоб перетворювати дані сокета на сутності SDK (`ISocketMessage`, `IThread`). |
+| `reconnect` | увімкнено | `false` вимикає автоматичне перепідключення. `{ initialDelay, maxDelay }` налаштовує затримки (мс). Затримка, яка не є додатним числом, замінюється на типову. |
+| `reconnect.initialDelay` | `1000` | Пауза перед першою повторною спробою після обриву. |
+| `reconnect.maxDelay` | `30000` | Пауза подвоюється з кожною невдалою спробою, але не більше цього значення. |
+| `connectTimeout` | `10000` | Спроба, яку сервер не прийняв за стільки мс, вважається невдалою (і повторюється). Враховує й час роботи гетера токена. `0` або `Infinity` вимикає обмеження; від'ємне значення чи `NaN` замінюється на типове. |
+| `followBrowserNetwork` | `false` | Одразу реагувати на події браузера `offline` / `online`. Див. [нижче](#браузер-офлайн--онлайн). |
+| `followPageVisibility` | `true` | Виконувати заплановану спробу, щойно вкладка знову стала видимою. Див. [нижче](#повернення-на-вкладку). |
+| `ackDelivery` | `true` | Підтверджувати серверу кожне живе `ThreadMessage`, щоб воно вважалося доставленим. Див. [нижче](#підтвердження-доставки). |
 
 ## Стани з'єднання
 
 `socket.connectionState` містить поточний стан; `onState(state, callback)`
 викликається, коли клієнт у нього переходить, і отримує `{ previous }`.
 
-| Стан           | Значення                                                                                                 |
-| -------------- | -------------------------------------------------------------------------------------------------------- |
-| `idle`         | Створено, ще не підключався.                                                                             |
-| `connecting`   | Сокет відкривається.                                                                                     |
-| `connected`    | Сокет відкрито. (`connect()` ще чекає, поки сервер його прийме.)                                         |
-| `error`        | Сокет повідомив про помилку; зазвичай далі йде `disconnected`.                                           |
+| Стан | Значення |
+| --- | --- |
+| `idle` | Створено, ще не підключався. |
+| `connecting` | Сокет відкривається. |
+| `connected` | Сокет відкрито. (`connect()` ще чекає, поки сервер його прийме.) |
+| `error` | Сокет повідомив про помилку; зазвичай далі йде `disconnected`. |
 | `disconnected` | Сокета немає. Може бути запланована повторна спроба — залежить від того, чи ви викликали `disconnect()`. |
 
 ```ts
@@ -162,25 +162,19 @@ for (const state of Object.values(ChatsSocketConnectionStatus)) {
 одне з його полів, тож він може бути основою стору (`useSyncExternalStore`,
 `shallowRef` у Vue).
 
-| Поле            | Значення                                                                                              |
-| --------------- | ----------------------------------------------------------------------------------------------------- |
-| `status`        | описаний вище стан                                                                                    |
-| `authenticated` | сервер прийняв сокет (`connectedEvent`); `connected` без нього — це «виконується вхід»                |
-| `reconnecting`  | повторна спроба запланована або триває після обриву чи невдалого `connect()`; не після `disconnect()` |
-| `attempt`       | кількість спроб за поточний збій; 0, коли сервер відповів                                             |
-| `nextRetryAt`   | Unix ms, коли виконається запланована спроба, поки вона запланована                                   |
+| Поле | Значення |
+| --- | --- |
+| `status` | описаний вище стан |
+| `authenticated` | сервер прийняв сокет (`connectedEvent`); `connected` без нього — це «виконується вхід» |
+| `reconnecting` | повторна спроба запланована або триває після обриву чи невдалого `connect()`; не після `disconnect()` |
+| `attempt` | кількість спроб за поточний збій; 0, коли сервер відповів |
+| `nextRetryAt` | Unix ms, коли виконається запланована спроба, поки вона запланована |
 
 ```ts
-const label = ({
-	status,
-	authenticated,
-	reconnecting,
-	nextRetryAt,
-}: ChatsSocketConnection) => {
+const label = ({ status, authenticated, reconnecting, nextRetryAt }: ChatsSocketConnection) => {
 	if (authenticated) return 'Online';
 	if (status === 'connected') return 'Signing in…';
-	if (nextRetryAt)
-		return `Reconnecting in ${Math.ceil((nextRetryAt - Date.now()) / 1000)} s`;
+	if (nextRetryAt) return `Reconnecting in ${Math.ceil((nextRetryAt - Date.now()) / 1000)} s`;
 	if (reconnecting || status === 'connecting') return 'Connecting…';
 	return 'Offline';
 };
@@ -250,8 +244,7 @@ socket.onReconnected(({ attempt }) => {
 
 ```ts
 socket.onReconnected(async () => {
-	const { cursor, resync, threads } =
-		await updatesService.fetchUpdates(savedCursor);
+	const { cursor, resync, threads } = await updatesService.fetchUpdates(savedCursor);
 	if (resync) {
 		threadsList.refresh();
 	}
@@ -337,14 +330,9 @@ Native), опція ні на що не впливає.
 `markRead()` ([повідомлення](messages.md)).
 
 ```ts
-const page = await thread.fetchMessageHistory({
-	size: 50,
-});
+const page = await thread.fetchMessageHistory({ size: 50 });
 const newest = Math.max(...page.items.map(({ seq }) => Number(seq)));
-socket.ack({
-	threadId: thread.id,
-	seq: newest,
-});
+socket.ack({ threadId: thread.id, seq: newest });
 ```
 
 ## Відписка
@@ -363,15 +351,15 @@ stop();
 
 `connect()` і `reconnect()` відхиляються з `Error`:
 
-| Повідомлення                  | Причина                                                                                                       |
-| ----------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| `failed to connect to socket` | Сокет повідомив про помилку (сервер недоступний, мережа, TLS…).                                               |
-| `socket disconnected`         | Сокет закрився до того, як сервер його прийняв, або ви викликали `disconnect()`.                              |
-| `socket connect timed out`    | Не було `connectedEvent` протягом `connectTimeout`.                                                           |
-| `socket connect superseded`   | Цю спробу замінив інший `connect()` / `reconnect()`.                                                          |
-| `browser went offline`        | `followBrowserNetwork` помітив, що браузер офлайн.                                                            |
-| _(помилка вашого гетера)_     | Гетер `accessToken` кинув помилку або відхилився.                                                             |
-| `Invalid URL` (`TypeError`)   | `socketConfig.baseUrl` не є URL або є шляхом, для якого немає сторінки, щоб його розв'язати. Не повторюється. |
+| Повідомлення | Причина |
+| --- | --- |
+| `failed to connect to socket` | Сокет повідомив про помилку (сервер недоступний, мережа, TLS…). |
+| `socket disconnected` | Сокет закрився до того, як сервер його прийняв, або ви викликали `disconnect()`. |
+| `socket connect timed out` | Не було `connectedEvent` протягом `connectTimeout`. |
+| `socket connect superseded` | Цю спробу замінив інший `connect()` / `reconnect()`. |
+| `browser went offline` | `followBrowserNetwork` помітив, що браузер офлайн. |
+| _(помилка вашого гетера)_ | Гетер `accessToken` кинув помилку або відхилився. |
+| `Invalid URL` (`TypeError`) | `socketConfig.baseUrl` не є URL або є шляхом, для якого немає сторінки, щоб його розв'язати. Не повторюється. |
 
 Коли перепідключення увімкнено, відхилений виклик — ще не кінець: клієнт
 повторює спроби далі. Помилки сервера надходять як повідомлення

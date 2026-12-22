@@ -58,22 +58,15 @@ await socket.connect();
 // 3. REST: services return entities with their own methods
 const threadsService = createThreadsService(serviceConfig);
 const { items: threads } = await threadsService.fetchThreads({
-	excludeTags: [
-		ThreadTag.Snoozed,
-	],
+	excludeTags: [ThreadTag.Snoozed],
 });
 
 // 4. an open thread's messages, kept current from history, events and your actions
 // (pass `self: (await getAccount()).contact` too, for which messages are mine and ✓ / ✓✓)
-const timeline = createThreadTimeline({
-	thread: threads[0],
-	socket,
-});
+const timeline = createThreadTimeline({ thread: threads[0], socket });
 timeline.subscribe(() => render(timeline.getSnapshot().messages));
 await timeline.load();
-await timeline.send({
-	body: 'Hello',
-});
+await timeline.send({ body: 'Hello' });
 
 // when done
 timeline.dispose();
@@ -82,15 +75,15 @@ await socket.disconnect();
 
 ## Guides
 
-| Guide                                                                                            | Covers                                                                                                                                                                                                                      |
-| ------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [Overview: what to use when](https://github.com/webitel/chat-sdk-web/blob/main/docs/overview.md) | **start here**: how the parts fit, which to pick for a chat UI, your own store, a badge, scripts; tools that overlap compared                                                                                               |
-| [Setup and conventions](https://github.com/webitel/chat-sdk-web/blob/main/docs/setup.md)         | configs and tokens, entities vs services, data shapes, paging, errors, account and contacts                                                                                                                                 |
-| [Socket](https://github.com/webitel/chat-sdk-web/blob/main/docs/socket.md)                       | events, connection states and the connection object, reconnecting, catching up, tokens, offline / online, returning to the tab, delivery acks, unsubscribing, errors                                                        |
-| [Thread timeline](https://github.com/webitel/chat-sdk-web/blob/main/docs/timeline.md)            | `createThreadTimeline`: delivery and read status, who wrote a message, actions; system messages; typing in a thread and in a thread list; thread previews; use in React / Vue; the pure update functions for your own store |
-| [Threads](https://github.com/webitel/chat-sdk-web/blob/main/docs/threads.md)                     | listing, members and transfer, variables, left threads, tags and snooze, counters, bot handover, previews and permissions                                                                                                   |
-| [Messages](https://github.com/webitel/chat-sdk-web/blob/main/docs/messages.md)                   | sending text and files, replies and retries, files already uploaded, history paging, edit / delete / react / read, typing, interactive buttons and other message kinds, forwarding, search                                  |
-| [Updates](https://github.com/webitel/chat-sdk-web/blob/main/docs/updates.md)                     | catching up on what the socket missed with `fetchUpdates`                                                                                                                                                                   |
+| Guide | Covers |
+| --- | --- |
+| [Overview: what to use when](https://github.com/webitel/chat-sdk-web/blob/main/docs/overview.md) | **start here**: how the parts fit, which to pick for a chat UI, your own store, a badge, scripts; tools that overlap compared |
+| [Setup and conventions](https://github.com/webitel/chat-sdk-web/blob/main/docs/setup.md) | configs and tokens, entities vs services, data shapes, paging, errors, account and contacts |
+| [Socket](https://github.com/webitel/chat-sdk-web/blob/main/docs/socket.md) | events, connection states and the connection object, reconnecting, catching up, tokens, offline / online, returning to the tab, delivery acks, unsubscribing, errors |
+| [Thread timeline](https://github.com/webitel/chat-sdk-web/blob/main/docs/timeline.md) | `createThreadTimeline`: delivery and read status, who wrote a message, actions; system messages; typing in a thread and in a thread list; thread previews; use in React / Vue; the pure update functions for your own store |
+| [Threads](https://github.com/webitel/chat-sdk-web/blob/main/docs/threads.md) | listing, members and transfer, variables, left threads, tags and snooze, counters, bot handover, previews and permissions |
+| [Messages](https://github.com/webitel/chat-sdk-web/blob/main/docs/messages.md) | sending text and files, replies and retries, files already uploaded, history paging, edit / delete / react / read, typing, interactive buttons and other message kinds, forwarding, search |
+| [Updates](https://github.com/webitel/chat-sdk-web/blob/main/docs/updates.md) | catching up on what the socket missed with `fetchUpdates` |
 
 Design decisions are recorded in [docs/adr](https://github.com/webitel/chat-sdk-web/tree/main/docs/adr).
 A runnable Vue app is in [examples/vue](https://github.com/webitel/chat-sdk-web/tree/main/examples/vue).

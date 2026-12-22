@@ -17,8 +17,7 @@ import { createUpdatesService } from '@webitel/chat-web-sdk';
 
 const updatesService = createUpdatesService(serviceConfig);
 
-const { cursor, resync, threads } =
-	await updatesService.fetchUpdates(savedCursor);
+const { cursor, resync, threads } = await updatesService.fetchUpdates(savedCursor);
 savedCursor = cursor;
 ```
 
@@ -32,18 +31,18 @@ savedCursor = cursor;
 - **`threads`**: лише треди, які змінилися. Кожен запис
   (`UpdatesThreadChanges`) має:
 
-| Поле                                    | Що змінилося                                                                                                              |
-| --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| `threadId`                              | тред                                                                                                                      |
-| `dialog`                                | сам тред як `IThread`, коли він новий для поточного користувача або змінився (без `lastMsg`: використовуйте `topMessage`) |
-| `messages`                              | нові або відредаговані повідомлення як `IMessage` (з `threadId`, тож `markRead()` працює)                                 |
-| `topMessage`                            | останнє повідомлення як `IMessage`                                                                                        |
-| `deletedMessageIds` / `deletedMessages` | видалені повідомлення; краще брати `deletedMessages` (`deletedAt`, `deletedBy`, `replacedBy`, як у `MessageDeleted`)      |
-| `readStates`                            | `readUpToSeq` / `deliveredUpToSeq` учасників                                                                              |
-| `memberChanges`                         | додані або вилучені учасники                                                                                              |
-| `tags`                                  | теги поточного користувача на треді (`items`)                                                                             |
-| `unreadCount`                           | непрочитані повідомлення поточного користувача                                                                            |
-| `left`                                  | поточний користувач залишив тред                                                                                          |
+| Поле | Що змінилося |
+| --- | --- |
+| `threadId` | тред |
+| `dialog` | сам тред як `IThread`, коли він новий для поточного користувача або змінився (без `lastMsg`: використовуйте `topMessage`) |
+| `messages` | нові або відредаговані повідомлення як `IMessage` (з `threadId`, тож `markRead()` працює) |
+| `topMessage` | останнє повідомлення як `IMessage` |
+| `deletedMessageIds` / `deletedMessages` | видалені повідомлення; краще брати `deletedMessages` (`deletedAt`, `deletedBy`, `replacedBy`, як у `MessageDeleted`) |
+| `readStates` | `readUpToSeq` / `deliveredUpToSeq` учасників |
+| `memberChanges` | додані або вилучені учасники |
+| `tags` | теги поточного користувача на треді (`items`) |
+| `unreadCount` | непрочитані повідомлення поточного користувача |
+| `left` | поточний користувач залишив тред |
 
 Як і в решті REST API, поля int64 (`seq`, `unreadCount`, часові мітки) —
 рядки. Змінні треду та `metadata` повідомлень копіюються як надіслано; регістр

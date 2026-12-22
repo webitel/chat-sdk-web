@@ -20,10 +20,7 @@ There are three ways to use it, from most to least done for you:
 ```ts
 import { createThreadTimeline } from '@webitel/chat-web-sdk';
 
-const timeline = createThreadTimeline({
-	thread,
-	socket,
-});
+const timeline = createThreadTimeline({ thread, socket });
 const stop = timeline.subscribe(() => render(timeline.getSnapshot()));
 await timeline.load();
 
@@ -40,14 +37,14 @@ timeline.dispose();
 `getSnapshot()` returns the same object until something changes, then a new
 one: safe for `===` checks and memoised rendering.
 
-| Field               |                                                                                                                                                                                                         |
-| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `threadId`          | the thread this state follows                                                                                                                                                                           |
-| `messages`          | `ChatMessage[]`, oldest first by `seq`; messages without a `seq` yet (sending, just sent) come last; one that failed without a `seq` stays where it failed (`failedAfterSeq`), newer messages below it  |
-| `readStates`        | members' `readUpToSeq` / `deliveredUpToSeq`, by member id: from the thread's `readStates` at once, then moved forward by `MessageStatus` and catch-up. A member's read position counts as delivered too |
-| `hasOlder`          | there may be history before the first message                                                                                                                                                           |
-| `loading` / `error` | a history page is loading / the last load failed                                                                                                                                                        |
-| `selfMemberId`      | the caller's member id, when the `self` option matched a member                                                                                                                                         |
+| Field | |
+| --- | --- |
+| `threadId` | the thread this state follows |
+| `messages` | `ChatMessage[]`, oldest first by `seq`; messages without a `seq` yet (sending, just sent) come last; one that failed without a `seq` stays where it failed (`failedAfterSeq`), newer messages below it |
+| `readStates` | members' `readUpToSeq` / `deliveredUpToSeq`, by member id: from the thread's `readStates` at once, then moved forward by `MessageStatus` and catch-up. A member's read position counts as delivered too |
+| `hasOlder` | there may be history before the first message |
+| `loading` / `error` | a history page is loading / the last load failed |
+| `selfMemberId` | the caller's member id, when the `self` option matched a member |
 
 A `ChatMessage` is plain read-only data, the same shape whether it came from
 history or the socket: `createdAt`, `editedAt` and `seq` are numbers (Unix
@@ -99,14 +96,14 @@ It also carries what the timeline maintains:
   ([ADR 12](adr/0012-message-failure-codes.md)). Compare with the
   `ChatMessageFailureCode` enum, whose values are the backend's codes:
 
-  | `ChatMessageFailureCode` | `code`                  | When                                                                                                                                                |
-  | ------------------------ | ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-  | `FileTooLarge`           | `file_too_large`        | an attachment exceeds the size limit (also a send rejected with HTTP 413 or `api.file_too_large`)                                                   |
-  | `FileUnavailable`        | `file_unavailable`      | the channel could not fetch or read an attachment                                                                                                   |
-  | `UnsupportedMedia`       | `unsupported_media`     | the channel does not accept this content or file type                                                                                               |
-  | `RecipientUnavailable`   | `recipient_unavailable` | the recipient blocked the bot, left, or is unreachable                                                                                              |
-  | `ChannelUnavailable`     | `channel_unavailable`   | the channel could not be reached                                                                                                                    |
-  | `SendFailed`             | `send_failed`           | any other rejection, an unknown code, a send the server refused (422 `api.file_rejected`, with its text in `message`), or one that never reached it |
+  | `ChatMessageFailureCode` | `code` | When |
+  | --- | --- | --- |
+  | `FileTooLarge` | `file_too_large` | an attachment exceeds the size limit (also a send rejected with HTTP 413 or `api.file_too_large`) |
+  | `FileUnavailable` | `file_unavailable` | the channel could not fetch or read an attachment |
+  | `UnsupportedMedia` | `unsupported_media` | the channel does not accept this content or file type |
+  | `RecipientUnavailable` | `recipient_unavailable` | the recipient blocked the bot, left, or is unreachable |
+  | `ChannelUnavailable` | `channel_unavailable` | the channel could not be reached |
+  | `SendFailed` | `send_failed` | any other rejection, an unknown code, a send the server refused (422 `api.file_rejected`, with its text in `message`), or one that never reached it |
 
   ```ts
   if (message.failure?.code === ChatMessageFailureCode.FileTooLarge) { … }
@@ -128,16 +125,9 @@ import {
 } from '@webitel/chat-web-sdk';
 
 const { contact } = await createAccountService(serviceConfig).getAccount();
-const timeline = createThreadTimeline({
-	thread,
-	socket,
-	self: contact,
-});
+const timeline = createThreadTimeline({ thread, socket, self: contact });
 
-const { mine, status, readBy } = getMessageDelivery(
-	timeline.getSnapshot(),
-	message,
-);
+const { mine, status, readBy } = getMessageDelivery(timeline.getSnapshot(), message);
 // mine: show ✓ for 'sent' / 'delivered', ✓✓ for 'read'; in a group, readBy.length
 ```
 
@@ -190,12 +180,12 @@ contact): the caller is matched by member id, or by contact when the
 thread's members are not known. `getMessageDelivery` and the thread previews
 tell the caller's messages apart by the same rule.
 
-| Author   | When                                                                                                 |
-| -------- | ---------------------------------------------------------------------------------------------------- |
+| Author | When |
+| --- | --- |
 | `system` | `type` is `system`: the server wrote it (joined, left, handed over); render it with `toMemberChange` |
-| `self`   | the caller's member sent it, or this client is sending it                                            |
-| `bot`    | another member whose contact `isBot`                                                                 |
-| `member` | anyone else                                                                                          |
+| `self` | the caller's member sent it, or this client is sending it |
+| `bot` | another member whose contact `isBot` |
+| `member` | anyone else |
 
 The names are neutral on purpose: in a site widget `self` is the client and
 `member` the operator, in an operator's workspace the other way round. The
@@ -213,18 +203,9 @@ import {
 	toMessageOwner,
 } from '@webitel/chat-web-sdk';
 
-const owner = toMessageOwner({
-	selfMemberId,
-	members: thread.members,
-});
+const owner = toMessageOwner({ selfMemberId, members: thread.members });
 getMessageAuthor(owner, message);
-getMessageDelivery(
-	{
-		...owner,
-		readStates,
-	},
-	message,
-);
+getMessageDelivery({ ...owner, readStates }, message);
 ```
 
 `''` is no member id; a member without a `sub` adds no contact.
@@ -236,11 +217,11 @@ bots) and its clients. That split is Webitel's, not the IM protocol's, so
 nothing above uses it; these functions are for an app that wants it. Why
 they are in the SDK: [ADR 11](adr/0011-workspace-rules-opt-in.md).
 
-| Function                                                               | Answer                                                                                                                            |
-| ---------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| `isContactCentreMember(member)`                                        | `contact.type` is `CONTACT_CENTRE_CONTACT_TYPE` (`'webitel'`) or `contact.isBot`; anyone else, and an unknown member, is a client |
-| `isInternalThread(members)`                                            | at least one member, and every one contact-centre: a chat between colleagues. No members (or not known) is not internal           |
-| `getMessageDelivery(state, message, { rule: 'every-client', thread })` | `status` over the clients only, below                                                                                             |
+| Function | Answer |
+| --- | --- |
+| `isContactCentreMember(member)` | `contact.type` is `CONTACT_CENTRE_CONTACT_TYPE` (`'webitel'`) or `contact.isBot`; anyone else, and an unknown member, is a client |
+| `isInternalThread(members)` | at least one member, and every one contact-centre: a chat between colleagues. No members (or not known) is not internal |
+| `getMessageDelivery(state, message, { rule: 'every-client', thread })` | `status` over the clients only, below |
 
 `CONTACT_CENTRE_CONTACT_TYPE` is the value the workspace's earlier chat used
 for a Webitel user; the backend has not confirmed it for the IM services
@@ -254,48 +235,39 @@ with a position that `thread` does not know (joined after it was fetched)
 counts as a client: it may be one. Fetch the thread again on `MemberAdded`
 to tell.
 
-| `status`             | When                                                          |
-| -------------------- | ------------------------------------------------------------- |
-| `sending` / `failed` | the message's own, as with the default rule                   |
-| `read`               | every client read it                                          |
-| `delivered`          | every client received or read it                              |
-| `sent`               | otherwise, or no client is known, or the message has no `seq` |
+| `status` | When |
+| --- | --- |
+| `sending` / `failed` | the message's own, as with the default rule |
+| `read` | every client read it |
+| `delivered` | every client received or read it |
+| `sent` | otherwise, or no client is known, or the message has no `seq` |
 
 `readBy` and `deliveredTo` are the same lists as with the default rule.
 
 ```ts
-const owner = toMessageOwner({
-	selfMemberId,
-	members: thread.members,
-});
+const owner = toMessageOwner({ selfMemberId, members: thread.members });
 const { status } = getMessageDelivery(
-	{
-		...owner,
-		readStates: snapshot.readStates,
-	},
+	{ ...owner, readStates: snapshot.readStates },
 	message,
-	{
-		rule: 'every-client',
-		thread,
-	},
+	{ rule: 'every-client', thread },
 );
 ```
 
 ### Actions
 
-| Method                                                 | What happens                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
-| ------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `load()`                                               | the newest page, replacing what is shown (unsent messages stay)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
-| `loadOlder()`                                          | the page before the oldest message; nothing when `hasOlder` is false                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
-| `send(params, upload?)`                                | shown at once as `sending`, swapped for the server's message by `sendId`, or marked `failed`: by the time the promise rejects, the message is on screen as `failed`, so a UI may clear its draft. `replyToMessageId` makes it a reply, shown quoting the message on screen. `upload` (`{ onProgress?, onUploaded?, signal? }`) reports the files' progress and storage ids and aborts them; an aborted send is removed, not `failed` ([messages](messages.md#sending)). Once the files are uploaded, the message's `images[].id` / `documents[].id` are their storage ids                     |
-| `sendLocation(params)` / `sendContact(params)`         | a location or a contact card, shown at once like `send`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
-| `retry(id)`                                            | sends a `failed` message again. One the server never got goes out as it was, files included; one it could not deliver goes out with `retryOf`, files by reference (the storage ids from the server's copy, or those its own upload got when the copy never came), and the server then replaces the old one (`replacedBy`); until then the old one stays, so an attempt that fails is removed and the old one stays `failed`, one copy. Rejects for a message that is not `failed`, or of a kind the timeline does not send (interactive, system): `canRetryMessage(message)` tells beforehand |
-| `discardUnsent(id)`                                    | removes a message the server never got (`sending` / `failed`, still under its `sendId`); one on the server stays: retry it                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
-| `edit(id, body)` / `delete(id)` / `react(id, emoji)`   | through the API; the result shows from the response, even if the socket never echoes the caller's own action. `react(id, '')` clears. `delete` is best-effort: a message the server skipped (not in `deletedIds`) stays, and the promise still resolves                                                                                                                                                                                                                                                                                                                                       |
-| `answerInteractive(id, { buttonCode, callbackData? })` | presses a button of an interactive message; shown as its `interactiveAnswer`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
-| `markRead()`                                           | reads the thread up to its newest message. Sends nothing when the caller's read position already has it (the thread's `readStates`, with `self`, or what this timeline sent, even if that request failed), so it is safe to call on every render or focus. A failed read is not sent again: the next newer message is                                                                                                                                                                                                                                                                         |
-| `catchUp(cursor?)`                                     | `fetchUpdates` from the last cursor seen, merged in; a full reload when the server says `resync`, when there is no cursor yet, or when `fetchUpdates` fails. Runs by itself on `Resync` and after the socket reconnects                                                                                                                                                                                                                                                                                                                                                                       |
-| `dispose()`                                            | stops listening to the socket; later events change nothing. Revokes the object URLs of files still shown from this client's sends                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| Method | What happens |
+| --- | --- |
+| `load()` | the newest page, replacing what is shown (unsent messages stay) |
+| `loadOlder()` | the page before the oldest message; nothing when `hasOlder` is false |
+| `send(params, upload?)` | shown at once as `sending`, swapped for the server's message by `sendId`, or marked `failed`: by the time the promise rejects, the message is on screen as `failed`, so a UI may clear its draft. `replyToMessageId` makes it a reply, shown quoting the message on screen. `upload` (`{ onProgress?, onUploaded?, signal? }`) reports the files' progress and storage ids and aborts them; an aborted send is removed, not `failed` ([messages](messages.md#sending)). Once the files are uploaded, the message's `images[].id` / `documents[].id` are their storage ids |
+| `sendLocation(params)` / `sendContact(params)` | a location or a contact card, shown at once like `send` |
+| `retry(id)` | sends a `failed` message again. One the server never got goes out as it was, files included; one it could not deliver goes out with `retryOf`, files by reference (the storage ids from the server's copy, or those its own upload got when the copy never came), and the server then replaces the old one (`replacedBy`); until then the old one stays, so an attempt that fails is removed and the old one stays `failed`, one copy. Rejects for a message that is not `failed`, or of a kind the timeline does not send (interactive, system): `canRetryMessage(message)` tells beforehand |
+| `discardUnsent(id)` | removes a message the server never got (`sending` / `failed`, still under its `sendId`); one on the server stays: retry it |
+| `edit(id, body)` / `delete(id)` / `react(id, emoji)` | through the API; the result shows from the response, even if the socket never echoes the caller's own action. `react(id, '')` clears. `delete` is best-effort: a message the server skipped (not in `deletedIds`) stays, and the promise still resolves |
+| `answerInteractive(id, { buttonCode, callbackData? })` | presses a button of an interactive message; shown as its `interactiveAnswer` |
+| `markRead()` | reads the thread up to its newest message. Sends nothing when the caller's read position already has it (the thread's `readStates`, with `self`, or what this timeline sent, even if that request failed), so it is safe to call on every render or focus. A failed read is not sent again: the next newer message is |
+| `catchUp(cursor?)` | `fetchUpdates` from the last cursor seen, merged in; a full reload when the server says `resync`, when there is no cursor yet, or when `fetchUpdates` fails. Runs by itself on `Resync` and after the socket reconnects |
+| `dispose()` | stops listening to the socket; later events change nothing. Revokes the object URLs of files still shown from this client's sends |
 
 After each load and catch-up the timeline acks the newest message as
 delivered (`socket.ack`), and again on `Connected` if the socket had not
@@ -317,11 +289,11 @@ Joins, leaves and transfers are messages too: im-thread-service writes a
 `system` (`toChatMessage` makes it so for any message with a `system` part
 whose own `type` is missing or unknown), and `system.type` says which change:
 
-| `ChatSystemMessageType` | `system.type`    |
-| ----------------------- | ---------------- |
-| `MemberAdded`           | `member_added`   |
-| `MemberRemoved`         | `member_removed` |
-| `Transferred`           | `transferred`    |
+| `ChatSystemMessageType` | `system.type` |
+| --- | --- |
+| `MemberAdded` | `member_added` |
+| `MemberRemoved` | `member_removed` |
+| `Transferred` | `transferred` |
 
 The metadata names members by id only. `toMemberChange(message, { members })`
 reads it as `{ type, member, from? }` and gives each member its `contact`
@@ -331,9 +303,7 @@ reads it as `{ type, member, from? }` and gives each member its `contact`
 ```ts
 import { ChatSystemMessageType, toMemberChange } from '@webitel/chat-web-sdk';
 
-const change = toMemberChange(message, {
-	members: thread.members,
-});
+const change = toMemberChange(message, { members: thread.members });
 
 if (change?.type === ChatSystemMessageType.MemberAdded) {
 	label = `${change.member.name ?? 'Someone'} joined`;
@@ -357,10 +327,7 @@ the entry, and it survives a reload.
 ```ts
 import { createThreadTyping } from '@webitel/chat-web-sdk';
 
-const typing = createThreadTyping({
-	thread,
-	socket,
-});
+const typing = createThreadTyping({ thread, socket });
 typing.subscribe(() => showTyping(typing.getSnapshot().typing));
 
 input.addEventListener('input', () => typing.notifyTyping());
@@ -384,9 +351,7 @@ To show "typing…" on thread previews without opening each thread, create one
 ```ts
 import { createTypingTracker } from '@webitel/chat-web-sdk';
 
-const tracker = createTypingTracker({
-	socket,
-});
+const tracker = createTypingTracker({ socket });
 tracker.subscribe(() => renderList(tracker.getSnapshot().byThread));
 
 // in a row: who is typing in this thread
@@ -399,10 +364,7 @@ thread too, so both read the same state and the thread adds no subscription
 of its own:
 
 ```ts
-const typing = createThreadTyping({
-	thread,
-	tracker,
-});
+const typing = createThreadTyping({ thread, tracker });
 ```
 
 The thread's `dispose()` leaves the tracker running; `tracker.dispose()` on
@@ -442,9 +404,7 @@ const previews = createThreadPreviews({
 
 const { items } = await threadsService.fetchThreads({
 	size: 30,
-	fields: [
-		...THREAD_PREVIEW_FIELDS,
-	],
+	fields: [...THREAD_PREVIEW_FIELDS],
 });
 previews.seed(items); // and every next page
 
@@ -456,15 +416,15 @@ previews.subscribe(() => renderList(previews.getSnapshot()));
 
 What moves each row:
 
-| Change                                                                             | Preview                                                                                                                                                                      |
-| ---------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| a `fetchThreads` page, `seed(threads)`                                             | starts (or resets) the row from the server: its last content message (`lastContentMsg`, else a non-system `lastMsg`), `unreadCount`, `updatedAt`; a newer live message stays |
-| `ThreadMessage`                                                                    | the newest message (a system one keeps the message shown); unread + 1 unless it is the caller's (`self`)                                                                     |
-| `MessageEdited` / `MessageDeleted` of the newest message                           | its body / `deleted`                                                                                                                                                         |
-| the caller read it here: a timeline given `previews`, or `applyRead(id, upToSeq?)` | unread 0 when the read covers the newest message; re-fetched otherwise                                                                                                       |
-| the caller read it elsewhere: `MessageStatus` `read` from the caller               | the event's `unreadCount`                                                                                                                                                    |
-| `ThreadCreated` / the caller's `MemberLeft`                                        | added / removed                                                                                                                                                              |
-| reconnect, the tab visible again                                                   | every held thread re-fetched                                                                                                                                                 |
+| Change | Preview |
+| --- | --- |
+| a `fetchThreads` page, `seed(threads)` | starts (or resets) the row from the server: its last content message (`lastContentMsg`, else a non-system `lastMsg`), `unreadCount`, `updatedAt`; a newer live message stays |
+| `ThreadMessage` | the newest message (a system one keeps the message shown); unread + 1 unless it is the caller's (`self`) |
+| `MessageEdited` / `MessageDeleted` of the newest message | its body / `deleted` |
+| the caller read it here: a timeline given `previews`, or `applyRead(id, upToSeq?)` | unread 0 when the read covers the newest message; re-fetched otherwise |
+| the caller read it elsewhere: `MessageStatus` `read` from the caller | the event's `unreadCount` |
+| `ThreadCreated` / the caller's `MemberLeft` | added / removed |
+| reconnect, the tab visible again | every held thread re-fetched |
 
 Fetch seed pages with `fields: [...THREAD_PREVIEW_FIELDS]`, as the previews'
 own re-fetches do: the default answer has no `last_msg`.
@@ -497,9 +457,7 @@ import { compareByLastMessage } from '@webitel/chat-web-sdk';
 
 createThreadPreviews({
 	socket,
-	sort: (a, b) =>
-		Number(isPinned(b.threadId)) - Number(isPinned(a.threadId)) ||
-		compareByLastMessage(a, b),
+	sort: (a, b) => Number(isPinned(b.threadId)) - Number(isPinned(a.threadId)) || compareByLastMessage(a, b),
 });
 ```
 
@@ -512,11 +470,7 @@ Pass the store to the open thread's timeline so reading there clears the
 row at once:
 
 ```ts
-const timeline = createThreadTimeline({
-	thread,
-	socket,
-	previews,
-});
+const timeline = createThreadTimeline({ thread, socket, previews });
 ```
 
 Whether the server sends the caller's own `read` to the caller's other
@@ -555,14 +509,14 @@ The timeline is built from pure functions you can call yourself. Each takes a
 `ThreadTimelineState` and returns a new one, keeping the identity of the
 messages it did not change.
 
-| Function                                                                      | Applies                                                                                                                                                                                                                                                                                                                                  |
-| ----------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `createTimelineState(threadId)`                                               | an empty state                                                                                                                                                                                                                                                                                                                           |
-| `applyHistoryPage(state, page, { replace?, hasOlder?, shownWhenRequested? })` | a page of `ChatMessage`s (`toChatMessage(message, { threadId })` converts `IMessage` / `ISocketMessage`; pass `threadId`, since items of another thread are ignored). With `replace`, pass `shownWhenRequested`: `state.messages` as they were when you requested the page                                                               |
-| `applySocketEvent(state, { name, payload })`                                  | `ThreadMessage`, `MessageEdited`, `MessageDeleted`, `MessageReaction`, `MessageStatus`, `InteractiveCallback`                                                                                                                                                                                                                            |
-| `applyUpdates(state, threadChanges)`                                          | one thread's entry from `fetchUpdates`                                                                                                                                                                                                                                                                                                   |
-| `applyReadStates(state, readStates)`                                          | members' read positions as REST sends them: `thread.readStates`, or an updates entry's                                                                                                                                                                                                                                                   |
-| `applyActionResult(state, { action, … })`                                     | the caller's own `edit` / `delete` / `react` / `answerInteractive` from their response, and `send` / `sent` / `sendFailed` (`{ sendId, failure? }`: the unsent message becomes `failed` with `failure`, `send_failed` when not given) / `sendAborted` (removes the unsent message of a send you aborted); `action` is a `TimelineAction` |
+| Function | Applies |
+| --- | --- |
+| `createTimelineState(threadId)` | an empty state |
+| `applyHistoryPage(state, page, { replace?, hasOlder?, shownWhenRequested? })` | a page of `ChatMessage`s (`toChatMessage(message, { threadId })` converts `IMessage` / `ISocketMessage`; pass `threadId`, since items of another thread are ignored). With `replace`, pass `shownWhenRequested`: `state.messages` as they were when you requested the page |
+| `applySocketEvent(state, { name, payload })` | `ThreadMessage`, `MessageEdited`, `MessageDeleted`, `MessageReaction`, `MessageStatus`, `InteractiveCallback` |
+| `applyUpdates(state, threadChanges)` | one thread's entry from `fetchUpdates` |
+| `applyReadStates(state, readStates)` | members' read positions as REST sends them: `thread.readStates`, or an updates entry's |
+| `applyActionResult(state, { action, … })` | the caller's own `edit` / `delete` / `react` / `answerInteractive` from their response, and `send` / `sent` / `sendFailed` (`{ sendId, failure? }`: the unsent message becomes `failed` with `failure`, `send_failed` when not given) / `sendAborted` (removes the unsent message of a send you aborted); `action` is a `TimelineAction` |
 
 Events and changes for other threads return the state unchanged. The rules
 they apply are the ones the timeline uses:

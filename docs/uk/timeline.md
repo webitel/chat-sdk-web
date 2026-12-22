@@ -23,10 +23,7 @@
 ```ts
 import { createThreadTimeline } from '@webitel/chat-web-sdk';
 
-const timeline = createThreadTimeline({
-	thread,
-	socket,
-});
+const timeline = createThreadTimeline({ thread, socket });
 const stop = timeline.subscribe(() => render(timeline.getSnapshot()));
 await timeline.load();
 
@@ -43,14 +40,14 @@ timeline.dispose();
 `getSnapshot()` повертає той самий об'єкт, доки щось не зміниться, а тоді
 новий: це безпечно для порівнянь `===` і мемоїзованого рендерингу.
 
-| Поле                |                                                                                                                                                                                                                                                                  |
-| ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `threadId`          | тред, за яким стежить цей стан                                                                                                                                                                                                                                   |
-| `messages`          | `ChatMessage[]`, від найстаріших за `seq`; повідомлення, які ще не мають `seq` (надсилаються, щойно надіслані), ідуть останніми; те, що не надіслалося і не має `seq`, лишається там, де сталася невдача (`failedAfterSeq`), а новіші повідомлення йдуть під ним |
-| `readStates`        | `readUpToSeq` / `deliveredUpToSeq` учасників за id учасника: спершу з `readStates` треду, далі рухаються вперед через `MessageStatus` і надолуження. Позиція прочитання учасника вважається і позицією доставки                                                  |
-| `hasOlder`          | перед першим повідомленням може бути ще історія                                                                                                                                                                                                                  |
-| `loading` / `error` | завантажується сторінка історії / останнє завантаження не вдалося                                                                                                                                                                                                |
-| `selfMemberId`      | id учасника для поточного користувача, коли опція `self` збіглася з учасником                                                                                                                                                                                    |
+| Поле | |
+| --- | --- |
+| `threadId` | тред, за яким стежить цей стан |
+| `messages` | `ChatMessage[]`, від найстаріших за `seq`; повідомлення, які ще не мають `seq` (надсилаються, щойно надіслані), ідуть останніми; те, що не надіслалося і не має `seq`, лишається там, де сталася невдача (`failedAfterSeq`), а новіші повідомлення йдуть під ним |
+| `readStates` | `readUpToSeq` / `deliveredUpToSeq` учасників за id учасника: спершу з `readStates` треду, далі рухаються вперед через `MessageStatus` і надолуження. Позиція прочитання учасника вважається і позицією доставки |
+| `hasOlder` | перед першим повідомленням може бути ще історія |
+| `loading` / `error` | завантажується сторінка історії / останнє завантаження не вдалося |
+| `selfMemberId` | id учасника для поточного користувача, коли опція `self` збіглася з учасником |
 
 `ChatMessage` — це звичайні дані лише для читання, однакової форми незалежно
 від того, чи надійшли вони з історії, чи з сокета: `createdAt`, `editedAt` і
@@ -106,14 +103,14 @@ timeline.dispose();
   ([ADR 12](../adr/0012-message-failure-codes.md)). Порівнюйте з enum
   `ChatMessageFailureCode`, значення якого — коди бекенда:
 
-  | `ChatMessageFailureCode` | `code`                  | Коли                                                                                                                                                            |
-  | ------------------------ | ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-  | `FileTooLarge`           | `file_too_large`        | вкладення перевищує обмеження розміру (також надсилання, відхилене з HTTP 413 або `api.file_too_large`)                                                         |
-  | `FileUnavailable`        | `file_unavailable`      | канал не зміг отримати або прочитати вкладення                                                                                                                  |
-  | `UnsupportedMedia`       | `unsupported_media`     | канал не приймає такий вміст або тип файлу                                                                                                                      |
-  | `RecipientUnavailable`   | `recipient_unavailable` | одержувач заблокував бота, вийшов або недосяжний                                                                                                                |
-  | `ChannelUnavailable`     | `channel_unavailable`   | не вдалося зв'язатися з каналом                                                                                                                                 |
-  | `SendFailed`             | `send_failed`           | будь-яке інше відхилення, невідомий код, надсилання, в якому сервер відмовив (422 `api.file_rejected`, його текст у `message`), або те, що до сервера не дійшло |
+  | `ChatMessageFailureCode` | `code` | Коли |
+  | --- | --- | --- |
+  | `FileTooLarge` | `file_too_large` | вкладення перевищує обмеження розміру (також надсилання, відхилене з HTTP 413 або `api.file_too_large`) |
+  | `FileUnavailable` | `file_unavailable` | канал не зміг отримати або прочитати вкладення |
+  | `UnsupportedMedia` | `unsupported_media` | канал не приймає такий вміст або тип файлу |
+  | `RecipientUnavailable` | `recipient_unavailable` | одержувач заблокував бота, вийшов або недосяжний |
+  | `ChannelUnavailable` | `channel_unavailable` | не вдалося зв'язатися з каналом |
+  | `SendFailed` | `send_failed` | будь-яке інше відхилення, невідомий код, надсилання, в якому сервер відмовив (422 `api.file_rejected`, його текст у `message`), або те, що до сервера не дійшло |
 
   ```ts
   if (message.failure?.code === ChatMessageFailureCode.FileTooLarge) { … }
@@ -135,16 +132,9 @@ import {
 } from '@webitel/chat-web-sdk';
 
 const { contact } = await createAccountService(serviceConfig).getAccount();
-const timeline = createThreadTimeline({
-	thread,
-	socket,
-	self: contact,
-});
+const timeline = createThreadTimeline({ thread, socket, self: contact });
 
-const { mine, status, readBy } = getMessageDelivery(
-	timeline.getSnapshot(),
-	message,
-);
+const { mine, status, readBy } = getMessageDelivery(timeline.getSnapshot(), message);
 // mine: show ✓ for 'sent' / 'delivered', ✓✓ for 'read'; in a group, readBy.length
 ```
 
@@ -199,12 +189,12 @@ getMessageAuthor(timeline.getSnapshot(), message); // 'system' | 'self' | 'bot' 
 учасники треду невідомі. `getMessageDelivery` і прев'ю тредів розрізняють
 повідомлення користувача за тим самим правилом.
 
-| Автор    | Коли                                                                                                          |
-| -------- | ------------------------------------------------------------------------------------------------------------- |
+| Автор | Коли |
+| --- | --- |
 | `system` | `type` дорівнює `system`: його написав сервер (приєднався, вийшов, передав); показуйте через `toMemberChange` |
-| `self`   | надіслав учасник поточного користувача, або цей клієнт його зараз надсилає                                    |
-| `bot`    | інший учасник, чий контакт має `isBot`                                                                        |
-| `member` | будь-хто інший                                                                                                |
+| `self` | надіслав учасник поточного користувача, або цей клієнт його зараз надсилає |
+| `bot` | інший учасник, чий контакт має `isBot` |
+| `member` | будь-хто інший |
 
 Назви навмисно нейтральні: у віджеті на сайті `self` — це клієнт, а `member` —
 оператор, на робочому місці оператора навпаки. Для точніших підписів `role` і
@@ -223,18 +213,9 @@ import {
 	toMessageOwner,
 } from '@webitel/chat-web-sdk';
 
-const owner = toMessageOwner({
-	selfMemberId,
-	members: thread.members,
-});
+const owner = toMessageOwner({ selfMemberId, members: thread.members });
 getMessageAuthor(owner, message);
-getMessageDelivery(
-	{
-		...owner,
-		readStates,
-	},
-	message,
-);
+getMessageDelivery({ ...owner, readStates }, message);
 ```
 
 `''` не є id учасника; учасник без `sub` не додає контакту.
@@ -246,11 +227,11 @@ getMessageDelivery(
 вище його не використовує; ці функції для застосунку, якому він потрібен. Чому
 вони є в SDK: [ADR 11](../adr/0011-workspace-rules-opt-in.md).
 
-| Функція                                                                | Відповідь                                                                                                                                   |
-| ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| `isContactCentreMember(member)`                                        | `contact.type` дорівнює `CONTACT_CENTRE_CONTACT_TYPE` (`'webitel'`) або є `contact.isBot`; будь-хто інший, як і невідомий учасник, — клієнт |
-| `isInternalThread(members)`                                            | є принаймні один учасник, і всі вони з контакт-центру: чат між колегами. Якщо учасників немає (або вони невідомі), тред не внутрішній       |
-| `getMessageDelivery(state, message, { rule: 'every-client', thread })` | `status` лише за клієнтами, див. нижче                                                                                                      |
+| Функція | Відповідь |
+| --- | --- |
+| `isContactCentreMember(member)` | `contact.type` дорівнює `CONTACT_CENTRE_CONTACT_TYPE` (`'webitel'`) або є `contact.isBot`; будь-хто інший, як і невідомий учасник, — клієнт |
+| `isInternalThread(members)` | є принаймні один учасник, і всі вони з контакт-центру: чат між колегами. Якщо учасників немає (або вони невідомі), тред не внутрішній |
+| `getMessageDelivery(state, message, { rule: 'every-client', thread })` | `status` лише за клієнтами, див. нижче |
 
 `CONTACT_CENTRE_CONTACT_TYPE` — значення, яке попередній чат робочого місця
 використовував для користувача Webitel; бекенд ще не підтвердив його для
@@ -263,48 +244,39 @@ IM-сервісів (WS-218).
 не знає (приєднався після завантаження треду), вважається клієнтом: він може
 ним бути. Щоб з'ясувати це, завантажте тред повторно за `MemberAdded`.
 
-| `status`             | Коли                                                                 |
-| -------------------- | -------------------------------------------------------------------- |
-| `sending` / `failed` | власний статус повідомлення, як і за типовим правилом                |
-| `read`               | його прочитали всі клієнти                                           |
-| `delivered`          | кожен клієнт отримав або прочитав його                               |
-| `sent`               | інакше, або жодного клієнта не відомо, або повідомлення не має `seq` |
+| `status` | Коли |
+| --- | --- |
+| `sending` / `failed` | власний статус повідомлення, як і за типовим правилом |
+| `read` | його прочитали всі клієнти |
+| `delivered` | кожен клієнт отримав або прочитав його |
+| `sent` | інакше, або жодного клієнта не відомо, або повідомлення не має `seq` |
 
 `readBy` і `deliveredTo` — ті самі списки, що й за типовим правилом.
 
 ```ts
-const owner = toMessageOwner({
-	selfMemberId,
-	members: thread.members,
-});
+const owner = toMessageOwner({ selfMemberId, members: thread.members });
 const { status } = getMessageDelivery(
-	{
-		...owner,
-		readStates: snapshot.readStates,
-	},
+	{ ...owner, readStates: snapshot.readStates },
 	message,
-	{
-		rule: 'every-client',
-		thread,
-	},
+	{ rule: 'every-client', thread },
 );
 ```
 
 ### Дії
 
-| Метод                                                  | Що відбувається                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
-| ------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `load()`                                               | найновіша сторінка замінює показане (ненадіслані повідомлення лишаються)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
-| `loadOlder()`                                          | сторінка перед найстарішим повідомленням; нічого, коли `hasOlder` дорівнює false                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
-| `send(params, upload?)`                                | показується одразу як `sending`, потім замінюється серверним повідомленням за `sendId` або позначається `failed`: на момент відхилення промісу повідомлення вже на екрані як `failed`, тож UI може очистити чернетку. `replyToMessageId` робить його відповіддю, яка показується з цитатою повідомлення на екрані. `upload` (`{ onProgress?, onUploaded?, signal? }`) повідомляє про перебіг завантаження файлів та їхні id у сховищі й дає змогу його перервати; перерване надсилання вилучається, а не стає `failed` ([повідомлення](messages.md#надсилання)). Після завантаження файлів `images[].id` / `documents[].id` повідомлення — це їхні id у сховищі |
-| `sendLocation(params)` / `sendContact(params)`         | локація або картка контакту, показується одразу, як і `send`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
-| `retry(id)`                                            | надсилає повідомлення `failed` знову. Те, якого сервер не отримав, іде таким, як було, разом із файлами; те, яке сервер не зміг доставити, іде з `retryOf` і файлами за посиланням (id у сховищі із серверної копії або ті, які отримало власне завантаження, коли копія так і не надійшла), після чого сервер замінює старе (`replacedBy`); до того часу старе лишається, тож невдала спроба вилучається, а старе лишається `failed`, в одному екземплярі. Відхиляється для повідомлення, яке не `failed` або має вид, якого таймлайн не надсилає (інтерактивне, системне): `canRetryMessage(message)` каже це наперед                                         |
-| `discardUnsent(id)`                                    | вилучає повідомлення, якого сервер не отримав (`sending` / `failed`, досі під своїм `sendId`); те, що є на сервері, лишається: повторіть його                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
-| `edit(id, body)` / `delete(id)` / `react(id, emoji)`   | через API; результат видно з відповіді, навіть якщо сокет не повторює власну дію користувача. `react(id, '')` прибирає реакцію. `delete` діє за принципом «наскільки вийде»: повідомлення, яке сервер пропустив (немає в `deletedIds`), лишається, а проміс усе одно виконується                                                                                                                                                                                                                                                                                                                                                                                |
-| `answerInteractive(id, { buttonCode, callbackData? })` | натискає кнопку інтерактивного повідомлення; показується як його `interactiveAnswer`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
-| `markRead()`                                           | позначає тред прочитаним до найновішого повідомлення. Нічого не надсилає, коли позиція прочитання користувача вже там (`readStates` треду, якщо задано `self`, або те, що надіслав цей таймлайн, навіть якщо той запит не вдався), тож безпечно викликати на кожен рендер чи фокус. Невдале прочитання не надсилається знову: надішлеться для наступного новішого повідомлення                                                                                                                                                                                                                                                                                  |
-| `catchUp(cursor?)`                                     | `fetchUpdates` від останнього відомого курсора зі злиттям; повне перезавантаження, коли сервер каже `resync`, коли курсора ще немає або коли `fetchUpdates` не вдався. Виконується сам за `Resync` і після перепідключення сокета                                                                                                                                                                                                                                                                                                                                                                                                                               |
-| `dispose()`                                            | припиняє слухати сокет; подальші події нічого не змінюють. Відкликає об'єктні URL файлів, які ще показуються з надсилань цього клієнта                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| Метод | Що відбувається |
+| --- | --- |
+| `load()` | найновіша сторінка замінює показане (ненадіслані повідомлення лишаються) |
+| `loadOlder()` | сторінка перед найстарішим повідомленням; нічого, коли `hasOlder` дорівнює false |
+| `send(params, upload?)` | показується одразу як `sending`, потім замінюється серверним повідомленням за `sendId` або позначається `failed`: на момент відхилення промісу повідомлення вже на екрані як `failed`, тож UI може очистити чернетку. `replyToMessageId` робить його відповіддю, яка показується з цитатою повідомлення на екрані. `upload` (`{ onProgress?, onUploaded?, signal? }`) повідомляє про перебіг завантаження файлів та їхні id у сховищі й дає змогу його перервати; перерване надсилання вилучається, а не стає `failed` ([повідомлення](messages.md#надсилання)). Після завантаження файлів `images[].id` / `documents[].id` повідомлення — це їхні id у сховищі |
+| `sendLocation(params)` / `sendContact(params)` | локація або картка контакту, показується одразу, як і `send` |
+| `retry(id)` | надсилає повідомлення `failed` знову. Те, якого сервер не отримав, іде таким, як було, разом із файлами; те, яке сервер не зміг доставити, іде з `retryOf` і файлами за посиланням (id у сховищі із серверної копії або ті, які отримало власне завантаження, коли копія так і не надійшла), після чого сервер замінює старе (`replacedBy`); до того часу старе лишається, тож невдала спроба вилучається, а старе лишається `failed`, в одному екземплярі. Відхиляється для повідомлення, яке не `failed` або має вид, якого таймлайн не надсилає (інтерактивне, системне): `canRetryMessage(message)` каже це наперед |
+| `discardUnsent(id)` | вилучає повідомлення, якого сервер не отримав (`sending` / `failed`, досі під своїм `sendId`); те, що є на сервері, лишається: повторіть його |
+| `edit(id, body)` / `delete(id)` / `react(id, emoji)` | через API; результат видно з відповіді, навіть якщо сокет не повторює власну дію користувача. `react(id, '')` прибирає реакцію. `delete` діє за принципом «наскільки вийде»: повідомлення, яке сервер пропустив (немає в `deletedIds`), лишається, а проміс усе одно виконується |
+| `answerInteractive(id, { buttonCode, callbackData? })` | натискає кнопку інтерактивного повідомлення; показується як його `interactiveAnswer` |
+| `markRead()` | позначає тред прочитаним до найновішого повідомлення. Нічого не надсилає, коли позиція прочитання користувача вже там (`readStates` треду, якщо задано `self`, або те, що надіслав цей таймлайн, навіть якщо той запит не вдався), тож безпечно викликати на кожен рендер чи фокус. Невдале прочитання не надсилається знову: надішлеться для наступного новішого повідомлення |
+| `catchUp(cursor?)` | `fetchUpdates` від останнього відомого курсора зі злиттям; повне перезавантаження, коли сервер каже `resync`, коли курсора ще немає або коли `fetchUpdates` не вдався. Виконується сам за `Resync` і після перепідключення сокета |
+| `dispose()` | припиняє слухати сокет; подальші події нічого не змінюють. Відкликає об'єктні URL файлів, які ще показуються з надсилань цього клієнта |
 
 Після кожного завантаження та надолуження таймлайн підтверджує найновіше
 повідомлення як доставлене (`socket.ack`), і ще раз за `Connected`, якщо сокет
@@ -327,11 +299,11 @@ const { status } = getMessageDelivery(
 будь-якого повідомлення з частиною `system`, чий власний `type` відсутній або
 невідомий), а `system.type` каже, яка це зміна:
 
-| `ChatSystemMessageType` | `system.type`    |
-| ----------------------- | ---------------- |
-| `MemberAdded`           | `member_added`   |
-| `MemberRemoved`         | `member_removed` |
-| `Transferred`           | `transferred`    |
+| `ChatSystemMessageType` | `system.type` |
+| --- | --- |
+| `MemberAdded` | `member_added` |
+| `MemberRemoved` | `member_removed` |
+| `Transferred` | `transferred` |
 
 Метадані називають учасників лише за id. `toMemberChange(message, { members })`
 читає їх як `{ type, member, from? }` і додає кожному учасникові його
@@ -341,9 +313,7 @@ const { status } = getMessageDelivery(
 ```ts
 import { ChatSystemMessageType, toMemberChange } from '@webitel/chat-web-sdk';
 
-const change = toMemberChange(message, {
-	members: thread.members,
-});
+const change = toMemberChange(message, { members: thread.members });
 
 if (change?.type === ChatSystemMessageType.MemberAdded) {
 	label = `${change.member.name ?? 'Someone'} joined`;
@@ -368,10 +338,7 @@ if (change?.type === ChatSystemMessageType.MemberAdded) {
 ```ts
 import { createThreadTyping } from '@webitel/chat-web-sdk';
 
-const typing = createThreadTyping({
-	thread,
-	socket,
-});
+const typing = createThreadTyping({ thread, socket });
 typing.subscribe(() => showTyping(typing.getSnapshot().typing));
 
 input.addEventListener('input', () => typing.notifyTyping());
@@ -395,9 +362,7 @@ typing.stopTyping();
 ```ts
 import { createTypingTracker } from '@webitel/chat-web-sdk';
 
-const tracker = createTypingTracker({
-	socket,
-});
+const tracker = createTypingTracker({ socket });
 tracker.subscribe(() => renderList(tracker.getSnapshot().byThread));
 
 // in a row: who is typing in this thread
@@ -410,10 +375,7 @@ tracker.getThread(thread.id); // [] when nobody is
 підписки:
 
 ```ts
-const typing = createThreadTyping({
-	thread,
-	tracker,
-});
+const typing = createThreadTyping({ thread, tracker });
 ```
 
 `dispose()` треду не зупиняє трекер; `tracker.dispose()` викликайте під час
@@ -454,9 +416,7 @@ const previews = createThreadPreviews({
 
 const { items } = await threadsService.fetchThreads({
 	size: 30,
-	fields: [
-		...THREAD_PREVIEW_FIELDS,
-	],
+	fields: [...THREAD_PREVIEW_FIELDS],
 });
 previews.seed(items); // and every next page
 
@@ -468,15 +428,15 @@ previews.subscribe(() => renderList(previews.getSnapshot()));
 
 Що змінює кожен рядок:
 
-| Зміна                                                                                       | Прев'ю                                                                                                                                                                                       |
-| ------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| сторінка `fetchThreads`, `seed(threads)`                                                    | створює (або скидає) рядок за даними сервера: останнє змістовне повідомлення (`lastContentMsg`, інакше несистемне `lastMsg`), `unreadCount`, `updatedAt`; новіше живе повідомлення лишається |
-| `ThreadMessage`                                                                             | найновіше повідомлення (системне не замінює показане); непрочитані + 1, якщо воно не від поточного користувача (`self`)                                                                      |
-| `MessageEdited` / `MessageDeleted` найновішого повідомлення                                 | його текст / `deleted`                                                                                                                                                                       |
-| користувач прочитав тут: таймлайн, якому передано `previews`, або `applyRead(id, upToSeq?)` | непрочитаних 0, коли прочитання охоплює найновіше повідомлення; інакше завантажується повторно                                                                                               |
-| користувач прочитав деінде: `MessageStatus` `read` від користувача                          | `unreadCount` із події                                                                                                                                                                       |
-| `ThreadCreated` / `MemberLeft` самого користувача                                           | додається / вилучається                                                                                                                                                                      |
-| перепідключення, вкладка знову видима                                                       | усі наявні треди завантажуються повторно                                                                                                                                                     |
+| Зміна | Прев'ю |
+| --- | --- |
+| сторінка `fetchThreads`, `seed(threads)` | створює (або скидає) рядок за даними сервера: останнє змістовне повідомлення (`lastContentMsg`, інакше несистемне `lastMsg`), `unreadCount`, `updatedAt`; новіше живе повідомлення лишається |
+| `ThreadMessage` | найновіше повідомлення (системне не замінює показане); непрочитані + 1, якщо воно не від поточного користувача (`self`) |
+| `MessageEdited` / `MessageDeleted` найновішого повідомлення | його текст / `deleted` |
+| користувач прочитав тут: таймлайн, якому передано `previews`, або `applyRead(id, upToSeq?)` | непрочитаних 0, коли прочитання охоплює найновіше повідомлення; інакше завантажується повторно |
+| користувач прочитав деінде: `MessageStatus` `read` від користувача | `unreadCount` із події |
+| `ThreadCreated` / `MemberLeft` самого користувача | додається / вилучається |
+| перепідключення, вкладка знову видима | усі наявні треди завантажуються повторно |
 
 Завантажуйте сторінки для `seed` із `fields: [...THREAD_PREVIEW_FIELDS]`, як це
 роблять самі прев'ю під час повторного завантаження: типова відповідь не має
@@ -512,9 +472,7 @@ import { compareByLastMessage } from '@webitel/chat-web-sdk';
 
 createThreadPreviews({
 	socket,
-	sort: (a, b) =>
-		Number(isPinned(b.threadId)) - Number(isPinned(a.threadId)) ||
-		compareByLastMessage(a, b),
+	sort: (a, b) => Number(isPinned(b.threadId)) - Number(isPinned(a.threadId)) || compareByLastMessage(a, b),
 });
 ```
 
@@ -528,11 +486,7 @@ createThreadPreviews({
 рядок:
 
 ```ts
-const timeline = createThreadTimeline({
-	thread,
-	socket,
-	previews,
-});
+const timeline = createThreadTimeline({ thread, socket, previews });
 ```
 
 Чи надсилає сервер власне прочитання (`read`) користувача в інші його сесії, не
@@ -571,14 +525,14 @@ onBeforeUnmount(() => {
 приймає `ThreadTimelineState` і повертає новий, зберігаючи ідентичність
 повідомлень, яких не змінила.
 
-| Функція                                                                       | Що застосовує                                                                                                                                                                                                                                                                                                                                                         |
-| ----------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `createTimelineState(threadId)`                                               | порожній стан                                                                                                                                                                                                                                                                                                                                                         |
-| `applyHistoryPage(state, page, { replace?, hasOlder?, shownWhenRequested? })` | сторінку `ChatMessage` (`toChatMessage(message, { threadId })` перетворює `IMessage` / `ISocketMessage`; передавайте `threadId`, бо елементи іншого треду ігноруються). Із `replace` передайте `shownWhenRequested`: `state.messages`, якими вони були, коли ви запитали сторінку                                                                                     |
-| `applySocketEvent(state, { name, payload })`                                  | `ThreadMessage`, `MessageEdited`, `MessageDeleted`, `MessageReaction`, `MessageStatus`, `InteractiveCallback`                                                                                                                                                                                                                                                         |
-| `applyUpdates(state, threadChanges)`                                          | запис одного треду з `fetchUpdates`                                                                                                                                                                                                                                                                                                                                   |
-| `applyReadStates(state, readStates)`                                          | позиції прочитання учасників, як їх надсилає REST: `thread.readStates` або із запису оновлень                                                                                                                                                                                                                                                                         |
-| `applyActionResult(state, { action, … })`                                     | власні `edit` / `delete` / `react` / `answerInteractive` користувача з їхньої відповіді, а також `send` / `sent` / `sendFailed` (`{ sendId, failure? }`: ненадіслане повідомлення стає `failed` із `failure`, або `send_failed`, якщо її не передано) / `sendAborted` (вилучає ненадіслане повідомлення надсилання, яке ви перервали); `action` — це `TimelineAction` |
+| Функція | Що застосовує |
+| --- | --- |
+| `createTimelineState(threadId)` | порожній стан |
+| `applyHistoryPage(state, page, { replace?, hasOlder?, shownWhenRequested? })` | сторінку `ChatMessage` (`toChatMessage(message, { threadId })` перетворює `IMessage` / `ISocketMessage`; передавайте `threadId`, бо елементи іншого треду ігноруються). Із `replace` передайте `shownWhenRequested`: `state.messages`, якими вони були, коли ви запитали сторінку |
+| `applySocketEvent(state, { name, payload })` | `ThreadMessage`, `MessageEdited`, `MessageDeleted`, `MessageReaction`, `MessageStatus`, `InteractiveCallback` |
+| `applyUpdates(state, threadChanges)` | запис одного треду з `fetchUpdates` |
+| `applyReadStates(state, readStates)` | позиції прочитання учасників, як їх надсилає REST: `thread.readStates` або із запису оновлень |
+| `applyActionResult(state, { action, … })` | власні `edit` / `delete` / `react` / `answerInteractive` користувача з їхньої відповіді, а також `send` / `sent` / `sendFailed` (`{ sendId, failure? }`: ненадіслане повідомлення стає `failed` із `failure`, або `send_failed`, якщо її не передано) / `sendAborted` (вилучає ненадіслане повідомлення надсилання, яке ви перервали); `action` — це `TimelineAction` |
 
 Події та зміни для інших тредів повертають стан незмінним. Правила ті самі, що
 й у таймлайні:

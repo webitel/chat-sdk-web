@@ -65,10 +65,7 @@ serviceConfig.axiosInstance.interceptors.response.use(undefined, (error) => {
 приймають id:
 
 ```ts
-import {
-	createMessagesService,
-	createThreadsService,
-} from '@webitel/chat-web-sdk';
+import { createMessagesService, createThreadsService } from '@webitel/chat-web-sdk';
 
 const threadsService = createThreadsService(serviceConfig);
 const messagesService = createMessagesService(serviceConfig);
@@ -77,15 +74,15 @@ const messagesService = createMessagesService(serviceConfig);
 Те, що повертає сервіс, загорнуто в **сутності**: звичайні дані відповіді
 плюс методи, які діють на цей об'єкт, тож його id не треба передавати.
 
-| Сутність         | Звідки                                                                             | З чим працює                                                                            |
-| ---------------- | ---------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
-| `IThread`        | `fetchThreads`, `fetchThread`, `createThread`, `fetchUpdates` (`threads[].dialog`) | тред: надсилання, історія, учасники, теги, прочитання…                                  |
-| `ISocketThread`  | подія сокета `ThreadCreated`                                                       | ті самі дії; поля такі, як їх надсилає сокет (`members` як піри, `createdAt` в Unix ms) |
-| `IThreadMember`  | `thread.members`, `upgradePreviewToFullMember`                                     | один учасник: вилучення, дозволи                                                        |
-| `IMessage`       | `thread.fetchMessageHistory()`, `searchMessages`, `fetchUpdates`                   | одне повідомлення: редагування, видалення, реакція, прочитання, пересилання…            |
-| `ISocketMessage` | подія сокета `ThreadMessage`                                                       | ті самі дії, що й в `IMessage`                                                          |
-| `IContact`       | `createContactsService(…).fetchContacts()`                                         | надсилання контакту без треду                                                           |
-| `ILeftThread`    | `searchLeft`, `findLeftThread`                                                     | тред, який поточний користувач залишив: лише читання                                    |
+| Сутність | Звідки | З чим працює |
+| --- | --- | --- |
+| `IThread` | `fetchThreads`, `fetchThread`, `createThread`, `fetchUpdates` (`threads[].dialog`) | тред: надсилання, історія, учасники, теги, прочитання… |
+| `ISocketThread` | подія сокета `ThreadCreated` | ті самі дії; поля такі, як їх надсилає сокет (`members` як піри, `createdAt` в Unix ms) |
+| `IThreadMember` | `thread.members`, `upgradePreviewToFullMember` | один учасник: вилучення, дозволи |
+| `IMessage` | `thread.fetchMessageHistory()`, `searchMessages`, `fetchUpdates` | одне повідомлення: редагування, видалення, реакція, прочитання, пересилання… |
+| `ISocketMessage` | подія сокета `ThreadMessage` | ті самі дії, що й в `IMessage` |
+| `IContact` | `createContactsService(…).fetchContacts()` | надсилання контакту без треду |
+| `ILeftThread` | `searchLeft`, `findLeftThread` | тред, який поточний користувач залишив: лише читання |
 
 Методи сутностей надсилають запит і повертають відповідь. Вони **не змінюють
 сутність**, на якій їх викликали: після `message.edit('fixed')` у
@@ -122,10 +119,10 @@ const messagesService = createMessagesService(serviceConfig);
 
 Списки використовують один із двох стилів:
 
-| Стиль        | Де                                                          | Запит                                                                            | Відповідь                              |
-| ------------ | ----------------------------------------------------------- | -------------------------------------------------------------------------------- | -------------------------------------- |
-| **Сторінка** | `fetchThreads`, `fetchContacts`, `searchLeft`, `searchTags` | `{ page, size }`, `page` від 1                                                   | `next: true`, поки є наступна сторінка |
-| **Курсор**   | `fetchMessageHistory`, `searchMessages`                     | `{ cursorId?, cursorBefore?, cursorAround?, size? }`; перша сторінка без курсора | `nextCursor.id` / `prevCursor.id`      |
+| Стиль | Де | Запит | Відповідь |
+| --- | --- | --- | --- |
+| **Сторінка** | `fetchThreads`, `fetchContacts`, `searchLeft`, `searchTags` | `{ page, size }`, `page` від 1 | `next: true`, поки є наступна сторінка |
+| **Курсор** | `fetchMessageHistory`, `searchMessages` | `{ cursorId?, cursorBefore?, cursorAround?, size? }`; перша сторінка без курсора | `nextCursor.id` / `prevCursor.id` |
 
 Курсор — це id повідомлення, від якого гортати, тому нові повідомлення між
 викликами не зсувають сторінку. Див. [повідомлення](messages.md#історія).
@@ -148,24 +145,17 @@ const messagesService = createMessagesService(serviceConfig);
 ## Акаунт і контакти
 
 ```ts
-import {
-	createAccountService,
-	createContactsService,
-} from '@webitel/chat-web-sdk';
+import { createAccountService, createContactsService } from '@webitel/chat-web-sdk';
 
 // who is signed in (GET /v1/auth/token)
 const account = await createAccountService(serviceConfig).getAccount();
 
 // IM contacts the caller can write to; `q` searches, `page` / `size` page
-const { items, next } = await createContactsService(
-	serviceConfig,
-).fetchContacts({
+const { items, next } = await createContactsService(serviceConfig).fetchContacts({
 	q: 'ann',
 	size: 20,
 });
-await items[0].sendMessage({
-	body: 'Hello',
-});
+await items[0].sendMessage({ body: 'Hello' });
 ```
 
 Методи надсилання контакту адресують повідомлення контакту (`sub` / `iss`),
@@ -183,24 +173,14 @@ const accountService = createAccountService(serviceConfig);
 let auth = await accountService.issueToken(
 	{
 		clientId: 'your-app-client-id',
-		identity: {
-			sub: visitorId,
-			iss: 'https://your-site',
-			name: 'Ann',
-		},
+		identity: { sub: visitorId, iss: 'https://your-site', name: 'Ann' },
 	},
-	{
-		headers: {
-			'X-Webitel-Device': deviceId,
-		},
-	}, // optional
+	{ headers: { 'X-Webitel-Device': deviceId } }, // optional
 );
 // auth.token: { accessToken, expiresIn, refreshToken? }; auth.contact: the guest
 
 // later, before it expires
-auth = await accountService.issueToken({
-	refreshToken: auth.token?.refreshToken,
-});
+auth = await accountService.issueToken({ refreshToken: auth.token?.refreshToken });
 ```
 
 `issueToken` іде без токена з конфігу: його гетер не викликається (можливо,

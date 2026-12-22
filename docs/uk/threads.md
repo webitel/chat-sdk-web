@@ -35,15 +35,15 @@ const { items, next } = await threadsService.fetchThreads({
 const thread = await threadsService.fetchThread(threadId);
 ```
 
-| Параметр `fetchThreads` |                                                                                                        |
-| ----------------------- | ------------------------------------------------------------------------------------------------------ |
-| `page`, `size`, `sort`  | пагінація; `next` у відповіді каже, що є ще сторінка                                                   |
-| `q`                     | текст пошуку                                                                                           |
-| `types`                 | `DIRECT` / `GROUP` / `CHANNEL`                                                                         |
-| `ids`, `contactIds`     | лише ці треди або треди з цими контактами                                                              |
-| `unread`                | лише треди з непрочитаними повідомленнями                                                              |
-| `tags`, `excludeTags`   | [теги](#теги) поточного користувача, наприклад `excludeTags: [ThreadTag.Snoozed]` для основної вкладки |
-| `fields`                | повернути лише ці поля                                                                                 |
+| Параметр `fetchThreads` | |
+| --- | --- |
+| `page`, `size`, `sort` | пагінація; `next` у відповіді каже, що є ще сторінка |
+| `q` | текст пошуку |
+| `types` | `DIRECT` / `GROUP` / `CHANNEL` |
+| `ids`, `contactIds` | лише ці треди або треди з цими контактами |
+| `unread` | лише треди з непрочитаними повідомленнями |
+| `tags`, `excludeTags` | [теги](#теги) поточного користувача, наприклад `excludeTags: [ThreadTag.Snoozed]` для основної вкладки |
+| `fields` | повернути лише ці поля |
 
 Елементи — `IThread`, де `members` — це `IThreadMember`. Нові треди надходять
 із сокета подією `ThreadCreated` як `ISocketThread`: дії треду плюс кілька
@@ -54,11 +54,11 @@ const thread = await threadsService.fetchThread(threadId);
 
 ## Учасники й передача
 
-| Метод                                                       | Метод сервісу                    | Ендпоінт                                     |
-| ----------------------------------------------------------- | -------------------------------- | -------------------------------------------- |
-| `thread.addMember({ contact, role })`                       | `addMember(threadId, params)`    | `POST /v1/threads/{id}/members`              |
+| Метод | Метод сервісу | Ендпоінт |
+| --- | --- | --- |
+| `thread.addMember({ contact, role })` | `addMember(threadId, params)` | `POST /v1/threads/{id}/members` |
 | `thread.removeMember({ id })` / `member.removeFromThread()` | `removeMember(threadId, params)` | `DELETE /v1/threads/{id}/members/{memberId}` |
-| `thread.transfer({ contact, role })`                        | `transfer(threadId, params)`     | `POST /v1/threads/{id}/transfer`             |
+| `thread.transfer({ contact, role })` | `transfer(threadId, params)` | `POST /v1/threads/{id}/transfer` |
 
 - `contact` — IM-контакт, якого додають (`{ sub, iss }`), `role` —
   `ThreadMemberRole`.
@@ -73,12 +73,12 @@ const thread = await threadsService.fetchThread(threadId);
 Змінні треду — це дані «ключ/значення», прикріплені до треду, наприклад
 флоу-схемою або ботом.
 
-| Метод                                                  | Метод сервісу                                   | Ендпоінт                                  |
-| ------------------------------------------------------ | ----------------------------------------------- | ----------------------------------------- |
-| `thread.locateVariables()`                             | `locateVariables(threadId)`                     | `GET /v1/threads/{id}/variables`          |
-| `thread.setVariables({ variables: [{ key, value }] })` | `setVariables(threadId, params)`                | `POST /v1/threads/{id}/variables`         |
-| `thread.flushVariables({ keys })`                      | `flushVariables(threadId, params)`              | `DELETE /v1/threads/{id}/variables/flush` |
-| —                                                      | `searchVariables({ threadIds?, page?, size? })` | `GET /v1/variables`                       |
+| Метод | Метод сервісу | Ендпоінт |
+| --- | --- | --- |
+| `thread.locateVariables()` | `locateVariables(threadId)` | `GET /v1/threads/{id}/variables` |
+| `thread.setVariables({ variables: [{ key, value }] })` | `setVariables(threadId, params)` | `POST /v1/threads/{id}/variables` |
+| `thread.flushVariables({ keys })` | `flushVariables(threadId, params)` | `DELETE /v1/threads/{id}/variables/flush` |
+| — | `searchVariables({ threadIds?, page?, size? })` | `GET /v1/variables` |
 
 - `setVariables` перезаписує наявні ключі й додає решту; `flushVariables`
   видаляє вказані ключі. Обидва повертають змінні треду після зміни.
@@ -93,10 +93,7 @@ const thread = await threadsService.fetchThread(threadId);
 `fetchMessageHistory()`, без нічого, що його змінює.
 
 ```ts
-const { items, next } = await threadsService.searchLeft({
-	page: 1,
-	size: 30,
-});
+const { items, next } = await threadsService.searchLeft({ page: 1, size: 30 });
 
 // one thread by id; null when the caller never left it
 const left = await threadsService.findLeftThread(threadId);
@@ -114,14 +111,14 @@ const left = await threadsService.findLeftThread(threadId);
 Теги належать самому користувачеві: інші учасники їх не бачать. Кожна зміна
 надходить в інші його сесії як `ThreadTagsChanged` із повним поточним набором.
 
-| Метод треду             | Метод сервісу                  | Ендпоінт                             |
-| ----------------------- | ------------------------------ | ------------------------------------ |
-| `thread.snooze()`       | `snooze(threadId)`             | `POST /v1/threads/{id}/snooze`       |
-| `thread.unsnooze()`     | `unsnooze(threadId)`           | `DELETE /v1/threads/{id}/snooze`     |
-| `thread.addTag(tag)`    | `addTag(threadId, tag)`        | `POST /v1/threads/{id}/tags`         |
-| `thread.removeTag(tag)` | `removeTag(threadId, tag)`     | `DELETE /v1/threads/{id}/tags/{tag}` |
-| —                       | `removeTagById(tagId)`         | `DELETE /v1/tags/{id}`               |
-| —                       | `searchTags({ page?, size? })` | `GET /v1/tags`                       |
+| Метод треду | Метод сервісу | Ендпоінт |
+| --- | --- | --- |
+| `thread.snooze()` | `snooze(threadId)` | `POST /v1/threads/{id}/snooze` |
+| `thread.unsnooze()` | `unsnooze(threadId)` | `DELETE /v1/threads/{id}/snooze` |
+| `thread.addTag(tag)` | `addTag(threadId, tag)` | `POST /v1/threads/{id}/tags` |
+| `thread.removeTag(tag)` | `removeTag(threadId, tag)` | `DELETE /v1/threads/{id}/tags/{tag}` |
+| — | `removeTagById(tagId)` | `DELETE /v1/tags/{id}` |
+| — | `searchTags({ page?, size? })` | `GET /v1/tags` |
 
 - **Відкладання** (snooze) — це тег `snoozed` (`ThreadTag.Snoozed`): тред
   переходить на вкладку Snoozed поточного користувача й сам повертається, коли
@@ -139,14 +136,14 @@ const left = await threadsService.findLeftThread(threadId);
 
 ## Створення тредів, лічильники, CRM-контакт, передача від бота
 
-| Метод треду                          | Метод сервісу                                      | Ендпоінт                             |
-| ------------------------------------ | -------------------------------------------------- | ------------------------------------ |
-| —                                    | `createThread({ direct: { member } })` → `IThread` | `POST /v1/threads`                   |
-| —                                    | `fetchCounters({ types? })`                        | `GET /v1/threads/counters`           |
-| —                                    | `fetchUnreadSummary()`                             | `GET /v1/threads/unread`             |
-| `thread.setCrmContact(crmContactId)` | `setCrmContact(threadId, crmContactId)`            | `PUT /v1/threads/{id}/crm_contact`   |
-| `thread.takeOverFromBot()`           | `takeOverFromBot(threadId)`                        | `POST /v1/threads/{id}/bot/takeover` |
-| `thread.handBackToBot()`             | `handBackToBot(threadId)`                          | `POST /v1/threads/{id}/bot/handback` |
+| Метод треду | Метод сервісу | Ендпоінт |
+| --- | --- | --- |
+| — | `createThread({ direct: { member } })` → `IThread` | `POST /v1/threads` |
+| — | `fetchCounters({ types? })` | `GET /v1/threads/counters` |
+| — | `fetchUnreadSummary()` | `GET /v1/threads/unread` |
+| `thread.setCrmContact(crmContactId)` | `setCrmContact(threadId, crmContactId)` | `PUT /v1/threads/{id}/crm_contact` |
+| `thread.takeOverFromBot()` | `takeOverFromBot(threadId)` | `POST /v1/threads/{id}/bot/takeover` |
+| `thread.handBackToBot()` | `handBackToBot(threadId)` | `POST /v1/threads/{id}/bot/handback` |
 
 - **`createThread`** відкриває прямий тред, де другий учасник —
   `direct.member` (`{ sub, iss }` IM-контакту). Учасники отримують
@@ -167,13 +164,13 @@ const left = await threadsService.findLeftThread(threadId);
 **Перегляд** (preview) дає контакту тимчасовий доступ до треду на читання, не
 роблячи його учасником.
 
-| Метод                                                                     | Метод сервісу                                         | Ендпоінт                                                |
-| ------------------------------------------------------------------------- | ----------------------------------------------------- | ------------------------------------------------------- |
-| `thread.givePreview({ contact, durationMs? })`                            | `givePreview(threadId, params)`                       | `POST /v1/threads/{id}/preview`                         |
-| `thread.removeFromPreview({ contact })`                                   | `removeFromPreview(threadId, params)`                 | `POST /v1/threads/{id}/preview/remove`                  |
-| `thread.upgradePreviewToFullMember({ contact, role? })` → `IThreadMember` | `upgradePreviewToFullMember(threadId, params)`        | `POST /v1/threads/{id}/preview/upgrade`                 |
-| `member.fetchPermissions()`                                               | `fetchMemberPermissions(threadId, memberId)`          | `GET /v1/threads/{id}/members/{memberId}/permissions`   |
-| `member.updatePermissions({ canSendMessages?, … })`                       | `updateMemberPermissions(threadId, memberId, update)` | `PATCH /v1/threads/{id}/members/{memberId}/permissions` |
+| Метод | Метод сервісу | Ендпоінт |
+| --- | --- | --- |
+| `thread.givePreview({ contact, durationMs? })` | `givePreview(threadId, params)` | `POST /v1/threads/{id}/preview` |
+| `thread.removeFromPreview({ contact })` | `removeFromPreview(threadId, params)` | `POST /v1/threads/{id}/preview/remove` |
+| `thread.upgradePreviewToFullMember({ contact, role? })` → `IThreadMember` | `upgradePreviewToFullMember(threadId, params)` | `POST /v1/threads/{id}/preview/upgrade` |
+| `member.fetchPermissions()` | `fetchMemberPermissions(threadId, memberId)` | `GET /v1/threads/{id}/members/{memberId}/permissions` |
+| `member.updatePermissions({ canSendMessages?, … })` | `updateMemberPermissions(threadId, memberId, update)` | `PATCH /v1/threads/{id}/members/{memberId}/permissions` |
 
 - `durationMs` рахується від поточного моменту і є рядком int64. Якщо перегляд
   ще активний, повторне надання його подовжує. У відповіді `preview` має

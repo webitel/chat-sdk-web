@@ -16,14 +16,14 @@ cover each tool in depth.
 
 From the wire up; each layer uses the ones below it.
 
-| Layer             | Tools                                                                                                                                                                                                                                                                                                    | Gives you                                                                                                                                                | Guide                                                                                   |
-| ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
-| **Connection**    | `createServiceConfig`, `createSocketConfig`                                                                                                                                                                                                                                                              | where the gateway is, how to authenticate                                                                                                                | [setup](setup.md#configs)                                                               |
-| **REST**          | services (`createThreadsService`, `createMessagesService`, `createContactsService`, `createAccountService`) and the entities they return (`IThread`, `IMessage`, `IContact`, …)                                                                                                                          | one request per call; the response, nothing kept                                                                                                         | [setup](setup.md#entities-and-services), [threads](threads.md), [messages](messages.md) |
-| **Live events**   | `createChatsSocketClient`                                                                                                                                                                                                                                                                                | typed events, reconnect, connection state                                                                                                                | [socket](socket.md)                                                                     |
-| **Catch-up**      | `createUpdatesService().fetchUpdates`                                                                                                                                                                                                                                                                    | what the socket missed, since a cursor                                                                                                                   | [updates](updates.md)                                                                   |
-| **Message state** | `toChatMessage`, `createTimelineState`, `applyHistoryPage`, `applySocketEvent`, `applyUpdates`, `applyActionResult`, `applyReadStates`; `getMessageDelivery`, `getMessageAuthor`, `toMemberChange`, `toMessageOwner`, `toReadStates`; opt-in workspace rules `isContactCentreMember`, `isInternalThread` | one message shape, pure functions that apply every change to a thread's messages, and what to show for a message (✓ / ✓✓, whose it is, "Ann joined")     | [timeline](timeline.md#your-own-store-the-update-functions)                             |
-| **Ready stores**  | `createThreadTimeline`, `createThreadTyping`, `createTypingTracker`, `createThreadPreviews`                                                                                                                                                                                                              | one thread's messages and who is typing, kept current from all of the above; typing and each thread's newest message and unread count across all threads | [timeline](timeline.md)                                                                 |
+| Layer | Tools | Gives you | Guide |
+| --- | --- | --- | --- |
+| **Connection** | `createServiceConfig`, `createSocketConfig` | where the gateway is, how to authenticate | [setup](setup.md#configs) |
+| **REST** | services (`createThreadsService`, `createMessagesService`, `createContactsService`, `createAccountService`) and the entities they return (`IThread`, `IMessage`, `IContact`, …) | one request per call; the response, nothing kept | [setup](setup.md#entities-and-services), [threads](threads.md), [messages](messages.md) |
+| **Live events** | `createChatsSocketClient` | typed events, reconnect, connection state | [socket](socket.md) |
+| **Catch-up** | `createUpdatesService().fetchUpdates` | what the socket missed, since a cursor | [updates](updates.md) |
+| **Message state** | `toChatMessage`, `createTimelineState`, `applyHistoryPage`, `applySocketEvent`, `applyUpdates`, `applyActionResult`, `applyReadStates`; `getMessageDelivery`, `getMessageAuthor`, `toMemberChange`, `toMessageOwner`, `toReadStates`; opt-in workspace rules `isContactCentreMember`, `isInternalThread` | one message shape, pure functions that apply every change to a thread's messages, and what to show for a message (✓ / ✓✓, whose it is, "Ann joined") | [timeline](timeline.md#your-own-store-the-update-functions) |
+| **Ready stores** | `createThreadTimeline`, `createThreadTyping`, `createTypingTracker`, `createThreadPreviews` | one thread's messages and who is typing, kept current from all of the above; typing and each thread's newest message and unread count across all threads | [timeline](timeline.md) |
 
 The lower you stay, the more you decide and the more you write. The higher
 you go, the more the SDK decides: ordering, merging, optimistic sends,
@@ -110,25 +110,25 @@ or the socket, or let the timeline do it.
 
 ### Which message shape
 
-| Shape            | Comes from                      | Has methods    | Times and `seq`      | Use it for                                             |
-| ---------------- | ------------------------------- | -------------- | -------------------- | ------------------------------------------------------ |
-| `IMessage`       | history, search, `fetchUpdates` | yes            | strings (REST int64) | acting on one message from REST                        |
-| `ISocketMessage` | `ThreadMessage` events          | yes            | numbers              | acting on a message as it arrives                      |
-| `ChatMessage`    | `toChatMessage`, the timeline   | no, plain data | numbers              | rendering and storing; the same shape from either wire |
+| Shape | Comes from | Has methods | Times and `seq` | Use it for |
+| --- | --- | --- | --- | --- |
+| `IMessage` | history, search, `fetchUpdates` | yes | strings (REST int64) | acting on one message from REST |
+| `ISocketMessage` | `ThreadMessage` events | yes | numbers | acting on a message as it arrives |
+| `ChatMessage` | `toChatMessage`, the timeline | no, plain data | numbers | rendering and storing; the same shape from either wire |
 
 If you keep messages from both history and the socket in one list, convert
 them to `ChatMessage` first.
 
 ### Timeline, update functions, or neither
 
-|                                       | `createThreadTimeline`    | update functions                                                   | entities and services only              |
-| ------------------------------------- | ------------------------- | ------------------------------------------------------------------ | --------------------------------------- |
-| Messages kept current from the socket | yes                       | you call them from your handlers                                   | you write it                            |
-| History paging                        | `load()` / `loadOlder()`  | you fetch, they merge                                              | you fetch and merge                     |
-| Optimistic send with `sendId`         | yes                       | `applyActionResult` `send` / `sent` / `sendFailed` / `sendAborted` | you write it                            |
-| Catch-up after a drop                 | by itself                 | `applyUpdates` with your `fetchUpdates`                            | you write it                            |
-| Where state lives                     | inside the timeline       | your store                                                         | yours                                   |
-| Best for                              | one open thread on screen | apps with a central store                                          | scripts, one-off actions, custom models |
+| | `createThreadTimeline` | update functions | entities and services only |
+| --- | --- | --- | --- |
+| Messages kept current from the socket | yes | you call them from your handlers | you write it |
+| History paging | `load()` / `loadOlder()` | you fetch, they merge | you fetch and merge |
+| Optimistic send with `sendId` | yes | `applyActionResult` `send` / `sent` / `sendFailed` / `sendAborted` | you write it |
+| Catch-up after a drop | by itself | `applyUpdates` with your `fetchUpdates` | you write it |
+| Where state lives | inside the timeline | your store | yours |
+| Best for | one open thread on screen | apps with a central store | scripts, one-off actions, custom models |
 
 ### Catching up after the socket was down
 
