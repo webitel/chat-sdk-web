@@ -2,9 +2,12 @@
 
 # Треди
 
-Дії з тредом є на самому треді (`IThread` із `fetchThreads` чи
-`fetchThread`; `ISocketThread` із події сокета `ThreadCreated`) і на сервісі,
-який приймає id треду.
+Дії з тредом є:
+
+- на самому треді (`IThread` із `fetchThreads` чи `fetchThread`; `ISocketThread`
+  із події сокета `ThreadCreated`);
+
+- на сервісі, який приймає id треду.
 
 ```ts
 import { createThreadsService } from '@webitel/chat-web-sdk';
@@ -44,12 +47,14 @@ const thread = await threadsService.fetchThread(threadId);
 | `tags`, `excludeTags` | [теги](#теги) поточного користувача, наприклад `excludeTags: [ThreadTag.Snoozed]` для основної вкладки |
 | `fields` | повернути лише ці поля |
 
-Елементи — `IThread`, де `members` — це `IThreadMember`. Нові треди надходять
-із сокета подією `ThreadCreated` як `ISocketThread`: дії треду плюс кілька
-полів, які надсилає сокет (`members` як піри, `createdAt` в Unix ms; без
-`lastMsg` та `unreadCount` — заради них завантажте тред). `MemberAdded` /
-`MemberLeft` із власним `contactId` поточного користувача повідомляють, що
-він приєднався до треду або залишив його.
+Елементи — `IThread`, де `members` — це `IThreadMember`.
+
+Нові треди надходять із сокета подією `ThreadCreated` як `ISocketThread`: дії
+треду плюс кілька полів, які надсилає сокет (`members` як піри, `createdAt` в
+Unix ms; без `lastMsg` та `unreadCount` — заради них завантажте тред).
+
+`MemberAdded` / `MemberLeft` із власним `contactId` поточного користувача
+повідомляють, що він приєднався до треду або залишив його.
 
 ## Учасники й передача
 
@@ -61,8 +66,10 @@ const thread = await threadsService.fetchThread(threadId);
 
 - `contact` — IM-контакт, якого додають (`{ sub, iss }`), `role` —
   `ThreadMemberRole`.
-- **Передача** однією операцією додає контакт і вилучає поточного
-  користувача: так розмову передають колезі.
+
+- **Передача** однією операцією додає контакт і вилучає поточного користувача:
+  так розмову передають колезі.
+
 - Кожен учасник отримує `MemberAdded` / `MemberLeft`. У треді також з'являється
   повідомлення `system` (`member_added`, `member_removed` або `transferred`),
   тож зміну видно в історії та в [таймлайні](timeline.md).
@@ -80,9 +87,12 @@ const thread = await threadsService.fetchThread(threadId);
 | — | `searchVariables({ threadIds?, page?, size? })` | `GET /v1/variables` |
 
 - `setVariables` перезаписує наявні ключі й додає решту; `flushVariables`
-  видаляє вказані ключі. Обидва повертають змінні треду після зміни.
-- Назви та значення надсилаються й повертаються як є, без перетворення
-  регістру.
+  видаляє вказані ключі.
+
+  Обидва повертають змінні треду після зміни.
+
+- Назви та значення надсилаються й повертаються як є, без перетворення регістру.
+
 - Зміни надходять у сокет як `VariableSet` / `VariableFlush`, де не вказано,
   який це тред: завантажте змінні, які показуєте, повторно.
 
@@ -100,9 +110,12 @@ const left = await threadsService.findLeftThread(threadId);
 
 Бекенд повертає по одному елементу на кожен завершений період участі
 користувача: `id` — це тред (з `thread_id`), `membershipId` — період.
-`findLeftThread` запитує в `searchLeft` лише цей тред (`ids`): окремого
-виклику для одного залишеного треду шлюз не має. `queue` — черга, через яку
-користувач отримав тред, якщо вона відома бекенду.
+
+`findLeftThread` запитує в `searchLeft` лише цей тред (`ids`): окремого виклику
+для одного залишеного треду шлюз не має.
+
+`queue` — черга, через яку користувач отримав тред, якщо вона відома бекенду.
+
 `createLeftThread(raw, { serviceConfig })` загортає сирі дані, які у вас уже є.
 
 ## Теги
@@ -120,18 +133,27 @@ const left = await threadsService.findLeftThread(threadId);
 | — | `searchTags({ page?, size? })` | `GET /v1/tags` |
 
 - **Відкладання** (snooze) — це тег `snoozed` (`ThreadTag.Snoozed`): тред
-  переходить на вкладку Snoozed поточного користувача й сам повертається, коли
-  в нього пише хтось інший або коли користувач залишає тред. Обидва виклики
-  успішні, навіть якщо змінювати нічого.
+  переходить на вкладку Snoozed поточного користувача й сам повертається, коли в
+  нього пише хтось інший або коли користувач залишає тред.
+
+  Обидва виклики успішні, навіть якщо змінювати нічого.
+
 - `addTag` повертає збережений тег (`{ id, tag, threadId, createdAt }`);
-  `removeTagById` приймає цей `id`. `removeTag` працює за назвою, кодує її для
-  URL і успішний, навіть коли такого тегу немає.
+  `removeTagById` приймає цей `id`.
+
+  `removeTag` працює за назвою, кодує її для URL і успішний, навіть коли такого
+  тегу немає.
+
 - `searchTags` повертає назви тегів, які використовує користувач
-  (`{ tags, next }`), наприклад для автодоповнення. Фільтруйте треди за
-  тегами через `fetchThreads({ tags, excludeTags })`.
+  (`{ tags, next }`), наприклад для автодоповнення.
+
+  Фільтруйте треди за тегами через `fetchThreads({ tags, excludeTags })`.
+
 - Назви тегів надсилаються й повертаються як є: в ендпоінтах тегів, у фільтрі
-  `fetchThreads` і в `tags` треду. `vipCustomer` лишається `vipCustomer`,
-  `vip_customer` лишається `vip_customer`.
+  `fetchThreads` і в `tags` треду.
+
+  `vipCustomer` лишається `vipCustomer`, `vip_customer` лишається
+  `vip_customer`.
 
 ## Створення тредів, лічильники, CRM-контакт, передача від бота
 
@@ -144,17 +166,23 @@ const left = await threadsService.findLeftThread(threadId);
 | `thread.takeOverFromBot()` | `takeOverFromBot(threadId)` | `POST /v1/threads/{id}/bot/takeover` |
 | `thread.handBackToBot()` | `handBackToBot(threadId)` | `POST /v1/threads/{id}/bot/handback` |
 
-- **`createThread`** відкриває прямий тред, де другий учасник —
-  `direct.member` (`{ sub, iss }` IM-контакту). Учасники отримують
-  `ThreadCreated`.
+- **`createThread`** відкриває прямий тред, де другий учасник — `direct.member`
+  (`{ sub, iss }` IM-контакту).
+
+  Учасники отримують `ThreadCreated`.
+
 - **`fetchCounters`** повертає `{ all, active, snoozed }`, кожен у вигляді
   `{ total, unreadChats }`: вкладки панелі чатів. `types` обмежує підрахунок
   тредами `DIRECT` / `GROUP` / `CHANNEL`.
+
 - **`fetchUnreadSummary`** повертає `{ unreadChats, unreadMessages }` для
   поточного користувача; `unreadMessages` — рядок int64.
-- **`setCrmContact`** зберігає CRM-контакт, який оператор обрав для треду;
-  `''` очищає його. Саме зв'язування IM-контакту з CRM-контактом виконується
-  в CRM API.
+
+- **`setCrmContact`** зберігає CRM-контакт, який оператор обрав для треду; `''`
+  очищає його.
+
+  Саме зв'язування IM-контакту з CRM-контактом виконується в CRM API.
+
 - **Передача від бота**: `takeOverFromBot` передає розмову від бота треду
   операторові; `handBackToBot` повертає її, а оператор лишається в треді.
 
@@ -171,13 +199,20 @@ const left = await threadsService.findLeftThread(threadId);
 | `member.fetchPermissions()` | `fetchMemberPermissions(threadId, memberId)` | `GET /v1/threads/{id}/members/{memberId}/permissions` |
 | `member.updatePermissions({ canSendMessages?, … })` | `updateMemberPermissions(threadId, memberId, update)` | `PATCH /v1/threads/{id}/members/{memberId}/permissions` |
 
-- `durationMs` рахується від поточного моменту і є рядком int64. Якщо перегляд
-  ще активний, повторне надання його подовжує. У відповіді `preview` має
-  `expiresAt`.
+- `durationMs` рахується від поточного моменту і є рядком int64.
+
+  Якщо перегляд ще активний, повторне надання його подовжує.
+
+  У відповіді `preview` має `expiresAt`.
+
 - **Підвищення** (upgrade) одним кроком скасовує перегляд і додає контакт як
   учасника (типову `role` задає сервер), повертаючи нового учасника.
+
 - **Дозволи** — це прапорці: `canSendMessages`, `canAddMembers`,
   `canRemoveMembers`, `canChangeMembersPermissions`, `canChangeThreadInfo`,
-  `canDeleteMessages`. `updatePermissions` змінює лише передані прапорці й
-  повертає дозволи учасника після зміни. Шлюз приймає їх як query-параметри;
-  SDK так їх і надсилає.
+  `canDeleteMessages`.
+
+  `updatePermissions` змінює лише передані прапорці й повертає дозволи учасника
+  після зміни.
+
+  Шлюз приймає їх як query-параметри; SDK так їх і надсилає.
