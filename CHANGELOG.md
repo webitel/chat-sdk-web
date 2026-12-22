@@ -1,5 +1,11 @@
 # `@webitel/chat-web-sdk` Changelog
 
+## [0.0.38] - 2026-12-22
+
+### Fixes
+
+- FIX a live system message leaves a thread preview's unread count alone, as it already leaves the message shown (DES-729)
+
 ## [0.0.37] - 2026-12-22
 
 ### Fixes

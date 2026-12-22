@@ -136,7 +136,7 @@ describe('threadPreviewsState', () => {
 			expect(system.lastMessage).toBeUndefined();
 		});
 
-		it('keeps the message shown when a live system message comes', () => {
+		it('keeps the message shown and the unread count when a live system message comes', () => {
 			const shown = {
 				id: 'hello',
 				seq: 1,
@@ -163,6 +163,7 @@ describe('threadPreviewsState', () => {
 			);
 
 			expect(row?.lastMessage).toBe(shown);
+			expect(row?.unreadCount).toBe(0);
 			expect(row?.updatedAt).toBe(2000);
 		});
 	});
