@@ -807,116 +807,16 @@ describe('own actions', () => {
 			]);
 		});
 
-		it('below what was resolved when it failed: an earlier send on its way lands above it once it has a seq', () => {
+		it('two failed sends keep the order they were made in, whichever failed first', () => {
 			let state = applyActionResult(sendTwo(), fail('local-B'));
-			state = applySocketEvent(state, live('m-3', 3));
-			expect(ids(state)).toEqual([
-				'm-1',
-				'local-B',
-				'm-3',
-				'local-A',
-			]);
-
-			state = applySocketEvent(
-				state,
-				live('m-A', 2, {
-					sendId: 'local-A',
-				}),
-			);
-			expect(ids(state)).toEqual([
-				'm-1',
-				'm-A',
-				'local-B',
-				'm-3',
-			]);
-		});
-
-		it('stays put when an earlier send lands below a message that came since', () => {
-			let state = applyActionResult(sendTwo(), fail('local-B'));
-			state = applySocketEvent(state, live('m-2', 2));
-			state = applySocketEvent(
-				state,
-				live('m-A', 3, {
-					sendId: 'local-A',
-				}),
-			);
-
-			expect(ids(state)).toEqual([
-				'm-1',
-				'local-B',
-				'm-2',
-				'm-A',
-			]);
-		});
-
-		it('an earlier send that fails after it goes where that one failed', () => {
-			let state = applyActionResult(sendTwo(), fail('local-B'));
-			state = applySocketEvent(state, live('m-3', 3));
 			state = applyActionResult(state, fail('local-A'));
+			state = applySocketEvent(state, live('m-2', 2));
 
 			expect(ids(state)).toEqual([
 				'm-1',
-				'local-B',
-				'm-3',
 				'local-A',
-			]);
-		});
-
-		it("below an earlier send whose REST copy came before the send's response", () => {
-			let state = applyActionResult(sendTwo(), fail('local-B'));
-			state = applyUpdates(state, {
-				threadId: 't-1',
-				messages: [
-					{
-						id: 'm-A',
-						body: 'body m-A',
-						type: 1,
-						seq: '2',
-						createdAt: '2400',
-					},
-				],
-			} as unknown as UpdatesThreadChanges);
-			state = applyActionResult(state, {
-				action: 'sent',
-				sendId: 'local-A',
-				messageId: 'm-A',
-			});
-
-			expect(ids(state)).toEqual([
-				'm-1',
-				'm-A',
 				'local-B',
-			]);
-		});
-
-		it('failed before any history: below the history loaded later, above what came live meanwhile', () => {
-			let state = applyActionResult(
-				createTimelineState('t-1'),
-				send({
-					sendId: 'local-1',
-					createdAt: 2000,
-				}),
-			);
-			state = applyActionResult(state, fail('local-1'));
-			state = applySocketEvent(state, live('m-3', 3));
-			state = applyHistoryPage(
-				state,
-				[
-					chat('m-1', 1),
-					chat('m-2', 2),
-					chat('m-3', 3),
-				],
-				{
-					replace: true,
-					hasOlder: false,
-				},
-			);
-
-			expect(ids(state)).toEqual([
-				'm-1',
 				'm-2',
-				'local-1',
-				'm-3',
 			]);
 		});
 
