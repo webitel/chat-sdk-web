@@ -15,14 +15,27 @@ import { toNumber } from '../utils/toNumber';
  * `createThreadPreviews` wires them to the socket.
  */
 
-/** `fetchThreads` fields `seed()` reads; the default answer has no `last_msg`. */
+/** `fetchThreads` fields `seed()` reads; `lastMsg` is the fallback (DES-729). */
 export const THREAD_PREVIEW_FIELDS: readonly string[] = Object.freeze([
 	'id',
+	'lastContentMsg',
 	'lastMsg',
 	'unreadCount',
 	'updatedAt',
 	'members',
 ]);
+
+/** A message a row can show: `undefined` for none or a system one. */
+const toContentMessage = (
+	raw: IThread['lastMsg'],
+	threadId: string,
+): ChatMessage | undefined => {
+	if (!raw?.id) return undefined;
+	const message = toChatMessage(raw as MessageModel, {
+		threadId,
+	});
+	return message.type === 'system' ? undefined : message;
+};
 
 /**
  * A thread as the server returned it, as a preview. `known` is the preview
@@ -34,11 +47,10 @@ export function toThreadPreview(
 	},
 	known?: ThreadPreview,
 ): ThreadPreview {
-	const fetched = thread.lastMsg?.id
-		? toChatMessage(thread.lastMsg as MessageModel, {
-				threadId: thread.id,
-			})
-		: undefined;
+	const fetched = toContentMessage(
+		thread.lastContentMsg ?? thread.lastMsg,
+		thread.id,
+	);
 	const live = known?.lastMessage;
 	const lastMessage =
 		live?.seq !== undefined &&
@@ -75,7 +87,8 @@ export function withCreatedThread(
 
 /**
  * A live message: the thread's newest now, unread + 1 unless `mine`. A
- * thread not held yet gets an unknown unread count. `undefined` for a
+ * thread not held yet gets an unknown unread count. A system message keeps
+ * the message shown (DES-729). `undefined` for a
  * repeat or a message older than the one shown.
  */
 export function withLiveMessage(
@@ -95,7 +108,7 @@ export function withLiveMessage(
 	const unread = preview?.unreadCount;
 	return {
 		threadId,
-		lastMessage: message,
+		lastMessage: message.type === 'system' ? shown : message,
 		unreadCount: unread === undefined || mine ? unread : unread + 1,
 		updatedAt: Math.max(preview?.updatedAt ?? 0, message.createdAt),
 	};

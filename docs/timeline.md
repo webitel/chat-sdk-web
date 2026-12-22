@@ -416,8 +416,8 @@ What moves each row:
 
 | Change | Preview |
 | --- | --- |
-| a `fetchThreads` page, `seed(threads)` | starts (or resets) the row from the server: its `lastMsg`, `unreadCount`, `updatedAt`; a newer live message stays |
-| `ThreadMessage` | the newest message; unread + 1 unless it is the caller's (`self`) |
+| a `fetchThreads` page, `seed(threads)` | starts (or resets) the row from the server: its last content message (`lastContentMsg`, else a non-system `lastMsg`), `unreadCount`, `updatedAt`; a newer live message stays |
+| `ThreadMessage` | the newest message (a system one keeps the message shown); unread + 1 unless it is the caller's (`self`) |
 | `MessageEdited` / `MessageDeleted` of the newest message | its body / `deleted` |
 | the caller read it here: a timeline given `previews`, or `applyRead(id, upToSeq?)` | unread 0 when the read covers the newest message; re-fetched otherwise |
 | the caller read it elsewhere: `MessageStatus` `read` from the caller | the event's `unreadCount` |
