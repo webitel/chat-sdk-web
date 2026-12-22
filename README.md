@@ -4,10 +4,14 @@ English | [Українська](https://github.com/webitel/chat-sdk-web/blob/ma
 
 > **Beta:** This SDK is in beta. APIs and behavior may change between releases; pin versions in production and review the changelog when upgrading.
 
-Webitel chats in the browser: the IM gateway's REST API as typed services and
-entities, its WebSocket with typed event payloads and automatic reconnect,
-and ready-made stores that keep a thread's messages, typing and a thread
-list up to date.
+Webitel chats in the browser:
+
+- the IM gateway's REST API as typed services and entities;
+
+- its WebSocket with typed event payloads and automatic reconnect;
+
+- ready-made stores that keep a thread's messages, typing and a thread list up
+  to date.
 
 ## Install
 
@@ -17,7 +21,8 @@ npm install @webitel/chat-web-sdk
 
 ESM only. Runs in browsers and in Node 22+ (it uses the global `WebSocket`).
 
-The guides describe `main`. What the [changelog](https://github.com/webitel/chat-sdk-web/blob/main/CHANGELOG.md)
+The guides describe `main`. What the
+[changelog](https://github.com/webitel/chat-sdk-web/blob/main/CHANGELOG.md)
 lists under **Unreleased** (the thread timeline, typing, thread previews,
 delivery acks, …) is not on npm yet.
 
@@ -85,7 +90,16 @@ await socket.disconnect();
 | [Messages](https://github.com/webitel/chat-sdk-web/blob/main/docs/messages.md) | sending text and files, replies and retries, files already uploaded, history paging, edit / delete / react / read, typing, interactive buttons and other message kinds, forwarding, search |
 | [Updates](https://github.com/webitel/chat-sdk-web/blob/main/docs/updates.md) | catching up on what the socket missed with `fetchUpdates` |
 
-Design decisions are recorded in [docs/adr](https://github.com/webitel/chat-sdk-web/tree/main/docs/adr).
-A runnable Vue app is in [examples/vue](https://github.com/webitel/chat-sdk-web/tree/main/examples/vue).
-Changes per release: [CHANGELOG.md](https://github.com/webitel/chat-sdk-web/blob/main/CHANGELOG.md).
-Everything the package exports: [src/index.ts](https://github.com/webitel/chat-sdk-web/blob/main/src/index.ts).
+Also in the repository:
+
+- design decisions:
+  [docs/adr](https://github.com/webitel/chat-sdk-web/tree/main/docs/adr);
+
+- a runnable Vue app:
+  [examples/vue](https://github.com/webitel/chat-sdk-web/tree/main/examples/vue);
+
+- changes per release:
+  [CHANGELOG.md](https://github.com/webitel/chat-sdk-web/blob/main/CHANGELOG.md);
+
+- everything the package exports:
+  [src/index.ts](https://github.com/webitel/chat-sdk-web/blob/main/src/index.ts).
