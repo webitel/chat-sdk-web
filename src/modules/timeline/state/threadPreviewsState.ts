@@ -15,11 +15,7 @@ import { toNumber } from '../utils/toNumber';
  * `createThreadPreviews` wires them to the socket.
  */
 
-/**
- * `fetchThreads` fields `seed()` reads; the default answer has no `last_msg`.
- * A row shows the last content message, never a system one (DES-729);
- * `lastMsg` stands in for a backend without `lastContentMsg`.
- */
+/** `fetchThreads` fields `seed()` reads; `lastMsg` is the fallback (DES-729). */
 export const THREAD_PREVIEW_FIELDS: readonly string[] = Object.freeze([
 	'id',
 	'lastContentMsg',
