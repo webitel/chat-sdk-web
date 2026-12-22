@@ -25,7 +25,9 @@
 		"code-check:ci": "npm run biome:ci && npm run typecheck:ci && npm run test:ci",
 		"test:watch": "vitest",
 		"biome:ci:gh": "biome ci ./src --reporter=github",
-		"test:unit:ci": "vitest run --coverage"
+		"test:unit:ci": "vitest run --coverage",
+		"docs:uk:check": "node scripts/docs-uk.mjs",
+		"docs:uk:sync": "node scripts/docs-uk.mjs sync"
 	},
 	"main": "./dist/index.js",
 	"types": "./dist/index.d.ts",

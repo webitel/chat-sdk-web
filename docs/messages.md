@@ -1,3 +1,5 @@
+English | [Українська](uk/messages.md)
+
 # Messages
 
 Methods here send the request and return the response; they do not change
@@ -33,13 +35,17 @@ A message has an optional text `body` and at most one kind of
 ```ts
 import { MessageAttachmentType } from '@webitel/chat-web-sdk';
 
-await thread.sendMessage({ body: 'Hello' });
+await thread.sendMessage({
+	body: 'Hello',
+});
 
 await thread.sendMessage({
 	body: 'The contract', // caption, optional
 	attachments: {
 		type: MessageAttachmentType.Documents, // or MessageAttachmentType.Images
-		files: [...(input.files ?? [])], // a File or File[]
+		files: [
+			...(input.files ?? []),
+		], // a File or File[]
 	},
 });
 ```
@@ -75,13 +81,19 @@ await thread.sendMessage({
 ```ts
 const controller = new AbortController();
 await thread.sendMessage(
-	{ attachments: { type: MessageAttachmentType.Documents, files } },
+	{
+		attachments: {
+			type: MessageAttachmentType.Documents,
+			files,
+		},
+	},
 	{
 		onProgress: ({ loaded, total }) => (percent.value = (loaded / total) * 100),
 		signal: controller.signal, // controller.abort() on "cancel"
 	},
 );
 ```
+
 - **`sendId`** is your own id for the send. The server's `ThreadMessage`
   echo carries it back, so you can replace an optimistic "sending…" bubble
   with the real message. The [timeline](timeline.md) does this for you.
@@ -103,7 +115,9 @@ await thread.sendMessage(
 
 ```ts
 // the newest page
-const page = await thread.fetchMessageHistory({ size: 50 });
+const page = await thread.fetchMessageHistory({
+	size: 50,
+});
 
 // the page before it: older than the oldest message shown
 const older = await thread.fetchMessageHistory({
@@ -113,13 +127,13 @@ const older = await thread.fetchMessageHistory({
 });
 ```
 
-| Param | |
-| --- | --- |
-| `size` | messages per page |
-| `cursorId` | the message to page from; omit for the newest page |
-| `cursorBefore` | `false`: messages older than the cursor; `true`: newer |
-| `cursorAround` | `size` messages centred on the cursor, ignoring `cursorBefore`: open a search hit in context |
-| `ids`, `senderIds`, `types` | filters |
+| Param                       |                                                                                              |
+| --------------------------- | -------------------------------------------------------------------------------------------- |
+| `size`                      | messages per page                                                                            |
+| `cursorId`                  | the message to page from; omit for the newest page                                           |
+| `cursorBefore`              | `false`: messages older than the cursor; `true`: newer                                       |
+| `cursorAround`              | `size` messages centred on the cursor, ignoring `cursorBefore`: open a search hit in context |
+| `ids`, `senderIds`, `types` | filters                                                                                      |
 
 The response has `items` (order them by `seq` to show them); `nextCursor` /
 `prevCursor`, to continue from the page's oldest / newest message; and
@@ -137,21 +151,35 @@ each item into a `ChatMessage` with `toChatMessage`, and the thread's read
 positions into a timeline's `readStates` with `toReadStates(thread)`:
 
 ```ts
-import { getMessageDelivery, toChatMessage, toReadStates } from '@webitel/chat-web-sdk';
+import {
+	getMessageDelivery,
+	toChatMessage,
+	toReadStates,
+} from '@webitel/chat-web-sdk';
 
-const messages = page.items.map((item) => toChatMessage(item, { threadId: thread.id }));
+const messages = page.items.map((item) =>
+	toChatMessage(item, {
+		threadId: thread.id,
+	}),
+);
 const readStates = toReadStates(thread);
-getMessageDelivery({ readStates, selfMemberId }, messages[0]);
+getMessageDelivery(
+	{
+		readStates,
+		selfMemberId,
+	},
+	messages[0],
+);
 ```
 
 ## Edit, delete, react, read
 
-| Message method | Service method | Endpoint | Others receive |
-| --- | --- | --- | --- |
-| `message.edit(body)` | `editMessage(id, { body })` | `PATCH /v1/messages/{id}` | `MessageEdited` |
-| `message.delete()` | `deleteMessages(ids)` | `POST /v1/messages/delete` | `MessageDeleted` |
-| `message.react(emoji, { sendId? })` | `setReaction(id, { emoji, sendId? })` | `POST /v1/messages/{id}/reaction` | `MessageReaction` |
-| `message.markRead()` | `markRead(threadId, { id?, upToSeq? })` | `POST /v1/threads/{threadId}/read` | `MessageStatus` (`read`) |
+| Message method                      | Service method                          | Endpoint                           | Others receive           |
+| ----------------------------------- | --------------------------------------- | ---------------------------------- | ------------------------ |
+| `message.edit(body)`                | `editMessage(id, { body })`             | `PATCH /v1/messages/{id}`          | `MessageEdited`          |
+| `message.delete()`                  | `deleteMessages(ids)`                   | `POST /v1/messages/delete`         | `MessageDeleted`         |
+| `message.react(emoji, { sendId? })` | `setReaction(id, { emoji, sendId? })`   | `POST /v1/messages/{id}/reaction`  | `MessageReaction`        |
+| `message.markRead()`                | `markRead(threadId, { id?, upToSeq? })` | `POST /v1/threads/{threadId}/read` | `MessageStatus` (`read`) |
 
 - **Edit** replaces the `body`, which must not be empty. Only the sender or an
   authorized user may edit. The response carries the new `version` and
@@ -187,10 +215,10 @@ values are not: ids and emoji arrive and leave as they are.
 
 ## Typing and reading a thread
 
-| Thread method | Service method | Endpoint | Others receive |
-| --- | --- | --- | --- |
-| `thread.sendTyping({ previewText?, timeoutMs? })` | `sendTyping(threadId, params?)` | `POST /v1/threads/{id}/typing` | `Typing` |
-| `thread.markRead({ id } \| { upToSeq })` | `markRead(threadId, params)` | `POST /v1/threads/{id}/read` | `MessageStatus` (`read`) |
+| Thread method                                     | Service method                  | Endpoint                       | Others receive           |
+| ------------------------------------------------- | ------------------------------- | ------------------------------ | ------------------------ |
+| `thread.sendTyping({ previewText?, timeoutMs? })` | `sendTyping(threadId, params?)` | `POST /v1/threads/{id}/typing` | `Typing`                 |
+| `thread.markRead({ id } \| { upToSeq })`          | `markRead(threadId, params)`    | `POST /v1/threads/{id}/read`   | `MessageStatus` (`read`) |
 
 - **Typing** is real-time only: never stored, never pushed. The indicator
   stays for `timeoutMs` (server default about 6s, at most 30s), so call it
@@ -222,13 +250,13 @@ await message.sendInteractiveCallback({
 on every peer (`IThread`, `IContact`), with the same `{ sendId? }` options;
 the peer is the target.
 
-| Peer method | Service method | Endpoint |
-| --- | --- | --- |
-| `peer.sendContact({ name?, phoneNumber?, email? })` | `sendContactMessage({ to, … })` | `POST /v1/messages/contact` |
-| `peer.sendLocation({ latitude, longitude, name?, address? })` | `sendLocationMessage({ to, … })` | `POST /v1/messages/location` |
-| `peer.sendInteractive({ body?, interactive })` | `sendInteractiveMessage({ to, … })` | `POST /v1/messages/interactive` |
-| `thread.sendInternalNote({ body, replyToMessageId? })` | `sendInternalNote({ to, … })` | `POST /v1/messages/internal` |
-| `message.forward(to, { sendId?, sendAs? })` | `forwardMessages({ messageIds, to })` | `POST /v1/messages/forward` |
+| Peer method                                                   | Service method                        | Endpoint                        |
+| ------------------------------------------------------------- | ------------------------------------- | ------------------------------- |
+| `peer.sendContact({ name?, phoneNumber?, email? })`           | `sendContactMessage({ to, … })`       | `POST /v1/messages/contact`     |
+| `peer.sendLocation({ latitude, longitude, name?, address? })` | `sendLocationMessage({ to, … })`      | `POST /v1/messages/location`    |
+| `peer.sendInteractive({ body?, interactive })`                | `sendInteractiveMessage({ to, … })`   | `POST /v1/messages/interactive` |
+| `thread.sendInternalNote({ body, replyToMessageId? })`        | `sendInternalNote({ to, … })`         | `POST /v1/messages/internal`    |
+| `message.forward(to, { sendId?, sendAs? })`                   | `forwardMessages({ messageIds, to })` | `POST /v1/messages/forward`     |
 
 - An **internal note** is visible to Webitel users only: it is never delivered
   to the client or to an external messenger.
@@ -241,10 +269,10 @@ the peer is the target.
 
 ## Search and edit history
 
-| Method | Service method | Endpoint |
-| --- | --- | --- |
-| — | `searchMessages({ q, threadId?, senderIds?, types?, cursorId?, cursorBefore?, size? })` | `GET /v1/messages/search` |
-| `message.fetchRevisions()` | `fetchMessageRevisions(messageId)` | `GET /v1/messages/{id}/revisions` |
+| Method                     | Service method                                                                          | Endpoint                          |
+| -------------------------- | --------------------------------------------------------------------------------------- | --------------------------------- |
+| —                          | `searchMessages({ q, threadId?, senderIds?, types?, cursorId?, cursorBefore?, size? })` | `GET /v1/messages/search`         |
+| `message.fetchRevisions()` | `fetchMessageRevisions(messageId)`                                                      | `GET /v1/messages/{id}/revisions` |
 
 - **Search** matches `q` case-insensitively anywhere in a message body: in one
   thread with `threadId`, otherwise in every thread the caller is in. Hits are
@@ -285,7 +313,13 @@ you retry, or from the send's `onUploaded`:
 await thread.sendMessage({
 	attachments: {
 		type: MessageAttachmentType.Documents,
-		uploaded: [{ id: '42', fileName: 'contract.pdf', mimeType: 'application/pdf' }],
+		uploaded: [
+			{
+				id: '42',
+				fileName: 'contract.pdf',
+				mimeType: 'application/pdf',
+			},
+		],
 	},
 	retryOf: failed.id,
 });

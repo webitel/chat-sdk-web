@@ -1,3 +1,5 @@
+English | [Українська](uk/setup.md)
+
 # Setup and conventions
 
 What every other guide assumes: the two configs, how entities and services
@@ -62,7 +64,10 @@ Each REST area has a **service**, created from the config, whose methods take
 ids:
 
 ```ts
-import { createMessagesService, createThreadsService } from '@webitel/chat-web-sdk';
+import {
+	createMessagesService,
+	createThreadsService,
+} from '@webitel/chat-web-sdk';
 
 const threadsService = createThreadsService(serviceConfig);
 const messagesService = createMessagesService(serviceConfig);
@@ -71,15 +76,15 @@ const messagesService = createMessagesService(serviceConfig);
 What a service returns is wrapped in **entities**: plain response data plus
 methods that act on that object, so you do not pass its id around.
 
-| Entity | From | Acts on |
-| --- | --- | --- |
-| `IThread` | `fetchThreads`, `fetchThread`, `createThread`, `fetchUpdates` (`threads[].dialog`) | the thread: send, history, members, tags, read… |
-| `ISocketThread` | the socket's `ThreadCreated` | the same actions; its fields as the socket sends them (`members` as peers, `createdAt` in Unix ms) |
-| `IThreadMember` | `thread.members`, `upgradePreviewToFullMember` | one member: remove, permissions |
-| `IMessage` | `thread.fetchMessageHistory()`, `searchMessages`, `fetchUpdates` | one message: edit, delete, react, read, forward… |
-| `ISocketMessage` | the socket's `ThreadMessage` | the same actions as `IMessage` |
-| `IContact` | `createContactsService(…).fetchContacts()` | sending to a contact without a thread |
-| `ILeftThread` | `searchLeft`, `findLeftThread` | a thread the caller left: read only |
+| Entity           | From                                                                               | Acts on                                                                                            |
+| ---------------- | ---------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| `IThread`        | `fetchThreads`, `fetchThread`, `createThread`, `fetchUpdates` (`threads[].dialog`) | the thread: send, history, members, tags, read…                                                    |
+| `ISocketThread`  | the socket's `ThreadCreated`                                                       | the same actions; its fields as the socket sends them (`members` as peers, `createdAt` in Unix ms) |
+| `IThreadMember`  | `thread.members`, `upgradePreviewToFullMember`                                     | one member: remove, permissions                                                                    |
+| `IMessage`       | `thread.fetchMessageHistory()`, `searchMessages`, `fetchUpdates`                   | one message: edit, delete, react, read, forward…                                                   |
+| `ISocketMessage` | the socket's `ThreadMessage`                                                       | the same actions as `IMessage`                                                                     |
+| `IContact`       | `createContactsService(…).fetchContacts()`                                         | sending to a contact without a thread                                                              |
+| `ILeftThread`    | `searchLeft`, `findLeftThread`                                                     | a thread the caller left: read only                                                                |
 
 Entity methods send the request and return the response. They **do not
 change the entity** they were called on: after `message.edit('fixed')`, that
@@ -115,10 +120,10 @@ responses and the socket's events, or let the
 
 Lists use one of two styles:
 
-| Style | Used by | Request | Response |
-| --- | --- | --- | --- |
-| **Page** | `fetchThreads`, `fetchContacts`, `searchLeft`, `searchTags` | `{ page, size }`, `page` from 1 | `next: true` while there is another page |
-| **Cursor** | `fetchMessageHistory`, `searchMessages` | `{ cursorId?, cursorBefore?, cursorAround?, size? }`; the first page has no cursor | `nextCursor.id` / `prevCursor.id` |
+| Style      | Used by                                                     | Request                                                                            | Response                                 |
+| ---------- | ----------------------------------------------------------- | ---------------------------------------------------------------------------------- | ---------------------------------------- |
+| **Page**   | `fetchThreads`, `fetchContacts`, `searchLeft`, `searchTags` | `{ page, size }`, `page` from 1                                                    | `next: true` while there is another page |
+| **Cursor** | `fetchMessageHistory`, `searchMessages`                     | `{ cursorId?, cursorBefore?, cursorAround?, size? }`; the first page has no cursor | `nextCursor.id` / `prevCursor.id`        |
 
 A cursor is a message id to page from, so new messages arriving between
 calls do not shift the page. See [messages](messages.md#history).
@@ -141,17 +146,24 @@ calls do not shift the page. See [messages](messages.md#history).
 ## Account and contacts
 
 ```ts
-import { createAccountService, createContactsService } from '@webitel/chat-web-sdk';
+import {
+	createAccountService,
+	createContactsService,
+} from '@webitel/chat-web-sdk';
 
 // who is signed in (GET /v1/auth/token)
 const account = await createAccountService(serviceConfig).getAccount();
 
 // IM contacts the caller can write to; `q` searches, `page` / `size` page
-const { items, next } = await createContactsService(serviceConfig).fetchContacts({
+const { items, next } = await createContactsService(
+	serviceConfig,
+).fetchContacts({
 	q: 'ann',
 	size: 20,
 });
-await items[0].sendMessage({ body: 'Hello' });
+await items[0].sendMessage({
+	body: 'Hello',
+});
 ```
 
 A contact's send methods address the message to the contact (`sub` / `iss`)
@@ -169,14 +181,24 @@ const accountService = createAccountService(serviceConfig);
 let auth = await accountService.issueToken(
 	{
 		clientId: 'your-app-client-id',
-		identity: { sub: visitorId, iss: 'https://your-site', name: 'Ann' },
+		identity: {
+			sub: visitorId,
+			iss: 'https://your-site',
+			name: 'Ann',
+		},
 	},
-	{ headers: { 'X-Webitel-Device': deviceId } }, // optional
+	{
+		headers: {
+			'X-Webitel-Device': deviceId,
+		},
+	}, // optional
 );
 // auth.token: { accessToken, expiresIn, refreshToken? }; auth.contact: the guest
 
 // later, before it expires
-auth = await accountService.issueToken({ refreshToken: auth.token?.refreshToken });
+auth = await accountService.issueToken({
+	refreshToken: auth.token?.refreshToken,
+});
 ```
 
 `issueToken` goes out without the config's token: its getter is not called
