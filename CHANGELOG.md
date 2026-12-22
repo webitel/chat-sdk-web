@@ -1,5 +1,16 @@
 # `@webitel/chat-web-sdk` Changelog
 
+## [0.0.36] - 2026-12-22
+
+### New features
+
+- ADDED `ChatMessage.failedAfterSeq` — the newest `seq` shown when a message without its own one failed. Set by the timeline, which keeps the message there
+
+### Fixes
+
+- FIX a message that failed to send stays where it failed and newer messages go below it, instead of staying last for good
+- FIX the socket opens from a path (`/im/ws`) on the page's host; it rejected with `Invalid URL`. An `http(s)` `baseUrl` opens as `ws(s)`
+
 ## [0.0.35] - 2026-12-18
 
 ### Fixes
