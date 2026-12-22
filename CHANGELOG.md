@@ -1,5 +1,12 @@
 # `@webitel/chat-web-sdk` Changelog
 
+## [0.0.37] - 2026-12-22
+
+### Fixes
+
+- FIX `findLeftThread(threadId)` asks `/v1/threads/left` for the thread alone (`ids`) instead of paging through every left thread
+- FIX a thread preview shows the last content message (`lastContentMsg`, else a non-system `lastMsg`), never a system one; a live system message keeps the message shown (DES-729). `THREAD_PREVIEW_FIELDS` adds `lastContentMsg`
+
 ## [0.0.36] - 2026-12-22
 
 ### New features
