@@ -1,4 +1,3 @@
-<!-- source: docs/socket.md sha256:f11e5dab1dc3 -->
 [English](../socket.md) | Українська
 
 # Сокет чатів

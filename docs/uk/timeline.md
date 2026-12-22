@@ -1,4 +1,3 @@
-<!-- source: docs/timeline.md sha256:329415b9950e -->
 [English](../timeline.md) | Українська
 
 # Таймлайн треду

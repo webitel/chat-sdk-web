@@ -1,4 +1,3 @@
-<!-- source: docs/setup.md sha256:ef92b5e2211b -->
 [English](../setup.md) | Українська
 
 # Налаштування та домовленості

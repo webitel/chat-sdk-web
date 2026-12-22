@@ -1,4 +1,3 @@
-<!-- source: docs/messages.md sha256:d7eef88f06c0 -->
 [English](../messages.md) | Українська
 
 # Повідомлення

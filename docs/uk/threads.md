@@ -1,4 +1,3 @@
-<!-- source: docs/threads.md sha256:8154b90d4500 -->
 [English](../threads.md) | Українська
 
 # Треди

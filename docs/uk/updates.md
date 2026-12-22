@@ -1,4 +1,3 @@
-<!-- source: docs/updates.md sha256:22dbe47c9f18 -->
 [English](../updates.md) | Українська
 
 # Оновлення (надолуження пропущеного)

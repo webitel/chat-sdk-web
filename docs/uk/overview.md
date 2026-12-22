@@ -1,4 +1,3 @@
-<!-- source: docs/overview.md sha256:098d6b4c3f69 -->
 [English](../overview.md) | Українська
 
 # Огляд: що й коли використовувати
