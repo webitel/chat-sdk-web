@@ -38,7 +38,7 @@ one: safe for `===` checks and memoised rendering.
 | Field | |
 | --- | --- |
 | `threadId` | the thread this state follows |
-| `messages` | `ChatMessage[]`, oldest first by `seq`; messages without a `seq` yet (sending, just sent, never sent) come last |
+| `messages` | `ChatMessage[]`, oldest first by `seq`; messages without a `seq` yet (sending, just sent) come last; one that failed without a `seq` stays where it failed (`failedAfterSeq`), newer messages below it |
 | `readStates` | members' `readUpToSeq` / `deliveredUpToSeq`, by member id: from the thread's `readStates` at once, then moved forward by `MessageStatus` and catch-up. A member's read position counts as delivered too |
 | `hasOlder` | there may be history before the first message |
 | `loading` / `error` | a history page is loading / the last load failed |
