@@ -26,13 +26,24 @@ import { toNumber } from '../utils/toNumber';
 const isPending = (message: ChatMessage) =>
 	message.status === 'sending' || message.status === 'failed';
 
-/** oldest first by `seq`; unsent messages last, in the order they were made */
-const compareMessages = (a: ChatMessage, b: ChatMessage) => {
-	if (a.seq !== undefined && b.seq !== undefined) return a.seq - b.seq;
-	if (a.seq !== undefined) return -1;
-	if (b.seq !== undefined) return 1;
-	return a.createdAt - b.createdAt;
-};
+/**
+ * Oldest first, by `seq`; unsent messages last, in the order they were made.
+ * With a merged thread's messages, by `id` instead, as the server orders that
+ * history: their `seq` counts in their own thread (ids are UUIDv7, so in time
+ * order).
+ */
+const compareMessages =
+	(byId: boolean) =>
+	(a: ChatMessage, b: ChatMessage): number => {
+		if (a.seq !== undefined && b.seq !== undefined) {
+			if (!byId) return a.seq - b.seq;
+			if (a.id === b.id) return 0;
+			return a.id < b.id ? -1 : 1;
+		}
+		if (a.seq !== undefined) return -1;
+		if (b.seq !== undefined) return 1;
+		return a.createdAt - b.createdAt;
+	};
 
 /**
  * `previous` itself when `next` holds the same content, else `next` (without
@@ -248,7 +259,13 @@ const upsertMessages = ({
 		reorder ||= merged.seq !== shown.seq;
 		messages[index] = merged;
 	}
-	if (reorder) messages.sort(compareMessages);
+	if (reorder) {
+		messages.sort(
+			compareMessages(
+				messages.some(({ fromMergedThread }) => fromMergedThread),
+			),
+		);
+	}
 	return setMessages(state, messages);
 };
 
@@ -478,20 +495,19 @@ export function applyHistoryPage(
 		shownWhenRequested?: readonly ChatMessage[];
 	} = {},
 ): ThreadTimelineState {
-	const own = page.filter(({ threadId }) => threadId === state.threadId);
 	const keepsShown = keepsAcrossReplace(shownWhenRequested);
 	const base = replace
 		? setMessages(
 				state,
 				state.messages.filter(
 					(message) =>
-						keepsShown(message) || own.some(({ id }) => id === message.id),
+						keepsShown(message) || page.some(({ id }) => id === message.id),
 				),
 			)
 		: state;
 	const next = upsertMessages({
 		state: base,
-		incoming: own,
+		incoming: page,
 	});
 	return hasOlder === undefined || hasOlder === next.hasOlder
 		? next

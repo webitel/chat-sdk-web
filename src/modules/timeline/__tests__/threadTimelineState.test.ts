@@ -281,14 +281,35 @@ describe('history', () => {
 		]);
 	});
 
-	it('ignores messages of other threads', () => {
+	it('orders by seq when no thread was merged, whatever the ids', () => {
+		const state = withHistory(chat('a-2', 2), chat('b-1', 1));
+
+		expect(ids(state)).toEqual([
+			'b-1',
+			'a-2',
+		]);
+	});
+
+	it('keeps the messages of merged threads, and orders it all by id', () => {
+		const merged = (id: string, seq: number) =>
+			chat(id, seq, {
+				threadId: 't-0',
+				fromMergedThread: true,
+			});
+
 		const state = withHistory(
-			chat('m-1', 1, {
-				threadId: 't-2',
-			}),
+			chat('04-m2', 2),
+			merged('03-old9', 9),
+			chat('02-m1', 1),
+			merged('01-old8', 8),
 		);
 
-		expect(state.messages).toEqual([]);
+		expect(ids(state)).toEqual([
+			'01-old8',
+			'02-m1',
+			'03-old9',
+			'04-m2',
+		]);
 	});
 });
 

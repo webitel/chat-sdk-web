@@ -155,6 +155,26 @@ describe('toChatMessage', () => {
 		});
 	});
 
+	it('marks a history message of another thread as merged into the one shown', () => {
+		const rest = (threadId: string, shown?: string) =>
+			toChatMessage(
+				{
+					id: 'm-1',
+					threadId,
+					type: 1,
+				} as MessageModel,
+				shown === undefined
+					? undefined
+					: {
+							threadId: shown,
+						},
+			);
+
+		expect(rest('t-0', 't-1').fromMergedThread).toBe(true);
+		expect(rest('t-1', 't-1')).not.toHaveProperty('fromMergedThread');
+		expect(rest('t-0')).not.toHaveProperty('fromMergedThread');
+	});
+
 	it('keeps a known REST type next to a system part', () => {
 		expect(
 			toChatMessage({

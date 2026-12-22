@@ -285,12 +285,25 @@ export function createThreadTimeline({
 		};
 	};
 
+	// read and delivery positions count in this thread, so merged messages are skipped
 	const newestSent = () =>
 		[
 			...state.messages,
 		]
 			.reverse()
-			.find(({ seq }) => seq !== undefined);
+			.find(
+				({ seq, fromMergedThread }) => seq !== undefined && !fromMergedThread,
+			);
+
+	// the API refuses these for a merged thread's message: say so before asking it
+	const refuseMerged = (messageId: string) => {
+		const message = state.messages.find(({ id }) => id === messageId);
+		if (message?.fromMergedThread) {
+			throw new Error(
+				`Message ${messageId} is from a merged thread: it can't be changed`,
+			);
+		}
+	};
 
 	/**
 	 * Fetched messages were not acked by the socket: confirm delivery up to the
@@ -535,6 +548,7 @@ export function createThreadTimeline({
 	};
 
 	const edit = async (messageId: string, body: string) => {
+		refuseMerged(messageId);
 		const response = await messagesService.editMessage(messageId, {
 			body,
 		});
@@ -549,6 +563,7 @@ export function createThreadTimeline({
 	};
 
 	const remove = async (messageId: string) => {
+		refuseMerged(messageId);
 		const response = await messagesService.deleteMessages([
 			messageId,
 		]);
@@ -562,6 +577,7 @@ export function createThreadTimeline({
 	};
 
 	const react = async (messageId: string, emoji: string) => {
+		refuseMerged(messageId);
 		const response = await messagesService.setReaction(messageId, {
 			emoji,
 		});
@@ -578,6 +594,7 @@ export function createThreadTimeline({
 		messageId: string,
 		params: MessageInteractiveCallbackParams,
 	) => {
+		refuseMerged(messageId);
 		const response = await messagesService.sendInteractiveCallback(
 			messageId,
 			params,
