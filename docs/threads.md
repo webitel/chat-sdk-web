@@ -9,6 +9,11 @@ Thread actions live:
 
 - on the service, which takes the thread id.
 
+**For which approach:** all three. In the tables, take the "Method" column for
+approaches [1](approaches.md#approach-1-the-timeline) and
+[2](approaches.md#approach-2-classes), and "Service method" for
+[3](approaches.md#approach-3-service-endpoints).
+
 ```ts
 import { createThreadsService } from '@webitel/chat-web-sdk';
 

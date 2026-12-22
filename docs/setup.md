@@ -5,7 +5,8 @@ English | [Українська](uk/setup.md)
 What every other guide assumes: the two configs, how entities and services
 relate, what the data looks like, and how failures surface.
 
-Which parts to use for your app: [overview](overview.md).
+**For which approach:** [all three](approaches.md). Not chosen one yet?
+[Start here](overview.md#choose-an-approach).
 
 - [Configs](#configs)
 - [Entities and services](#entities-and-services)

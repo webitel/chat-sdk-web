@@ -9,6 +9,14 @@ per user.
 `createChatsSocketClient` opens it, keeps it connected, and hands you typed
 events.
 
+**For which approach:**
+
+| Approach | What you need here |
+| --- | --- |
+| [1. Timeline](approaches.md#approach-1-the-timeline) | [quick start](#quick-start), [options](#options), [the connection object](#the-connection-in-one-object). Catching up and acks for fetched messages the timeline does itself |
+| [2. Classes](approaches.md#approach-2-classes) | the whole guide |
+| [3. Service endpoints](approaches.md#approach-3-service-endpoints) | nothing, unless you react to events: then [quick start](#quick-start) and [events](#events) |
+
 - [Quick start](#quick-start)
 - [Events](#events)
 - [Options](#options)

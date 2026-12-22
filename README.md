@@ -78,11 +78,24 @@ timeline.dispose();
 await socket.disconnect();
 ```
 
+This is one of three ways to build, the one for a chat UI.
+
+## Three approaches
+
+| Approach | Take it for |
+| --- | --- |
+| [1. The timeline](https://github.com/webitel/chat-sdk-web/blob/main/docs/approaches.md#approach-1-the-timeline) | a chat UI: the SDK keeps the messages up to date, you render them |
+| [2. Classes](https://github.com/webitel/chat-sdk-web/blob/main/docs/approaches.md#approach-2-classes) | a chat in your own store: you get objects with methods and keep the state |
+| [3. Service endpoints](https://github.com/webitel/chat-sdk-web/blob/main/docs/approaches.md#approach-3-service-endpoints) | scripts, integrations, counters: one call, one request, by id |
+
+Not sure? [Choose an approach](https://github.com/webitel/chat-sdk-web/blob/main/docs/overview.md#choose-an-approach).
+
 ## Guides
 
 | Guide | Covers |
 | --- | --- |
-| [Overview: what to use when](https://github.com/webitel/chat-sdk-web/blob/main/docs/overview.md) | **start here**: how the parts fit, which to pick for a chat UI, your own store, a badge, scripts; tools that overlap compared |
+| [Overview: where to start](https://github.com/webitel/chat-sdk-web/blob/main/docs/overview.md) | **start here**: choose an approach, where to go for what, which tools belong to which approach |
+| [Three approaches](https://github.com/webitel/chat-sdk-web/blob/main/docs/approaches.md) | the timeline, classes, service endpoints: what each is for, examples, the same task in each |
 | [Setup and conventions](https://github.com/webitel/chat-sdk-web/blob/main/docs/setup.md) | configs and tokens, entities vs services, data shapes, paging, errors, account and contacts |
 | [Socket](https://github.com/webitel/chat-sdk-web/blob/main/docs/socket.md) | events, connection states and the connection object, reconnecting, catching up, tokens, offline / online, returning to the tab, delivery acks, unsubscribing, errors |
 | [Thread timeline](https://github.com/webitel/chat-sdk-web/blob/main/docs/timeline.md) | `createThreadTimeline`: delivery and read status, who wrote a message, actions; system messages; typing in a thread and in a thread list; thread previews; use in React / Vue; the pure update functions for your own store |

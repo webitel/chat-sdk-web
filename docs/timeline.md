@@ -12,18 +12,21 @@ A thread's messages, kept up to date by the SDK:
 Why it is built this way:
 [ADR 6](adr/0006-message-snapshots-and-thread-timeline.md).
 
-There are three ways to use it, from most to least done for you:
+**For which approach:**
 
-1. **`createThreadTimeline`**: a ready store for one open thread.
+| Section | [1. Timeline](approaches.md#approach-1-the-timeline) | [2. Classes](approaches.md#approach-2-classes) |
+| --- | --- | --- |
+| [`createThreadTimeline`](#createthreadtimeline), [snapshot](#snapshot), [actions](#actions) | yes | only the `ChatMessage` fields in [snapshot](#snapshot) |
+| [Delivery and read status](#delivery-and-read-status) | yes | yes |
+| [Can it be retried](#can-it-be-retried) | yes | no |
+| [Who wrote a message](#who-wrote-a-message) | yes | yes |
+| [Contact-centre rules](#contact-centre-rules-opt-in) | in an operator workspace | in an operator workspace |
+| [System messages](#system-messages) | yes | yes |
+| [Typing](#typing), [thread previews](#thread-previews) | yes | if they may live outside your store |
+| [In a framework](#in-a-framework) | yes | no |
+| [The update functions](#your-own-store-the-update-functions) | no: the timeline calls them | yes |
 
-2. **The update functions** (`applySocketEvent`, …) inside your own store
-   (Pinia, Redux, Zustand).
-
-3. **Entities and services only** (`IMessage`, `createMessagesService`, …), with
-   your own state.
-
-   Their methods return the response and never change the object they were
-   called on.
+[Approach 3](approaches.md#approach-3-service-endpoints) does not need this guide.
 
 ## `createThreadTimeline`
 
@@ -603,6 +606,9 @@ The Vue example (`examples/vue/src/composables/use-active-chat.ts`) does this
 for the open thread.
 
 ## Your own store: the update functions
+
+*For [approach 2](approaches.md#approach-2-classes); there is a
+[full example](approaches.md#example-an-open-conversation-in-your-store).*
 
 The timeline is built from pure functions you can call yourself.
 

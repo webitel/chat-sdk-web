@@ -2,8 +2,9 @@ English | [Українська](uk/updates.md)
 
 # Updates (catching up)
 
-A [thread timeline](timeline.md) catches up by itself. Use `fetchUpdates`
-directly when you keep the state yourself.
+**For which approach:** [2. Classes](approaches.md#approach-2-classes). In
+approach 1 the timeline catches up by itself; in approach 3 request the data
+again.
 
 `POST /v1/updates` returns what changed across the caller's threads since a
 cursor.

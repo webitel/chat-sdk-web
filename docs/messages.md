@@ -5,7 +5,13 @@ English | [Українська](uk/messages.md)
 Methods here send the request and return the response; they do not change the
 message they were called on.
 
-For messages kept up to date, see the [thread timeline](timeline.md).
+**For which approach:**
+
+| Approach | How to read this guide |
+| --- | --- |
+| [1. Timeline](approaches.md#approach-1-the-timeline) | act through the [timeline's actions](timeline.md#actions); here, look up the parameters of [sending](#sending), other kinds of messages and [search](#search-and-edit-history) |
+| [2. Classes](approaches.md#approach-2-classes) | the methods of the message and the thread |
+| [3. Service endpoints](approaches.md#approach-3-service-endpoints) | the service methods |
 
 Messages come from history (`thread.fetchMessageHistory()`, `IMessage`) and from
 the socket (`ChatsSocketMessage.ThreadMessage`, `ISocketMessage`).
