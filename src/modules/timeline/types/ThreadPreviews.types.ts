@@ -74,7 +74,7 @@ export interface IThreadPreviews {
 	/**
 	 * Adds (or resets) previews from threads as the server returned them: a
 	 * `fetchThreads` page, a `fetchThread`. Each row starts from the thread's
-	 * `lastMsg`, `unreadCount` and `updatedAt`; live events move it from
+	 * last content message, `unreadCount` and `updatedAt`; live events move it from
 	 * there. Call it with every page the list fetches.
 	 */
 	seed: (threads: readonly IThread[]) => void;

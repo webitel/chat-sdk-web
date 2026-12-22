@@ -1,10 +1,13 @@
 import { describe, expect, it } from 'vitest';
-
+import type { IThread } from '../../threads/types/Thread.types';
 import {
 	changesUnreadChats,
 	compareByLastMessage,
 	sortThreadIds,
+	toThreadPreview,
+	withLiveMessage,
 } from '../state/threadPreviewsState';
+import type { ChatMessage } from '../types/ChatMessage.types';
 import type { ThreadPreview } from '../types/ThreadPreviews.types';
 
 const preview = (
@@ -86,5 +89,81 @@ describe('threadPreviewsState', () => {
 		expect(changesUnreadChats(undefined, 1)).toBe(true);
 		expect(changesUnreadChats(1, 2)).toBe(false);
 		expect(changesUnreadChats(0, 0)).toBe(false);
+	});
+
+	describe('the message a row shows (DES-729)', () => {
+		const SYSTEM = 4;
+		const TEXT = 1;
+		const restMessage = (id: string, type: number) => ({
+			id,
+			type,
+			seq: '1',
+			createdAt: '1000',
+			text: id,
+		});
+		const thread = (fields: Partial<IThread>) =>
+			({
+				id: 't-1',
+				...fields,
+			}) as IThread & {
+				id: string;
+			};
+
+		it('takes the last content message over the last message', () => {
+			const row = toThreadPreview(
+				thread({
+					lastMsg: restMessage('joined', SYSTEM),
+					lastContentMsg: restMessage('hello', TEXT),
+				}),
+			);
+
+			expect(row.lastMessage?.id).toBe('hello');
+		});
+
+		it('shows the last message without a last content message, unless it is a system one', () => {
+			const text = toThreadPreview(
+				thread({
+					lastMsg: restMessage('hello', TEXT),
+				}),
+			);
+			const system = toThreadPreview(
+				thread({
+					lastMsg: restMessage('joined', SYSTEM),
+				}),
+			);
+
+			expect(text.lastMessage?.id).toBe('hello');
+			expect(system.lastMessage).toBeUndefined();
+		});
+
+		it('keeps the message shown when a live system message comes', () => {
+			const shown = {
+				id: 'hello',
+				seq: 1,
+				createdAt: 1000,
+				type: 'text',
+			} as ChatMessage;
+			const system = {
+				id: 'joined',
+				seq: 2,
+				createdAt: 2000,
+				type: 'system',
+			} as ChatMessage;
+
+			const row = withLiveMessage(
+				't-1',
+				{
+					threadId: 't-1',
+					lastMessage: shown,
+					unreadCount: 0,
+					updatedAt: 1000,
+				},
+				system,
+				false,
+			);
+
+			expect(row?.lastMessage).toBe(shown);
+			expect(row?.updatedAt).toBe(2000);
+		});
 	});
 });
