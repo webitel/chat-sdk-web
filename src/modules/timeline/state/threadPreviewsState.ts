@@ -88,7 +88,7 @@ export function withCreatedThread(
 /**
  * A live message: the thread's newest now, unread + 1 unless `mine`. A
  * thread not held yet gets an unknown unread count. A system message keeps
- * the message shown (DES-729). `undefined` for a
+ * the message shown and the unread count (DES-729). `undefined` for a
  * repeat or a message older than the one shown.
  */
 export function withLiveMessage(
@@ -106,10 +106,11 @@ export function withLiveMessage(
 		return undefined;
 	}
 	const unread = preview?.unreadCount;
+	const isSystem = message.type === 'system';
 	return {
 		threadId,
-		lastMessage: message.type === 'system' ? shown : message,
-		unreadCount: unread === undefined || mine ? unread : unread + 1,
+		lastMessage: isSystem ? shown : message,
+		unreadCount: unread === undefined || mine || isSystem ? unread : unread + 1,
 		updatedAt: Math.max(preview?.updatedAt ?? 0, message.createdAt),
 	};
 }
