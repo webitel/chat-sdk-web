@@ -262,6 +262,12 @@ createSocketConfig({
 The getter runs on every connect attempt and counts against `connectTimeout`.
 If it throws or rejects, the attempt fails with that error and is retried.
 
+A token from the app's own identity provider (a customer's JWT, for example
+after a guest is linked to that customer) is only accepted with the app's
+client id: give it as `clientId`, here and to `createServiceConfig` (see
+[setup](setup.md#configs)). A guest's token takes it too, so an app that
+starts as a guest can set it from the start.
+
 ## Browser offline / online
 
 TCP often notices a dead network only after a long delay, so a dropped Wi-Fi can

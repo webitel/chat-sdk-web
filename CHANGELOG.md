@@ -1,5 +1,15 @@
 # `@webitel/chat-web-sdk` Changelog
 
+## [Unreleased]
+
+### New features
+
+- ADDED `clientId` in `createServiceConfig` and `createSocketConfig`: REST sends it as `X-Webitel-Client`, the socket with the token in its first frame. The gateway accepts a token from the app's own identity provider (a customer's JWT) only with it; a guest's token takes it too
+
+### Internals
+
+- TEST the client id on every REST request and in the socket's first frame on each connect attempt, none when it is empty, and both configs keep it
+
 ## [0.0.35] - 2026-12-18
 
 ### Fixes

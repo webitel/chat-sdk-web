@@ -2,9 +2,12 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { ChatsSocketConnectionStatus } from '../enums/ChatsSocketConnectionStatus.enum';
 import {
+	answer,
 	clientWithToken,
+	drop,
 	flushPromises,
 	latestSocket,
+	MockWebSocket,
 	setupSocketTestEnvironment,
 } from './helpers/socketTestUtils';
 
@@ -38,6 +41,64 @@ describe('createChatsSocketClient', () => {
 			expect(socket.send).toHaveBeenCalledWith(
 				JSON.stringify({
 					'x-webitel-access': 'async-token',
+				}),
+			);
+		});
+
+		it('sends the client id with the token when one is set', async () => {
+			const client = clientWithToken(() => 'customer-jwt', {
+				clientId: 'app-client',
+			});
+			void client.connect();
+			const socket = latestSocket();
+
+			socket.onopen?.();
+			await flushPromises();
+
+			expect(socket.send).toHaveBeenCalledWith(
+				JSON.stringify({
+					'x-webitel-access': 'customer-jwt',
+					'x-webitel-client': 'app-client',
+				}),
+			);
+		});
+
+		it('sends the client id again on a reconnect attempt', async () => {
+			const client = clientWithToken(() => 'customer-jwt', {
+				clientId: 'app-client',
+			});
+			const connecting = client.connect();
+			await answer(latestSocket());
+			await connecting;
+
+			drop(latestSocket());
+			await vi.advanceTimersByTimeAsync(1_000);
+			const retry = latestSocket();
+			retry.onopen?.();
+			await flushPromises();
+
+			expect(MockWebSocket.instances).toHaveLength(2);
+			expect(retry.send).toHaveBeenCalledWith(
+				JSON.stringify({
+					'x-webitel-access': 'customer-jwt',
+					'x-webitel-client': 'app-client',
+				}),
+			);
+		});
+
+		it('sends no client id when it is empty', async () => {
+			const client = clientWithToken(() => 'guest-token', {
+				clientId: '',
+			});
+			void client.connect();
+			const socket = latestSocket();
+
+			socket.onopen?.();
+			await flushPromises();
+
+			expect(socket.send).toHaveBeenCalledWith(
+				JSON.stringify({
+					'x-webitel-access': 'guest-token',
 				}),
 			);
 		});

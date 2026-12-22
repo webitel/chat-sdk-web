@@ -107,11 +107,13 @@ export async function connectedClient(
 
 export const clientWithToken = (
 	accessToken: SocketConfigInputSchema['accessToken'],
+	config: Partial<SocketConfigInputSchema> = {},
 ) =>
 	createChatsSocketClient({
 		...clientConfigs(),
 		socketConfig: createSocketConfig({
 			baseUrl: 'ws://example.test/ws',
 			accessToken,
+			...config,
 		}),
 	});
