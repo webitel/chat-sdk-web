@@ -31,10 +31,11 @@ export const keepFailedPlace = ({
 }: {
 	message: ChatMessage;
 	messages: readonly ChatMessage[];
-}): ChatMessage =>
-	message.seq !== undefined || message.failedAfterSeq !== undefined
-		? message
-		: {
-				...message,
-				failedAfterSeq: messages.findLast(({ seq }) => seq !== undefined)?.seq,
-			};
+}): ChatMessage => {
+	if (message.seq !== undefined) return message;
+	if (message.failedAfterSeq !== undefined) return message;
+	return {
+		...message,
+		failedAfterSeq: messages.findLast(({ seq }) => seq !== undefined)?.seq,
+	};
+};
