@@ -1,5 +1,12 @@
 # `@webitel/chat-web-sdk` Changelog
 
+## [Unreleased]
+
+### Fixes
+
+- FIX a failed `issueToken` call's `AxiosError` leaves the request body out of `error.config.data`
+- FIX the Vue example links attachments only with `http`, `https` or `blob` URLs
+
 ## [0.0.38] - 2026-12-22
 
 ### Fixes

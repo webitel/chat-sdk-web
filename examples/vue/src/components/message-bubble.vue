@@ -107,13 +107,13 @@
           v-for="(img, i) in message.images"
           :key="i"
           class="image-wrap"
-          :href="img.url"
+          :href="toLinkUrl(img.url)"
           target="_blank"
           rel="noopener noreferrer"
         >
           <img
             class="image"
-            :src="img.url"
+            :src="toLinkUrl(img.url)"
             :alt="img.mime || 'image'"
             loading="lazy"
           />
@@ -131,7 +131,7 @@
           :key="i"
         >
           <a
-            :href="doc.url"
+            :href="toLinkUrl(doc.url)"
             target="_blank"
             rel="noopener noreferrer"
             class="file-link"
@@ -310,6 +310,21 @@ const formattedTime = computed(() => {
 		minute: '2-digit',
 	});
 });
+
+function toLinkUrl(value?: string) {
+	try {
+		const url = new URL(value ?? '', window.location.href);
+		return [
+			'https:',
+			'http:',
+			'blob:',
+		].includes(url.protocol)
+			? url.href
+			: undefined;
+	} catch {
+		return undefined;
+	}
+}
 
 function formatSize(bytes: number | string) {
 	const n = Number(bytes);
