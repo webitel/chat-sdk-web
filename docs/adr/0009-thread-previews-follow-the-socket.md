@@ -53,6 +53,10 @@ Option 3, `createThreadPreviews`.
   socket moves it: a message moves the row and counts unread unless it is
   the caller's; an edit or deletion of the newest message shows; the
   caller's read clears it.
+- **A preview holds all an item shows**: the thread's `members` and `queue` too,
+  as last fetched. The previews fetch some threads themselves (first heard of
+  live, after a reconnect), and the app does not see those answers, so its own
+  copy of the names and queues would miss them.
 - **Re-fetch only what no event carries**, debounced (`refetchDelayMs`):
   - the unread count of a thread first heard of from a live message;
   - what is left after a read up to the middle of a thread;

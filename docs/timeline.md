@@ -408,7 +408,7 @@ previews.seed(items); // and every next page
 
 previews.subscribe(() => renderList(previews.getSnapshot()));
 // rows in order: previews.getSnapshot().order → thread ids, newest message first
-// a row: previews.getThread(id) → { lastMessage, unreadCount, updatedAt }
+// an item: previews.getThread(id) → { lastMessage, unreadCount, updatedAt, members, queue }
 // tab badges: previews.getSnapshot().counters
 ```
 
@@ -416,7 +416,7 @@ What moves each row:
 
 | Change | Preview |
 | --- | --- |
-| a `fetchThreads` page, `seed(threads)` | starts (or resets) the row from the server: its last content message (`lastContentMsg`, else a non-system `lastMsg`), `unreadCount`, `updatedAt`; a newer live message stays |
+| a `fetchThreads` page, `seed(threads)` | starts (or resets) the row from the server: its last content message (`lastContentMsg`, else a non-system `lastMsg`), `unreadCount`, `updatedAt`, `members`, `queue`; a newer live message stays |
 | `ThreadMessage` | the newest message; unread + 1 unless it is the caller's (`self`). A system one changes neither |
 | `MessageEdited` / `MessageDeleted` of the newest message | its body / `deleted` |
 | the caller read it here: a timeline given `previews`, or `applyRead(id, upToSeq?)` | unread 0 when the read covers the newest message; re-fetched otherwise |
@@ -426,6 +426,9 @@ What moves each row:
 
 Fetch seed pages with `fields: [...THREAD_PREVIEW_FIELDS]`, as the previews'
 own re-fetches do: the default answer has no `last_msg`.
+
+`members` and `queue` say whose item it is. They come from a fetched thread only,
+so they are `undefined` on a thread the previews have only heard of live.
 
 The rows follow the socket. Only what it cannot tell is re-fetched through
 `threadsService`, after changes settle (`refetchDelayMs`, 1 s):

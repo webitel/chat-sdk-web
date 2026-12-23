@@ -97,6 +97,7 @@ describe('createThreadPreviews', () => {
 
 		expect(previews.getThread('t-1')).toEqual({
 			threadId: 't-1',
+			members: [],
 			lastMessage: expect.objectContaining({
 				id: 't-1-m3',
 				seq: 3,
