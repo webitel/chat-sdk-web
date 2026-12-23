@@ -23,6 +23,8 @@ export interface ThreadPreview {
 	readonly updatedAt?: number;
 	/** who is in the thread, as last fetched; `undefined` until it is */
 	readonly members?: IThread['members'];
+	/** the gateway or application the thread came through, as last fetched; none for an internal one */
+	readonly channel?: IThread['channel'];
 	/** the call-center queue the thread came through, as last fetched */
 	readonly queue?: IThread['queue'];
 }

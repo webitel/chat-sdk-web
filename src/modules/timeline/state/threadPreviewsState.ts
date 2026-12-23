@@ -23,6 +23,7 @@ export const THREAD_PREVIEW_FIELDS: readonly string[] = Object.freeze([
 	'unreadCount',
 	'updatedAt',
 	'members',
+	'channel',
 	'queue',
 ]);
 
@@ -67,6 +68,7 @@ export function toThreadPreview(
 			lastMessage?.createdAt ?? 0,
 		),
 		members: thread.members,
+		channel: thread.channel,
 		queue: thread.queue,
 	};
 }
