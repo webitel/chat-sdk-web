@@ -48,6 +48,37 @@ interface MessageStorageUploadedFile {
 	shared: string;
 }
 
+/** One file as the IM media endpoint (`mediaUrl`) answers its upload. */
+interface MessageMediaUploadedFile {
+	fileId: string;
+	name: string;
+	mimeType: string;
+	size: number;
+}
+
+/** How far the files of a send are uploaded, in bytes, all files together. */
+interface MessageUploadProgress {
+	loaded: number;
+	total: number;
+}
+
+/** Upload options of a send with files; ignored by sends without them. */
+interface MessageUploadOptions {
+	/** Called as the files go out. */
+	onProgress?: (progress: MessageUploadProgress) => void;
+	/**
+	 * Called by a send (`sendMessage`, `sendDocument`, `sendImage`, the
+	 * timeline's `send` / `retry`) once its files are in storage, before the
+	 * message goes out, with their storage ids in the order given: what a send
+	 * `uploaded` (by reference) repeats them with. Not called for files sent
+	 * by reference, nor by the bare `uploadFiles` / `uploadMediaFiles`, which
+	 * return the files themselves. One that throws is logged; the send goes on.
+	 */
+	onUploaded?: (files: readonly MessageUploadedFile[]) => void;
+	/** Aborts the upload, and the send if it has not gone out yet. */
+	signal?: AbortSignal;
+}
+
 /**
  * Represents chat-web-sdk message interface: `MessageModel` + Message methods
  * @extends MessageModel
@@ -116,8 +147,8 @@ type MessageSendAttachments = {
 /**
  * Files to upload, or files already in storage sent by reference (no upload):
  * `{ id }` is the storage file id, as `ChatMessage` documents and images carry
- * it. The SDK keeps no record of what was uploaded: the ids come from a
- * message the server stored, e.g. the failed message `timeline.retry` resends.
+ * it: from a message the server stored, or from a send's `onUploaded`, e.g.
+ * the failed message `timeline.retry` resends.
  */
 type MessageSendFiles =
 	| {
@@ -138,7 +169,8 @@ type MessageSendFiles =
  */
 type MessageSendDocumentParams = Omit<MessageSendDocumentRequest, 'documents'> &
 	Pick<Required<MessageSendDocumentRequest>, 'to'> &
-	MessageSendFiles & {
+	MessageSendFiles &
+	MessageUploadOptions & {
 		body?: string;
 	};
 
@@ -174,7 +206,7 @@ interface MessageSendParams {
  * Transport-level options for `sendMessage` that are independent of the
  * message payload itself.
  */
-interface MessageSendOptions {
+interface MessageSendOptions extends MessageUploadOptions {
 	sendId?: string;
 }
 
@@ -269,6 +301,7 @@ export type {
 	MessageHistorySearchResult,
 	MessageInteractiveCallbackParams,
 	MessageInteractiveCallbackResponse,
+	MessageMediaUploadedFile,
 	MessageModel,
 	MessagePeer,
 	MessageReadParams,
@@ -302,4 +335,6 @@ export type {
 	MessageSetReactionResponse,
 	MessageStorageUploadedFile,
 	MessageUploadedFile,
+	MessageUploadOptions,
+	MessageUploadProgress,
 };

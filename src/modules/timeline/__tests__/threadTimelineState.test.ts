@@ -6,6 +6,7 @@ import { TimelineAction } from '../enums/TimelineAction.enum';
 import {
 	applyActionResult,
 	applyHistoryPage,
+	applyReadStates,
 	applySocketEvent,
 	applyUpdates,
 	createTimelineState,
@@ -120,6 +121,163 @@ describe('history', () => {
 		expect(ids(next)).toEqual([
 			'm-2',
 			'local-1',
+		]);
+	});
+
+	it('replace keeps live messages that arrived while the page loaded', () => {
+		const requested = withHistory(chat('m-1', 1));
+		// the page was read up to m-2; m-3 came over the socket meanwhile
+		const shown = applySocketEvent(requested, {
+			name: ChatsSocketMessage.ThreadMessage,
+			payload: socketMessage('m-3', 3),
+		});
+		const next = applyHistoryPage(
+			shown,
+			[
+				chat('m-1', 1),
+				chat('m-2', 2),
+			],
+			{
+				replace: true,
+				shownWhenRequested: requested.messages,
+			},
+		);
+
+		expect(ids(next)).toEqual([
+			'm-1',
+			'm-2',
+			'm-3',
+		]);
+	});
+
+	it('replace with an empty page keeps live messages: the thread had none when fetched', () => {
+		const requested = createTimelineState('t-1');
+		const shown = applySocketEvent(requested, {
+			name: ChatsSocketMessage.ThreadMessage,
+			payload: socketMessage('m-1', 1),
+		});
+
+		expect(
+			ids(
+				applyHistoryPage(shown, [], {
+					replace: true,
+					shownWhenRequested: requested.messages,
+				}),
+			),
+		).toEqual([
+			'm-1',
+		]);
+	});
+
+	it('replace drops messages shown before the request that the page lacks, newer ones too', () => {
+		// m-3 was removed on the server while the socket was down
+		const shown = withHistory(chat('m-1', 1), chat('m-2', 2), chat('m-3', 3));
+		const next = applyHistoryPage(
+			shown,
+			[
+				chat('m-1', 1),
+				chat('m-2', 2),
+			],
+			{
+				replace: true,
+				shownWhenRequested: shown.messages,
+			},
+		);
+
+		expect(ids(next)).toEqual([
+			'm-1',
+			'm-2',
+		]);
+	});
+
+	it('replace with an empty page drops what was shown before the request', () => {
+		const shown = withHistory(chat('m-1', 1));
+
+		expect(
+			ids(
+				applyHistoryPage(shown, [], {
+					replace: true,
+					shownWhenRequested: shown.messages,
+				}),
+			),
+		).toEqual([]);
+	});
+
+	it('replace keeps a send confirmed while the page loaded, still waiting for its socket copy', () => {
+		const requested = applyActionResult(withHistory(chat('m-1', 1)), {
+			action: 'send',
+			message: pending('local-1'),
+		});
+		const sent = applyActionResult(requested, {
+			action: 'sent',
+			sendId: 'local-1',
+			messageId: 'm-9',
+		});
+		const next = applyHistoryPage(
+			sent,
+			[
+				chat('m-1', 1),
+			],
+			{
+				replace: true,
+				shownWhenRequested: requested.messages,
+			},
+		);
+
+		expect(ids(next)).toEqual([
+			'm-1',
+			'm-9',
+		]);
+	});
+
+	it('replace drops a send confirmed before the request that the page lacks', () => {
+		const sent = applyActionResult(
+			applyActionResult(withHistory(chat('m-1', 1)), {
+				action: 'send',
+				message: pending('local-1'),
+			}),
+			{
+				action: 'sent',
+				sendId: 'local-1',
+				messageId: 'm-9',
+			},
+		);
+		const next = applyHistoryPage(
+			sent,
+			[
+				chat('m-1', 1),
+			],
+			{
+				replace: true,
+				shownWhenRequested: sent.messages,
+			},
+		);
+
+		expect(ids(next)).toEqual([
+			'm-1',
+		]);
+	});
+
+	it('replace without shownWhenRequested keeps only unsent messages', () => {
+		const shown = applySocketEvent(withHistory(chat('m-1', 1)), {
+			name: ChatsSocketMessage.ThreadMessage,
+			payload: socketMessage('m-3', 3),
+		});
+
+		expect(
+			ids(
+				applyHistoryPage(
+					shown,
+					[
+						chat('m-1', 1),
+					],
+					{
+						replace: true,
+					},
+				),
+			),
+		).toEqual([
+			'm-1',
 		]);
 	});
 
@@ -520,6 +678,53 @@ describe('own actions', () => {
 		).toBe(state);
 	});
 
+	it("the server copy of a sent image replaces its images with the copy's documents, edited or not", () => {
+		const documents = [
+			{
+				id: 'f-1',
+				name: 'a.png',
+				mime: 'image/png',
+				url: 'https://host/f-1',
+			},
+		];
+		const copy = {
+			name: ChatsSocketMessage.ThreadMessage,
+			payload: socketMessage('m-2', 2, {
+				sendId: 'local-1',
+				type: 'document',
+				documents,
+			} as Parameters<typeof socketMessage>[2]),
+		} as const;
+		const sending = (extra: Partial<ChatMessage> = {}) =>
+			applyActionResult(createTimelineState('t-1'), {
+				action: 'send',
+				message: pending('local-1', {
+					type: 'image',
+					images: [
+						{
+							name: 'a.png',
+							mime: 'image/png',
+							url: 'blob:test/1',
+						},
+					],
+					...extra,
+				}),
+			});
+
+		for (const state of [
+			sending(),
+			// an edit newer than the copy keeps its body, not the send's files
+			sending({
+				body: 'edited',
+				version: 5,
+			}),
+		]) {
+			const [shown] = applySocketEvent(state, copy).messages;
+			expect(shown).not.toHaveProperty('images');
+			expect(shown.documents).toEqual(documents);
+		}
+	});
+
 	it('a send confirmed before its echo takes the server id; a rejected one is failed', () => {
 		const sending = applyActionResult(createTimelineState('t-1'), {
 			action: 'send',
@@ -542,6 +747,362 @@ describe('own actions', () => {
 				sendId: 'local-1',
 			}).messages[0].status,
 		).toBe('failed');
+	});
+
+	describe('a failed message without a seq stays where it failed', () => {
+		const send = ({
+			sendId,
+			createdAt,
+		}: {
+			sendId: string;
+			createdAt: number;
+		}) => ({
+			action: 'send' as const,
+			message: pending(sendId, {
+				createdAt,
+			}),
+		});
+		const fail = (sendId: string) => ({
+			action: 'sendFailed' as const,
+			sendId,
+		});
+		const live = (
+			id: string,
+			seq: number,
+			extra: Parameters<typeof socketMessage>[2] = {},
+		) => ({
+			name: ChatsSocketMessage.ThreadMessage,
+			payload: socketMessage(id, seq, extra),
+		});
+		/** sends A then B after m-1 (server time 1000), on the client's clock */
+		const sendTwo = () =>
+			applyActionResult(
+				applyActionResult(
+					withHistory(chat('m-1', 1)),
+					send({
+						sendId: 'local-A',
+						createdAt: 2000,
+					}),
+				),
+				send({
+					sendId: 'local-B',
+					createdAt: 2100,
+				}),
+			);
+
+		it('below an earlier send whose server copy came first, with a later server time', () => {
+			let state = applySocketEvent(
+				sendTwo(),
+				live('m-A', 2, {
+					sendId: 'local-A',
+					createdAt: 2400,
+				}),
+			);
+			state = applyActionResult(state, fail('local-B'));
+
+			expect(ids(state)).toEqual([
+				'm-1',
+				'm-A',
+				'local-B',
+			]);
+		});
+
+		it('two failed sends keep the order they were made in, whichever failed first', () => {
+			let state = applyActionResult(sendTwo(), fail('local-B'));
+			state = applyActionResult(state, fail('local-A'));
+			state = applySocketEvent(state, live('m-2', 2));
+
+			expect(ids(state)).toEqual([
+				'm-1',
+				'local-A',
+				'local-B',
+				'm-2',
+			]);
+		});
+
+		it('whatever the server clock, and a send made after it stays last', () => {
+			for (const skew of [
+				60_000,
+				-60_000,
+			]) {
+				let state = applyActionResult(
+					withHistory(
+						chat('m-1', 1, {
+							createdAt: 1000 + skew,
+						}),
+					),
+					send({
+						sendId: 'local-1',
+						createdAt: 2000,
+					}),
+				);
+				state = applyActionResult(state, fail('local-1'));
+				state = applySocketEvent(
+					state,
+					live('m-2', 2, {
+						createdAt: 3000 + skew,
+					}),
+				);
+				state = applyActionResult(
+					state,
+					send({
+						sendId: 'local-2',
+						createdAt: 4000,
+					}),
+				);
+
+				expect(ids(state)).toEqual([
+					'm-1',
+					'local-1',
+					'm-2',
+					'local-2',
+				]);
+			}
+		});
+
+		it('below a message that came while it was sending', () => {
+			let state = applyActionResult(
+				withHistory(chat('m-1', 1)),
+				send({
+					sendId: 'local-1',
+					createdAt: 1500,
+				}),
+			);
+			state = applySocketEvent(state, live('m-2', 2));
+			state = applyActionResult(state, fail('local-1'));
+			state = applySocketEvent(state, live('m-3', 3));
+
+			expect(ids(state)).toEqual([
+				'm-1',
+				'm-2',
+				'local-1',
+				'm-3',
+			]);
+		});
+
+		const statusFailed = {
+			name: ChatsSocketMessage.MessageStatus,
+			payload: {
+				threadId: 't-1',
+				status: 'failed',
+				member: peer(),
+				occurredAt: 1,
+				messageId: 'm-9',
+			},
+		} as const;
+		/** m-9 confirmed, then failed before its server copy; m-2 came after */
+		const confirmedThenFailed = () => {
+			const state = applyActionResult(
+				applyActionResult(
+					withHistory(chat('m-1', 1)),
+					send({
+						sendId: 'local-1',
+						createdAt: 1500,
+					}),
+				),
+				{
+					action: 'sent',
+					sendId: 'local-1',
+					messageId: 'm-9',
+				},
+			);
+			return applySocketEvent(
+				applySocketEvent(state, statusFailed),
+				live('m-2', 2),
+			);
+		};
+
+		it('when confirmed but failed before its server copy, through every repeated failure', () => {
+			const state = applySocketEvent(confirmedThenFailed(), statusFailed);
+
+			expect(ids(state)).toEqual([
+				'm-1',
+				'm-9',
+				'm-2',
+			]);
+			expect(state.messages[1].status).toBe('failed');
+		});
+
+		it('once deleted', () => {
+			let state = applySocketEvent(confirmedThenFailed(), {
+				name: ChatsSocketMessage.MessageDeleted,
+				payload: {
+					id: 'm-9',
+					threadId: 't-1',
+					deletedBy: peer(),
+					createdAt: 1500,
+					deletedAt: 5000,
+				},
+			});
+			state = applySocketEvent(state, live('m-3', 3));
+
+			expect(ids(state)).toEqual([
+				'm-1',
+				'm-9',
+				'm-2',
+				'm-3',
+			]);
+		});
+
+		it('through a server copy without a seq', () => {
+			let state = applySocketEvent(confirmedThenFailed(), {
+				name: ChatsSocketMessage.ThreadMessage,
+				payload: {
+					...socketMessage('m-9', 0),
+					seq: undefined,
+				},
+			});
+			state = applySocketEvent(state, live('m-3', 3));
+
+			expect(ids(state)).toEqual([
+				'm-1',
+				'm-9',
+				'm-2',
+				'm-3',
+			]);
+			expect(state.messages[1].status).toBe('failed');
+		});
+	});
+
+	it("an upload gives the unsent message its files' storage ids, kept once confirmed", () => {
+		const sending = applyActionResult(createTimelineState('t-1'), {
+			action: 'send',
+			message: pending('local-1', {
+				type: 'document',
+				body: '',
+				documents: [
+					{
+						name: 'a.pdf',
+						size: 3,
+					},
+					{
+						name: 'b.pdf',
+						size: 4,
+					},
+				],
+			}),
+		});
+		const uploaded = applyActionResult(sending, {
+			action: 'uploaded',
+			sendId: 'local-1',
+			files: [
+				{
+					id: 'f-1',
+					fileName: 'a.pdf',
+				},
+				{
+					id: 'f-2',
+					fileName: 'b.pdf',
+				},
+			],
+		});
+		const confirmed = applyActionResult(uploaded, {
+			action: 'sent',
+			sendId: 'local-1',
+			messageId: 'm-9',
+		});
+
+		expect(confirmed.messages[0]).toMatchObject({
+			id: 'm-9',
+			documents: [
+				{
+					id: 'f-1',
+					name: 'a.pdf',
+					size: 3,
+				},
+				{
+					id: 'f-2',
+					name: 'b.pdf',
+					size: 4,
+				},
+			],
+		});
+		// nothing unsent under that sendId: nothing changes
+		expect(
+			applyActionResult(confirmed, {
+				action: 'uploaded',
+				sendId: 'local-1',
+				files: [],
+			}),
+		).toBe(confirmed);
+		// not one id per file: by position, a file could get another one's id
+		expect(
+			applyActionResult(sending, {
+				action: 'uploaded',
+				sendId: 'local-1',
+				files: [
+					{
+						id: 'f-1',
+						fileName: 'a.pdf',
+					},
+				],
+			}),
+		).toBe(sending);
+	});
+
+	it('an aborted send is removed, sending or failed; a confirmed one stays', () => {
+		const sending = applyActionResult(withHistory(chat('m-1', 1)), {
+			action: 'send',
+			message: pending('local-1'),
+		});
+		const failed = applyActionResult(sending, {
+			action: 'sendFailed',
+			sendId: 'local-1',
+		});
+		const sent = applyActionResult(sending, {
+			action: 'sent',
+			sendId: 'local-1',
+			messageId: 'm-2',
+		});
+		const abort = {
+			action: 'sendAborted',
+			sendId: 'local-1',
+		} as const;
+
+		expect(ids(applyActionResult(sending, abort))).toEqual([
+			'm-1',
+		]);
+		expect(ids(applyActionResult(failed, abort))).toEqual([
+			'm-1',
+		]);
+		expect(applyActionResult(sent, abort)).toBe(sent);
+	});
+});
+
+describe('read states', () => {
+	it('applies REST read states by member id, forward only', () => {
+		const state = applyReadStates(createTimelineState('t-1'), [
+			{
+				memberId: 'ann',
+				readUpToSeq: '5',
+				deliveredUpToSeq: '7',
+			},
+			{
+				member: {
+					id: 'bob',
+				},
+				readUpToSeq: '3',
+			},
+		]);
+
+		expect(state.readStates).toEqual({
+			ann: {
+				readUpToSeq: 5,
+				deliveredUpToSeq: 7,
+			},
+			bob: {
+				readUpToSeq: 3,
+				deliveredUpToSeq: 3,
+			},
+		});
+		expect(
+			applyReadStates(state, [
+				{
+					memberId: 'ann',
+					readUpToSeq: '4',
+				},
+			]),
+		).toBe(state);
 	});
 });
 
@@ -600,8 +1161,10 @@ describe('updates', () => {
 		expect(state.messages[1].body).toBe('edited');
 		expect(state.messages[2].deleted).toBe(true);
 		expect(state.messages[3].threadId).toBe('t-1');
+		// what a member read reached them
 		expect(state.readStates['mem-2']).toEqual({
 			readUpToSeq: 4,
+			deliveredUpToSeq: 4,
 		});
 	});
 

@@ -1,6 +1,6 @@
 <template>
   <div
-    v-if="message.type === 'system'"
+    v-if="author === 'system'"
     class="system-row"
   >{{ systemLabel(message) }}</div>
   <div
@@ -9,6 +9,10 @@
   >
     <div class="meta">
       <span class="sender">{{ senderName }}</span>
+      <span
+        v-if="author === 'bot'"
+        class="time"
+      >bot</span>
       <span class="time">{{ formattedTime }}</span>
       <span
         v-if="message.editedAt"
@@ -18,6 +22,12 @@
         v-if="message.status === 'sending'"
         class="time"
       >sending…</span>
+      <span
+        v-else-if="delivery.mine && delivery.status !== 'failed'"
+        class="ticks"
+        :class="{ read: delivery.status === 'read' }"
+        :title="delivery.readBy.length ? `read by ${delivery.readBy.length}` : delivery.status"
+      >{{ delivery.status === 'sent' ? '✓' : '✓✓' }}</span>
       <span
         v-else-if="message.status === 'failed'"
         class="failed"
@@ -216,7 +226,11 @@ import {
 	useActiveChat,
 } from '../composables/use-active-chat';
 
-const { startReply, retryMessage, systemLabel } = useActiveChat();
+const { startReply, retryMessage, systemLabel, deliveryOf, authorOf } =
+	useActiveChat();
+
+const delivery = computed(() => deliveryOf(props.message));
+const author = computed(() => authorOf(props.message));
 
 const props = defineProps<{
 	message: ChatMessage;
@@ -244,26 +258,9 @@ const quickReactions = [
 	'😂',
 ];
 
-/** the part of `interactive` the demo renders: callback buttons */
-type InteractiveMarkup = {
-	markup?: {
-		rows?: {
-			buttons?: {
-				id?: string;
-				label?: string;
-				callback?: {
-					data?: string;
-				};
-			}[];
-		}[];
-	};
-};
-
+/** the interactive message's callback buttons, typed by the SDK */
 const buttonRows = computed(() =>
-	(
-		(props.message.interactive as InteractiveMarkup | undefined)?.markup
-			?.rows ?? []
-	)
+	(props.message.interactive?.markup?.rows ?? [])
 		.map((row) =>
 			(row.buttons ?? [])
 				.filter((button) => button.id && button.callback)
@@ -291,10 +288,9 @@ const quotedSender = computed(() => {
 });
 
 const senderName = computed(() => {
+	if (author.value === 'self') return 'You';
 	const contact = props.message.sender?.contact;
-	if (contact) return contact.name || contact.username || 'Unknown';
-	// a message this client is still sending has no sender yet
-	return props.message.sendId ? 'You' : 'Unknown';
+	return contact?.name || contact?.username || 'Unknown';
 });
 
 /** a message not yet on the server, or deleted, has nothing to act on */
@@ -324,6 +320,15 @@ function formatSize(bytes: number | string) {
 </script>
 
 <style scoped>
+.ticks {
+  font-size: 11px;
+  color: #9ca3af;
+}
+
+.ticks.read {
+  color: #1f7aff;
+}
+
 .system-row {
   align-self: center;
   font-size: 12px;

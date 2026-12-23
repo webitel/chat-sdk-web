@@ -26,8 +26,19 @@ export async function routeMessageSend(
 	messagesService: IMessagesService,
 	to: MessagePeer,
 	{ body, attachments, replyToMessageId, retryOf }: MessageSendParams,
-	{ sendId }: MessageSendOptions = {},
+	{ sendId, onProgress, onUploaded, signal }: MessageSendOptions = {},
 ): Promise<MessageSendResponse> {
+	const upload = {
+		...(onProgress && {
+			onProgress,
+		}),
+		...(onUploaded && {
+			onUploaded,
+		}),
+		...(signal && {
+			signal,
+		}),
+	};
 	const common = {
 		sendId,
 		to,
@@ -43,12 +54,14 @@ export async function routeMessageSend(
 			return messagesService.sendImageMessage({
 				...common,
 				...filesOf(attachments),
+				...upload,
 				body,
 			});
 		case MessageAttachmentType.Documents:
 			return messagesService.sendDocumentMessage({
 				...common,
 				...filesOf(attachments),
+				...upload,
 				body,
 			});
 		default:

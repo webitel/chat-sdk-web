@@ -1,12 +1,22 @@
 {
-  "extends": "./tsconfig.json",
-  "compilerOptions": {
-    "noEmit": false,
-    "allowImportingTsExtensions": false,
-    "declaration": true,
-    "declarationMap": true,
-    "outDir": "dist",
-    "rootDir": "src"
-  },
-  "include": ["src"]
+	"extends": "./tsconfig.json",
+	"compilerOptions": {
+		"noEmit": false,
+		"allowImportingTsExtensions": false,
+		"declaration": true,
+		"declarationMap": true,
+		"outDir": "dist",
+		"rootDir": "src",
+		// @webitel/api-services exports its models as .ts sources, which API
+		// Extractor cannot inline (vite.config.ts bundledPackages). Point the
+		// declaration build at the package's own prebuilt .d.ts of the same models.
+		"paths": {
+			"@webitel/api-services/gen/models": [
+				"./node_modules/@webitel/api-services/types/gen/_models/index.d.ts"
+			]
+		}
+	},
+	"include": [
+		"src"
+	]
 }

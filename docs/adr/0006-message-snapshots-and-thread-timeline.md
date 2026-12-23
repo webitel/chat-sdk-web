@@ -4,15 +4,14 @@ Date: 2026-12-01
 
 ## Status
 
-Accepted. Implemented in #57–#62, stacked on #54. It follows the endpoints wrapped in #46–#54 (edit, delete, react, read,
+Accepted. Implemented in #57–#62. It follows the endpoints wrapped in #46–#54 (edit, delete, react, read,
 typing, `fetchUpdates`). The question came up in the review of #46: should
 `message.edit()` update the message it was called on?
 
 ## Context
 
-Since 0.0.24 the SDK receives every event the delivery service pushes (ADR 2,
-ADR 3). With #46–#54 it can also send each of them. What it does not do is keep
-anything up to date. Entities are snapshots: `createMessage` / `createThread`
+The SDK receives every event the delivery service pushes (ADR 2, ADR 3), and
+can send each of them. What it does not do is keep anything up to date. Entities are snapshots: `createMessage` / `createThread`
 copy the REST or socket payload, and their methods send a request and return
 the response. `thread.addMember()` does not touch `thread.members`, and
 `message.edit()` does not touch `message.body`.
@@ -87,25 +86,28 @@ That is how #46–#54 already behave, and the docs say so.
 Once WMSG-529 unifies the two wires, `toChatMessage` shrinks to a pass-through.
 
 **Pure update functions, exported.** `ThreadTimelineState` is
-`{ messages: readonly ChatMessage[], readUpToSeq, deliveredUpToSeq, hasOlder, … }`,
-ordered by `seq`. Each function returns a new state and keeps the identity of
+`{ threadId, messages: readonly ChatMessage[], readStates, hasOlder }`,
+messages ordered by `seq`, read and delivery positions kept per member in
+`readStates`. Each function returns a new state and keeps the identity of
 every message it did not change, so `===` checks and memoised rendering work:
 
-- `applyHistoryPage(state, page, 'older' | 'newer' | 'replace')`;
-- `applySocketEvent(state, name, payload)` for `ThreadMessage`, `MessageEdited`,
+- `applyHistoryPage(state, page, { replace?, hasOlder?, shownWhenRequested? })`;
+- `applySocketEvent(state, { name, payload })` for `ThreadMessage`, `MessageEdited`,
   `MessageDeleted`, `MessageReaction` and `MessageStatus` (events for other
   threads are ignored);
 - `applyUpdates(state, threadChanges)` for `fetchUpdates` results;
-- `applyActionResult(state, action, response)` for the caller's own `edit`,
+- `applyActionResult(state, { action, … })` for the caller's own `edit`,
   `delete` and `react`, so the sender sees the result whether or not the socket
-  echoes it.
+  echoes it;
+- `applyReadStates(state, readStates)` for the thread's own read positions.
 
 The rules listed under Context live here once, with tests: newest `version`
 wins, `replacedBy`, whole-bar reactions, status watermarks, de-duplication by
 `id` and by `sendId`. Apps with their own store (Pinia, Redux, Zustand) call
 these directly.
 
-**`createThreadTimeline({ thread, socket, pageSize? })`**, an optional store.
+**`createThreadTimeline({ thread, socket, pageSize?, self?, previews? })`**, an
+optional store.
 It wires the updates to the SDK:
 
 - it loads the newest page and pages older with `loadOlder()`;
@@ -126,6 +128,21 @@ particular frameworks stay out of the SDK; the docs show both.
 **`createThreadTyping({ thread, socket })`** on the same pattern: who is typing
 now, with expiry. Its `notifyTyping()` sends `sendTyping` at most once per
 window.
+
+Typing is a store of its own, not part of the timeline snapshot:
+
+- it changes several times a second, and in the timeline every change would
+  be a new snapshot and a re-render of the message list;
+- it is never stored and has no `seq`, so it does not fit the pure update
+  functions over history and catch-up;
+- thread lists need typing without a timeline, read-only views a timeline
+  without typing.
+
+Added later: **`createTypingTracker({ socket })`** follows typing in every
+thread from one subscription, for "typing…" on thread previews. Its
+`getThread(id)` keeps the same array until that thread changes. A thread's
+`createThreadTyping({ thread, tracker })` reads from it instead of the
+socket.
 
 **Prerequisite:** `onMessage`, `onState` and `onReconnected` return an
 unsubscribe function. Going from `void` to a function breaks nobody.

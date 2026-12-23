@@ -2,6 +2,12 @@ import { describe, expect, it } from 'vitest';
 
 import type { ChatMessage } from '../types/ChatMessage.types';
 import { ChatSystemMessageType, toMemberChange } from '../utils/systemMessages';
+import {
+	client,
+	colleague,
+	operator,
+	workspaceMessage,
+} from './helpers/workspace';
 
 const system = (type: string, metadata: Record<string, unknown>) =>
 	({
@@ -81,10 +87,17 @@ describe('toMemberChange', () => {
 			member: {
 				id: 'mem-4',
 				name: 'Ann',
+				contact: {
+					name: 'Ann',
+				},
 			},
 			from: {
 				id: 'mem-1',
 				name: 'bob',
+				contact: {
+					name: '',
+					username: 'bob',
+				},
 			},
 		});
 		// not in the members yet: no name, the id is still there
@@ -151,5 +164,89 @@ describe('toMemberChange', () => {
 				type: 'text',
 			}),
 		).toBeUndefined();
+	});
+});
+
+describe('toMemberChange contacts', () => {
+	const members = [
+		operator,
+		colleague,
+		client,
+	];
+	const notice = (
+		type: string,
+		metadata: Record<string, unknown>,
+		sender: ChatMessage['sender'] = operator,
+	) =>
+		workspaceMessage({
+			sender,
+			system: {
+				type,
+				metadata,
+			},
+		});
+
+	it('carries the contact of each member it names, as the thread lists them', () => {
+		const change = toMemberChange(
+			notice('transferred', {
+				new_member_id: colleague.id,
+				transferred_member_id: operator.id,
+			}),
+			{
+				members,
+			},
+		);
+		expect(change?.member.contact).toBe(colleague.contact);
+		expect(change?.type === 'transferred' && change.from.contact).toBe(
+			operator.contact,
+		);
+	});
+
+	it('takes the sender’s contact for a member the thread does not list only when the sender is that member', () => {
+		const leftOnTheirOwn = toMemberChange(
+			notice(
+				'member_removed',
+				{
+					removed_member_id: colleague.id,
+				},
+				colleague,
+			),
+			{
+				members: [
+					operator,
+					client,
+				],
+			},
+		);
+		expect(leftOnTheirOwn?.member).toEqual({
+			id: colleague.id,
+			name: 'Oleh Bondar',
+			contact: colleague.contact,
+		});
+
+		// removed by the operator: not credited with the colleague's contact
+		expect(
+			toMemberChange(
+				notice('member_removed', {
+					removed_member_id: colleague.id,
+				}),
+				{
+					members: [
+						operator,
+						client,
+					],
+				},
+			)?.member,
+		).toEqual({
+			id: colleague.id,
+		});
+	});
+
+	it('takes no contact without a member id', () => {
+		expect(
+			toMemberChange(notice('member_added', {}), {
+				members,
+			})?.member,
+		).toEqual({});
 	});
 });

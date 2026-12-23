@@ -11,11 +11,13 @@ import type {
 } from '../../socket/types/models/SocketPeerModel.types';
 import type {
 	ChatMessage,
+	ChatMessageInteractive,
 	ChatMessageInteractiveAnswer,
 	ChatMessageReaction,
 	ChatMessageType,
 } from '../types/ChatMessage.types';
 import { omitUndefined } from './omitUndefined';
+import { toMessageFailure } from './toMessageFailure';
 import { toNumber } from './toNumber';
 
 /**
@@ -31,6 +33,30 @@ const restMessageTypes: Record<number, ChatMessageType> = {
 	6: 'location',
 	7: 'contact',
 };
+
+const knownTypes = new Set<string>(Object.values(restMessageTypes));
+
+/** `type` when the SDK knows it, from either wire; else `undefined` */
+const knownType = (type: string | undefined) =>
+	type && knownTypes.has(type) ? (type as ChatMessageType) : undefined;
+
+/**
+ * The message's `type`, with a system part deciding a missing or unknown one:
+ * a message the server wrote is `system` even when its `type` is not, so
+ * `type === 'system'` alone tells a notice apart. A system part counts only
+ * with its own `type` set: an empty one says nothing.
+ */
+const withSystemType = ({
+	type,
+	system,
+}: {
+	type: string | undefined;
+	system:
+		| {
+				type?: string;
+		  }
+		| undefined;
+}): ChatMessageType => knownType(type) ?? (system?.type ? 'system' : 'unknown');
 
 type RawMember = MessageModel['sender'];
 
@@ -98,7 +124,7 @@ const toReplyTo = (
 	senderId: replyTo.senderId,
 	sender,
 	// REST has the quoted kind as a string, the socket's names
-	type: replyTo.type as ChatMessageType | undefined,
+	type: replyTo.type ? (knownType(replyTo.type) ?? 'unknown') : undefined,
 	body: replyTo.body,
 	createdAt: toNumber(replyTo.createdAt),
 	attachmentKind: replyTo.attachmentKind,
@@ -149,14 +175,18 @@ const fromSocket = (
 	threadId: message.threadId || threadId,
 	sendId: message.sendId,
 	seq: toNumber(message.seq),
-	type: message.type,
+	type: withSystemType({
+		type: message.type,
+		system: message.system,
+	}),
 	body: message.body ?? '',
 	sender: message.sender,
 	createdAt: toNumber(message.createdAt) ?? 0,
 	editedAt: editedAfter(message.editedAt, toNumber(message.createdAt) ?? 0),
 	images: message.images,
 	documents: message.documents,
-	interactive: message.interactive,
+	// passed through raw by the delivery service: the gateway's shape
+	interactive: message.interactive as ChatMessageInteractive | undefined,
 	contact: message.contact,
 	location: message.location,
 	system: message.system,
@@ -167,21 +197,44 @@ const fromSocket = (
 	metadata: message.metadata,
 });
 
+/**
+ * It did not reach some member: retryable, as after `MessageStatus` `failed`.
+ * One reason per member; the first one is shown. A deleted message is not
+ * failed: there is nothing left to retry.
+ */
+const failedOf = (
+	message: MessageModel,
+): Pick<ChatMessage, 'status' | 'failure'> =>
+	message.failures?.length && !message.deleted
+		? {
+				status: 'failed',
+				failure: toMessageFailure(message.failures[0].error),
+			}
+		: {};
+
 const fromRest = (message: MessageModel, threadId: string): ChatMessage => ({
 	id: message.id,
 	threadId: message.threadId || threadId,
 	seq: toNumber(message.seq),
-	type: restMessageTypes[message.type ?? 0] ?? 'unknown',
+	type: withSystemType({
+		type: restMessageTypes[message.type ?? 0],
+		system: message.system,
+	}),
 	body: message.body ?? '',
 	sender: toPeer(message.sender),
 	createdAt: toNumber(message.createdAt) ?? 0,
 	editedAt: restEditedAt(message),
 	// the storage file id, as the socket sends it and a resend needs it
-	images: message.images?.map(({ id, fileId, mime, url }) => ({
-		id: fileId ?? id,
-		mime,
-		url,
-	})),
+	// width / height let a client reserve the image's box before it loads
+	images: message.images?.map(({ id, fileId, mime, url, width, height }) =>
+		omitUndefined({
+			id: fileId ?? id,
+			mime,
+			url,
+			width: toNumber(width),
+			height: toNumber(height),
+		}),
+	),
 	documents: message.documents?.map(
 		({ id, fileId, name, mime, size, url }) => ({
 			id: fileId ?? id,
@@ -191,7 +244,7 @@ const fromRest = (message: MessageModel, threadId: string): ChatMessage => ({
 			url,
 		}),
 	),
-	interactive: message.interactive as Record<string, unknown> | undefined,
+	interactive: message.interactive,
 	interactiveAnswer: message.reactedMetadata?.buttonCode
 		? toInteractiveAnswer(
 				{
@@ -224,8 +277,7 @@ const fromRest = (message: MessageModel, threadId: string): ChatMessage => ({
 	),
 	deleted: message.deleted || undefined,
 	deletedAt: toNumber(message.deletedAt),
-	// it did not reach some member: retryable, as after `MessageStatus` `failed`
-	status: message.failures?.length ? 'failed' : undefined,
+	...failedOf(message),
 });
 
 /**

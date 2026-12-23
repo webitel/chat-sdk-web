@@ -17,6 +17,7 @@ import type { ILeftThread } from '../types/LeftThread.types';
 class LeftThread implements ILeftThread {
 	private declare readonly _messagesService: IMessagesService;
 	id;
+	membershipId;
 	members;
 
 	constructor(
@@ -33,9 +34,11 @@ class LeftThread implements ILeftThread {
 			createMessagesService(serviceConfig),
 		);
 
-		const { id, members, ...rest } = rawThread;
+		// SearchLeft lists membership periods: `id` is the period, `thread_id` the thread
+		const { id, threadId, members, ...rest } = rawThread;
 		assignModelFields(this, rest);
-		this.id = id;
+		this.id = threadId || id;
+		this.membershipId = threadId ? id : undefined;
 		this.members = (members ?? []) as ThreadMemberModel[];
 	}
 

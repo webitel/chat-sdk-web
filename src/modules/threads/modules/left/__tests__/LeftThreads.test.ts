@@ -24,27 +24,6 @@ const mockPages = (
 	return get;
 };
 
-const threePages = [
-	{
-		ids: [
-			't-1',
-		],
-		next: true,
-	},
-	{
-		ids: [
-			't-2',
-		],
-		next: true,
-	},
-	{
-		ids: [
-			't-3',
-		],
-		next: false,
-	},
-];
-
 describe('searchLeft', () => {
 	it('reads GET /v1/threads/left and returns next and the threads', async () => {
 		const serviceConfig = testServiceConfig();
@@ -124,55 +103,121 @@ describe('searchLeft', () => {
 			expect(thread).not.toHaveProperty(method);
 		}
 	});
+	it('reads the thread from thread_id when the backend lists membership periods', async () => {
+		const serviceConfig = testServiceConfig();
+		vi.spyOn(serviceConfig.axiosInstance, 'get').mockResolvedValueOnce({
+			data: {
+				items: [
+					{
+						id: 'period-1',
+						thread_id: 't-1',
+					},
+				],
+				next: false,
+			},
+		});
+
+		const [thread] = (await searchLeft(serviceConfig)()).items;
+
+		expect(thread?.id).toBe('t-1');
+		expect(thread?.membershipId).toBe('period-1');
+		expect(thread).not.toHaveProperty('threadId');
+	});
+
+	it('reads its history by the thread, not the membership period', async () => {
+		const serviceConfig = testServiceConfig();
+		const get = vi
+			.spyOn(serviceConfig.axiosInstance, 'get')
+			.mockResolvedValueOnce({
+				data: {
+					items: [
+						{
+							id: 'period-1',
+							thread_id: 't-1',
+						},
+					],
+					next: false,
+				},
+			})
+			.mockResolvedValueOnce({
+				data: {},
+			});
+
+		const [thread] = (await searchLeft(serviceConfig)()).items;
+		await thread?.fetchMessageHistory();
+
+		expect(get.mock.calls[1]?.[0]).toBe(
+			'/v1/threads/t-1/left_threads/messages',
+		);
+	});
 });
 
 describe('findLeftThread', () => {
-	it('pages until it finds the thread', async () => {
+	it('finds a thread listed by its membership period', async () => {
 		const serviceConfig = testServiceConfig();
-		const get = mockPages(serviceConfig, threePages);
+		vi.spyOn(serviceConfig.axiosInstance, 'get').mockResolvedValueOnce({
+			data: {
+				items: [
+					{
+						id: 'period-1',
+						thread_id: 't-1',
+					},
+				],
+				next: false,
+			},
+		});
+
+		const thread = await findLeftThread(serviceConfig)('t-1');
+
+		expect(thread?.membershipId).toBe('period-1');
+	});
+
+	it('asks the backend for the thread alone', async () => {
+		const serviceConfig = testServiceConfig();
+		const get = mockPages(serviceConfig, [
+			{
+				ids: [
+					't-3',
+				],
+				next: false,
+			},
+		]);
 
 		const thread = await findLeftThread(serviceConfig)('t-3');
 
 		expect(thread?.id).toBe('t-3');
-		expect(get).toHaveBeenCalledTimes(3);
-		expect(get.mock.calls.map(([, config]) => config?.params)).toEqual([
-			{
-				page: 1,
-				size: 100,
-			},
-			{
-				page: 2,
-				size: 100,
-			},
-			{
-				page: 3,
-				size: 100,
-			},
-		]);
+		expect(get).toHaveBeenCalledTimes(1);
+		expect(get.mock.calls[0]?.[1]?.params).toEqual({
+			ids: [
+				't-3',
+			],
+			size: 1,
+		});
 	});
 
-	it('returns null once the pages run out', async () => {
+	it('returns null when the caller never left the thread', async () => {
 		const serviceConfig = testServiceConfig();
-		const get = mockPages(serviceConfig, threePages);
-
-		const thread = await findLeftThread(serviceConfig)('t-9');
-
-		expect(thread).toBeNull();
-		expect(get).toHaveBeenCalledTimes(3);
-	});
-
-	it('stops on an empty page even when the backend still says next', async () => {
-		const serviceConfig = testServiceConfig();
-		const get = mockPages(serviceConfig, [
+		mockPages(serviceConfig, [
 			{
 				ids: [],
+				next: false,
+			},
+		]);
+
+		expect(await findLeftThread(serviceConfig)('t-9')).toBeNull();
+	});
+
+	it('returns null when the backend answers with another thread', async () => {
+		const serviceConfig = testServiceConfig();
+		mockPages(serviceConfig, [
+			{
+				ids: [
+					't-1',
+				],
 				next: true,
 			},
 		]);
 
-		const thread = await findLeftThread(serviceConfig)('t-1');
-
-		expect(thread).toBeNull();
-		expect(get).toHaveBeenCalledTimes(1);
+		expect(await findLeftThread(serviceConfig)('t-9')).toBeNull();
 	});
 });

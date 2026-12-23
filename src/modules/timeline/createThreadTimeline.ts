@@ -4,7 +4,9 @@ import type {
 	MessageSendContactParams,
 	MessageSendLocationParams,
 	MessageSendParams,
+	MessageUploadOptions,
 } from '../messages/types/Message.types';
+import { isAbortedBy } from '../shared/utils/isAbortedBy';
 import type {
 	ChatsSocketUnsubscribe,
 	IChatsSocketClient,
@@ -16,16 +18,21 @@ import { TimelineAction } from './enums/TimelineAction.enum';
 import {
 	applyActionResult,
 	applyHistoryPage,
+	applyReadStates,
 	applySocketEvent,
 	applyUpdates,
 	createTimelineState,
 } from './state/threadTimelineState';
+import type { IThreadPreviews } from './types/ThreadPreviews.types';
 import type {
 	ThreadTimelineState,
 	TimelineSocketEvent,
 } from './types/ThreadTimelineState.types';
+import { findSelfMemberId } from './utils/findSelfMemberId';
 import { isUnsent } from './utils/isUnsent';
+import { createPendingObjectUrls } from './utils/pendingObjectUrls';
 import { toChatMessage } from './utils/toChatMessage';
+import { toSendFailure } from './utils/toMessageFailure';
 import {
 	type TimelineSend,
 	toPendingMessage,
@@ -38,6 +45,15 @@ export interface ThreadTimelineSnapshot extends ThreadTimelineState {
 	readonly loading: boolean;
 	/** the last history load that failed, until the next one succeeds */
 	readonly error?: string;
+	/** the caller's member id in this thread, when `self` matched a member */
+	readonly selfMemberId?: string;
+}
+
+/** Who the caller is: the account's contact (`getAccount().contact`) fits. */
+export interface ThreadTimelineSelf {
+	readonly id?: string;
+	readonly sub?: string;
+	readonly iss?: string;
 }
 
 export interface ThreadTimelineOptions {
@@ -51,11 +67,25 @@ export interface ThreadTimelineOptions {
 		| 'sendLocation'
 		| 'sendContact'
 		| 'markRead'
+		| 'readStates'
+		| 'members'
 	>;
 	/** a connected (or connecting) socket client */
 	socket: Pick<IChatsSocketClient, 'onMessage' | 'onReconnected' | 'ack'>;
 	/** history page size; default 50 */
 	pageSize?: number;
+	/**
+	 * The caller, to tell their messages apart and read delivery from the
+	 * other members (`getMessageDelivery`): `(await getAccount()).contact`.
+	 * Matched to a member of `thread.members` by contact `id`, or by `sub`
+	 * and `iss`.
+	 */
+	self?: ThreadTimelineSelf;
+	/**
+	 * The app's thread previews: told when this timeline reads the thread, so
+	 * the thread list's unread count drops at once.
+	 */
+	previews?: Pick<IThreadPreviews, 'applyRead'>;
 }
 
 export interface IThreadTimeline {
@@ -70,9 +100,15 @@ export interface IThreadTimeline {
 	/**
 	 * Sends a message: text, files, a reply (`replyToMessageId`). It shows at
 	 * once as `sending`, becomes the server's message when confirmed, or
-	 * `failed`; the promise rejects on failure.
+	 * `failed`; the promise rejects on failure. `upload` reports the files'
+	 * progress and can abort them (`signal`); an aborted send is removed.
+	 * Its files show by object URLs until the server's copy replaces them
+	 * (ADR 13).
 	 */
-	send: (params: MessageSendParams) => Promise<void>;
+	send: (
+		params: MessageSendParams,
+		upload?: MessageUploadOptions,
+	) => Promise<void>;
 	/** Sends a location, shown at once like `send`. */
 	sendLocation: (params: MessageSendLocationParams) => Promise<void>;
 	/** Sends a contact card, shown at once like `send`. */
@@ -82,9 +118,9 @@ export interface IThreadTimeline {
 	 * was, files included. One the server could not deliver is sent with
 	 * `retryOf`, its files by reference; the server then removes the old one.
 	 * Rejects for a message that is not `failed`, or of a kind the timeline
-	 * does not send (interactive, system).
+	 * does not send (interactive, system). `upload` as for `send`.
 	 */
-	retry: (messageId: string) => Promise<void>;
+	retry: (messageId: string, upload?: MessageUploadOptions) => Promise<void>;
 	/**
 	 * Removes a message the server never got (`sending` / `failed`, still
 	 * under its `sendId`).
@@ -100,7 +136,11 @@ export interface IThreadTimeline {
 		messageId: string,
 		params: MessageInteractiveCallbackParams,
 	) => Promise<void>;
-	/** Reads the thread up to its newest message; does nothing if already sent for it. */
+	/**
+	 * Reads the thread up to its newest message. Sends nothing when the
+	 * caller's read position already has it: the thread's `readStates` (with
+	 * `self`), or what this timeline marked, even if that request failed.
+	 */
 	markRead: () => Promise<void>;
 	/**
 	 * What changed since the last cursor seen, merged in; reloads when the
@@ -108,7 +148,10 @@ export interface IThreadTimeline {
 	 * the socket reconnects.
 	 */
 	catchUp: (cursor?: string) => Promise<void>;
-	/** Stops listening to the socket; later calls change nothing. */
+	/**
+	 * Stops listening to the socket and revokes the object URLs of files still
+	 * shown from this client's sends; later calls change nothing.
+	 */
 	dispose: () => void;
 }
 
@@ -146,26 +189,42 @@ export function createThreadTimeline({
 	thread,
 	socket,
 	pageSize = DEFAULT_PAGE_SIZE,
+	self,
+	previews,
 }: ThreadTimelineOptions): IThreadTimeline {
 	const messagesService = createMessagesService(thread.serviceConfig);
 	const updatesService = createUpdatesService(thread.serviceConfig);
 	const listeners = new Set<() => void>();
 
-	let state: ThreadTimelineState = createTimelineState(thread.id);
+	// who read what is on the thread already: shown from the start, then moved
+	// forward by MessageStatus and catch-up
+	let state: ThreadTimelineState = applyReadStates(
+		createTimelineState(thread.id),
+		thread.readStates ?? [],
+	);
 	let loading = false;
 	let error: string | undefined;
+	const selfMemberId = self
+		? findSelfMemberId(thread.members, self)
+		: undefined;
 	let snapshot: ThreadTimelineSnapshot = {
 		...state,
 		loading,
+		...(selfMemberId && {
+			selfMemberId,
+		}),
 	};
 	let disposed = false;
 	/** the caller's catch-up cursor: from history and every event that carries one */
 	let updatesCursor: string | undefined;
 	/** a newer load makes an older one stale */
 	let loadRequest = 0;
-	let lastReadId: string | undefined;
+	/** the newest `seq` this timeline sent a read for, failed or not */
+	let markedReadSeq = 0;
 	/** the newest `seq` acked as delivered; live messages the socket acks itself */
 	let ackedSeq = 0;
+	/** the object urls of the files this timeline sends (ADR 13) */
+	const pendingObjectUrls = createPendingObjectUrls();
 
 	const publish = () => {
 		const next: ThreadTimelineSnapshot = {
@@ -173,6 +232,9 @@ export function createThreadTimeline({
 			loading,
 			...(error !== undefined && {
 				error,
+			}),
+			...(selfMemberId && {
+				selfMemberId,
 			}),
 		};
 		snapshot = next;
@@ -182,6 +244,9 @@ export function createThreadTimeline({
 	const setState = (next: ThreadTimelineState) => {
 		if (disposed || next === state) return;
 		state = next;
+		// a server copy replaced them, or their message went; before the
+		// listeners, so one that throws cannot keep them
+		pendingObjectUrls.release(state.messages);
 		publish();
 	};
 
@@ -249,6 +314,8 @@ export function createThreadTimeline({
 		if (disposed) return;
 		const request = ++loadRequest;
 		setLoading(true, undefined);
+		// what the page may lack because it came after: shown from here on
+		const shownWhenRequested = state.messages;
 		try {
 			const { items, hasOlder } = await fetchPage(older);
 			if (request !== loadRequest) return;
@@ -256,6 +323,7 @@ export function createThreadTimeline({
 				applyHistoryPage(state, items, {
 					replace: !older,
 					hasOlder,
+					shownWhenRequested,
 				}),
 			);
 			ackFetched();
@@ -300,7 +368,11 @@ export function createThreadTimeline({
 	/** what each unsent message was, by `sendId`, to send it again as it was */
 	const unsentSends = new Map<string, TimelineSend>();
 
-	const dispatch = (send: TimelineSend, sendId: string) => {
+	const dispatch = (
+		send: TimelineSend,
+		sendId: string,
+		upload?: MessageUploadOptions,
+	) => {
 		switch (send.kind) {
 			case 'location':
 				return thread.sendLocation(send.params, {
@@ -313,27 +385,85 @@ export function createThreadTimeline({
 			default:
 				return thread.sendMessage(send.params, {
 					sendId,
+					...upload,
 				});
 		}
 	};
 
-	const sendOptimistic = async (send: TimelineSend) => {
+	/**
+	 * `upload` for a send that uploads files, keeping their storage ids on its
+	 * message once they are in storage: the send response does not carry them,
+	 * and a retry of a message the server has must send them by reference
+	 * even when the server's copy never came. The caller's `onUploaded` too.
+	 */
+	const keepingFileIds = ({
+		send,
+		sendId,
+		upload,
+	}: {
+		send: TimelineSend;
+		sendId: string;
+		upload?: MessageUploadOptions;
+	}): MessageUploadOptions | undefined => {
+		if (send.kind !== 'message' || !send.params.attachments?.files) {
+			return upload;
+		}
+		return {
+			...upload,
+			onUploaded: (files) => {
+				setState(
+					applyActionResult(state, {
+						action: TimelineAction.Uploaded,
+						sendId,
+						files,
+					}),
+				);
+				upload?.onUploaded?.(files);
+			},
+		};
+	};
+
+	/**
+	 * Shows the send as `sending` before it goes out, and as `failed` (with its
+	 * failure) by the time it rejects, so a caller never loses what was sent.
+	 * `dropOnFailure`: a failed attempt goes instead, for a retry whose
+	 * original stays on screen.
+	 */
+	const sendOptimistic = async ({
+		send,
+		upload,
+		dropOnFailure = false,
+	}: {
+		send: TimelineSend;
+		upload?: MessageUploadOptions;
+		dropOnFailure?: boolean;
+	}) => {
 		if (disposed) return;
 		const sendId = nextSendId();
 		const { replyToMessageId } = send.params;
 		unsentSends.set(sendId, send);
+		const pending = toPendingMessage(send, {
+			threadId: thread.id,
+			sendId,
+			quoted: state.messages.find(({ id }) => id === replyToMessageId),
+		});
+		pendingObjectUrls.track(pending);
 		setState(
 			applyActionResult(state, {
 				action: TimelineAction.Send,
-				message: toPendingMessage(send, {
-					threadId: thread.id,
-					sendId,
-					quoted: state.messages.find(({ id }) => id === replyToMessageId),
-				}),
+				message: pending,
 			}),
 		);
 		try {
-			const response = await dispatch(send, sendId);
+			const response = await dispatch(
+				send,
+				sendId,
+				keepingFileIds({
+					send,
+					sendId,
+					upload,
+				}),
+			);
 			unsentSends.delete(sendId);
 			if (response?.id) {
 				setState(
@@ -345,11 +475,24 @@ export function createThreadTimeline({
 				);
 			}
 		} catch (err) {
+			// the caller cancelled it before it went out: nothing to retry; a
+			// dropped attempt leaves its original to be retried instead
+			const removed = dropOnFailure || isAbortedBy(err, upload?.signal);
+			if (removed) unsentSends.delete(sendId);
 			setState(
-				applyActionResult(state, {
-					action: TimelineAction.SendFailed,
-					sendId,
-				}),
+				applyActionResult(
+					state,
+					removed
+						? {
+								action: TimelineAction.SendAborted,
+								sendId,
+							}
+						: {
+								action: TimelineAction.SendFailed,
+								sendId,
+								failure: toSendFailure(err),
+							},
+				),
 			);
 			throw err;
 		}
@@ -365,7 +508,7 @@ export function createThreadTimeline({
 		});
 	};
 
-	const retry = async (messageId: string) => {
+	const retry = async (messageId: string, upload?: MessageUploadOptions) => {
 		const message = state.messages.find(({ id }) => id === messageId);
 		if (message?.status !== 'failed') {
 			throw new Error(`Message ${messageId} has not failed`);
@@ -375,11 +518,20 @@ export function createThreadTimeline({
 			const send = message.sendId && unsentSends.get(message.sendId);
 			if (!send) throw new Error(`Message ${messageId} cannot be sent again`);
 			discardUnsent(messageId);
-			await sendOptimistic(send);
+			await sendOptimistic({
+				send,
+				upload,
+			});
 			return;
 		}
-		// the server has it but could not deliver it: it replaces it on retryOf
-		await sendOptimistic(toRetrySend(message));
+		// the server has it but could not deliver it: it replaces it on
+		// retryOf. Until then it stays, so a failed attempt goes and the
+		// original keeps its Retry: one copy, never two
+		await sendOptimistic({
+			send: toRetrySend(message),
+			upload,
+			dropOnFailure: true,
+		});
 	};
 
 	const edit = async (messageId: string, body: string) => {
@@ -441,16 +593,26 @@ export function createThreadTimeline({
 
 	const markRead = async () => {
 		const newest = newestSent();
-		if (disposed || !newest || newest.id === lastReadId) return;
-		lastReadId = newest.id;
-		try {
-			await thread.markRead({
-				id: newest.id,
-			});
-		} catch (err) {
-			lastReadId = undefined;
-			throw err;
+		if (disposed || newest?.seq === undefined) return;
+		const ownReadSeq =
+			(selfMemberId && state.readStates[selfMemberId]?.readUpToSeq) || 0;
+		if (newest.seq <= Math.max(markedReadSeq, ownReadSeq)) return;
+		// kept on failure too: the same position is never sent twice
+		markedReadSeq = newest.seq;
+		await thread.markRead({
+			id: newest.id,
+		});
+		if (selfMemberId) {
+			setState(
+				applyReadStates(state, [
+					{
+						memberId: selfMemberId,
+						readUpToSeq: String(newest.seq),
+					},
+				]),
+			);
 		}
+		previews?.applyRead(thread.id, newest.seq);
 	};
 
 	const onTimelineEvent =
@@ -513,20 +675,27 @@ export function createThreadTimeline({
 		},
 		load,
 		loadOlder,
-		send: (params) =>
+		send: (params, upload) =>
 			sendOptimistic({
-				kind: 'message',
-				params,
+				send: {
+					kind: 'message',
+					params,
+				},
+				upload,
 			}),
 		sendLocation: (params) =>
 			sendOptimistic({
-				kind: 'location',
-				params,
+				send: {
+					kind: 'location',
+					params,
+				},
 			}),
 		sendContact: (params) =>
 			sendOptimistic({
-				kind: 'contact',
-				params,
+				send: {
+					kind: 'contact',
+					params,
+				},
 			}),
 		retry,
 		discardUnsent,
@@ -541,6 +710,7 @@ export function createThreadTimeline({
 			disposed = true;
 			for (const unsubscribe of unsubscribes) unsubscribe();
 			listeners.clear();
+			pendingObjectUrls.releaseAll();
 		},
 	};
 }

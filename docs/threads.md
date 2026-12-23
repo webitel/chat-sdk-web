@@ -1,8 +1,8 @@
 # Threads
 
-Thread actions live on the thread (`IThread`, from `fetchThreads`,
-`fetchThread` or the socket's `ThreadCreated`) and on the service, which takes
-the thread id.
+Thread actions live on the thread (`IThread`, from `fetchThreads` or
+`fetchThread`; `ISocketThread` from the socket's `ThreadCreated`) and on the
+service, which takes the thread id.
 
 ```ts
 import { createThreadsService } from '@webitel/chat-web-sdk';
@@ -43,7 +43,9 @@ const thread = await threadsService.fetchThread(threadId);
 | `fields` | return only these fields |
 
 Items are `IThread`, with `members` as `IThreadMember`. New threads arrive on
-the socket as `ThreadCreated`, already an `IThread`; `MemberAdded` /
+the socket as `ThreadCreated`, an `ISocketThread`: the thread's actions with
+the few fields the socket sends (`members` as peers, `createdAt` in Unix ms;
+no `lastMsg` or `unreadCount` — fetch the thread for those); `MemberAdded` /
 `MemberLeft` with the caller's own `contactId` tell you when the caller
 joins or leaves one.
 
@@ -93,8 +95,10 @@ const { items, next } = await threadsService.searchLeft({ page: 1, size: 30 });
 const left = await threadsService.findLeftThread(threadId);
 ```
 
-`findLeftThread` pages through `searchLeft` until it finds the thread: the
-gateway has no single-thread call for left threads. `queue` is the queue the
+The backend lists one item per membership period the caller left: `id` is
+the thread (from `thread_id`), `membershipId` the period. `findLeftThread`
+asks `searchLeft` for the thread alone (`ids`): the gateway has no
+single-thread call for left threads. `queue` is the queue the
 caller received the thread through, when the backend knows it.
 `createLeftThread(raw, { serviceConfig })` wraps raw data you already have.
 
@@ -114,14 +118,16 @@ the caller's other sessions as `ThreadTagsChanged` with the full current set.
 
 - **Snooze** is the `snoozed` tag (`ThreadTag.Snoozed`): the thread moves to
   the caller's Snoozed tab and comes back on its own when anyone but the
-  caller writes to it. Both calls succeed when there is nothing to change.
+  caller writes to it, or when the caller leaves it. Both calls succeed when
+  there is nothing to change.
 - `addTag` returns the stored tag (`{ id, tag, threadId, createdAt }`);
   `removeTagById` takes that `id`. `removeTag` goes by name, is URL-encoded,
   and succeeds when the tag is absent.
 - `searchTags` lists the tag names the caller uses (`{ tags, next }`), e.g. for
   autocomplete. Filter threads on tags with `fetchThreads({ tags, excludeTags })`.
-- Tag names are sent and returned as they are: `vip_customer` stays
-  `vip_customer`.
+- Tag names are sent and returned as they are, by the tag endpoints, the
+  `fetchThreads` filter and a thread's `tags`: `vipCustomer` stays
+  `vipCustomer`, `vip_customer` stays `vip_customer`.
 
 ## Creating threads, counters, CRM contact, bot handover
 

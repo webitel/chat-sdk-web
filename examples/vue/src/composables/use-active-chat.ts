@@ -1,10 +1,14 @@
 import {
+	type AccountModel,
 	type ChatMessage,
 	ChatSystemMessageType,
+	createAccountService,
 	createMessagesService,
 	createThreadsService,
 	createThreadTimeline,
 	createThreadTyping,
+	getMessageAuthor,
+	getMessageDelivery,
 	type IContact,
 	type IThread,
 	type IThreadTimeline,
@@ -46,6 +50,8 @@ const actionError = ref<string | null>(null);
 const replyingTo = shallowRef<ChatMessage | null>(null);
 
 let timeline: IThreadTimeline | null = null;
+/** who the caller is, for the timeline to tell their messages apart; fetched once */
+let selfContact: AccountModel['contact'] | undefined;
 let typing: IThreadTyping | null = null;
 
 const errorMessage = (err: unknown) =>
@@ -67,7 +73,7 @@ function closeStores() {
 }
 
 export function useActiveChat() {
-	const { serviceConfig, client } = useSocket();
+	const { serviceConfig, client, typingTracker, threadPreviews } = useSocket();
 
 	/** the SDK keeps the thread current; this only mirrors its snapshots into Vue */
 	function openThread(thread: IThread) {
@@ -77,11 +83,21 @@ export function useActiveChat() {
 		const nextTimeline = createThreadTimeline({
 			thread,
 			socket,
+			self: selfContact,
+			// reading here clears the thread's unread count in the list at once
+			previews: threadPreviews.value ?? undefined,
 		});
-		const nextTyping = createThreadTyping({
-			thread,
-			socket,
-		});
+		// reads the app's tracker, which the thread list shows too
+		const tracker = typingTracker.value;
+		const nextTyping = tracker
+			? createThreadTyping({
+					thread,
+					tracker,
+				})
+			: createThreadTyping({
+					thread,
+					socket,
+				});
 		nextTimeline.subscribe(() => {
 			timelineSnapshot.value = nextTimeline.getSnapshot();
 			// the user is looking at this thread: it is read (sent once per newest message)
@@ -104,6 +120,15 @@ export function useActiveChat() {
 			item: thread,
 		};
 		closeStores();
+		if (!selfContact) {
+			try {
+				selfContact = (
+					await createAccountService(serviceConfig.value).getAccount()
+				).contact;
+			} catch {
+				// without it, delivery ticks just do not show
+			}
+		}
 		let full = thread;
 		try {
 			full = await createThreadsService(serviceConfig.value).fetchThread(
@@ -197,6 +222,25 @@ export function useActiveChat() {
 		});
 
 	const discardMessage = (msg: ChatMessage) => timeline?.discardUnsent(msg.id);
+
+	/** mine? sent / delivered / read, from the open thread's read states */
+	const deliveryOf = (msg: ChatMessage) =>
+		getMessageDelivery(
+			timelineSnapshot.value ?? {
+				readStates: {},
+			},
+			msg,
+		);
+
+	/** system / self / bot / member: the bubble's row, name and badge */
+	const authorOf = (msg: ChatMessage) =>
+		getMessageAuthor(
+			{
+				selfMemberId: timelineSnapshot.value?.selfMemberId,
+				self: selfContact,
+			},
+			msg,
+		);
 
 	/** never sent: as it was; not delivered: with retryOf, replaced by the server */
 	const retryMessage = (msg: ChatMessage) =>
@@ -317,5 +361,7 @@ export function useActiveChat() {
 		cancelReply,
 		sendKind,
 		systemLabel,
+		deliveryOf,
+		authorOf,
 	};
 }
