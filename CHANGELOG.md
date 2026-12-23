@@ -8,7 +8,7 @@
 
 ### Other
 
-- TEST `encodePathSegment`, a crafted `threadId` on `unsnooze`, a dot-segment tag on `removeTag`, and upload keys on `uploadFiles`
+- TEST `encodePathSegment`, a `threadId` with `/` and `#` on `unsnooze`, a dot-segment tag on `removeTag`, and upload keys on `uploadFiles`
 - CI: actions pinned to commit SHAs, Node 26 instead of `lts/*`, `contents: read` and no persisted checkout token in the PR workflows. Publish runs only from `main`, one run at a time, with its inputs passed through `env`
 - REMOVED the `publish` npm script and the stale `workspaces` entry from `package.json`; `.env` files are git-ignored (`.env.example` stays tracked)
 
