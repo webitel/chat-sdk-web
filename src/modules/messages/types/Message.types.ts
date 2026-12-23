@@ -26,6 +26,7 @@ import type {
 	WebitelImApiGatewayV1MessageSendTypingBody as MessageSendTypingParams,
 	WebitelImApiGatewayV1MessageSetReactionBody as MessageSetReactionParams,
 	WebitelImApiGatewayV1SetReactionResponse as MessageSetReactionResponse,
+	WebitelImApiGatewayV1DocumentInput as MessageUploadedFile,
 } from '@webitel/api-services/gen/models';
 
 import type { ServiceConfigurable } from '../../configs';
@@ -45,6 +46,37 @@ interface MessageStorageUploadedFile {
 	mime: string;
 	/** Signed download path / URL */
 	shared: string;
+}
+
+/** One file as the IM media endpoint (`mediaUrl`) answers its upload. */
+interface MessageMediaUploadedFile {
+	fileId: string;
+	name: string;
+	mimeType: string;
+	size: number;
+}
+
+/** How far the files of a send are uploaded, in bytes, all files together. */
+interface MessageUploadProgress {
+	loaded: number;
+	total: number;
+}
+
+/** Upload options of a send with files; ignored by sends without them. */
+interface MessageUploadOptions {
+	/** Called as the files go out. */
+	onProgress?: (progress: MessageUploadProgress) => void;
+	/**
+	 * Called by a send (`sendMessage`, `sendDocument`, `sendImage`, the
+	 * timeline's `send` / `retry`) once its files are in storage, before the
+	 * message goes out, with their storage ids in the order given: what a send
+	 * `uploaded` (by reference) repeats them with. Not called for files sent
+	 * by reference, nor by the bare `uploadFiles` / `uploadMediaFiles`, which
+	 * return the files themselves. One that throws is logged; the send goes on.
+	 */
+	onUploaded?: (files: readonly MessageUploadedFile[]) => void;
+	/** Aborts the upload, and the send if it has not gone out yet. */
+	signal?: AbortSignal;
 }
 
 /**
@@ -106,14 +138,26 @@ type MessageHistorySearchResult = Omit<
  * (location, interactive, sticker, …) can be added without reshaping
  * `sendMessage` call-sites.
  */
-type MessageSendAttachments =
+type MessageSendAttachments = {
+	type:
+		| typeof MessageAttachmentType.Documents
+		| typeof MessageAttachmentType.Images;
+} & MessageSendFiles;
+
+/**
+ * Files to upload, or files already in storage sent by reference (no upload):
+ * `{ id }` is the storage file id, as `ChatMessage` documents and images carry
+ * it: from a message the server stored, or from a send's `onUploaded`, e.g.
+ * the failed message `timeline.retry` resends.
+ */
+type MessageSendFiles =
 	| {
-			type: typeof MessageAttachmentType.Documents;
 			files: File | readonly File[];
+			uploaded?: never;
 	  }
 	| {
-			type: typeof MessageAttachmentType.Images;
-			files: File | readonly File[];
+			uploaded: readonly MessageUploadedFile[];
+			files?: never;
 	  };
 
 /**
@@ -124,8 +168,9 @@ type MessageSendAttachments =
  * (sent as the request's `body`).
  */
 type MessageSendDocumentParams = Omit<MessageSendDocumentRequest, 'documents'> &
-	Pick<Required<MessageSendDocumentRequest>, 'to'> & {
-		files: File | readonly File[];
+	Pick<Required<MessageSendDocumentRequest>, 'to'> &
+	MessageSendFiles &
+	MessageUploadOptions & {
 		body?: string;
 	};
 
@@ -147,13 +192,21 @@ type MessageSendImageRawResponse = MessageSendDocumentRawResponse;
 interface MessageSendParams {
 	body?: string;
 	attachments?: MessageSendAttachments;
+	/** the message this one replies to */
+	replyToMessageId?: string;
+	/**
+	 * A message of the caller's that failed to reach a recipient, which this
+	 * send retries: the server removes it and announces it deleted with
+	 * `replacedBy` set to the new message.
+	 */
+	retryOf?: string;
 }
 
 /**
  * Transport-level options for `sendMessage` that are independent of the
  * message payload itself.
  */
-interface MessageSendOptions {
+interface MessageSendOptions extends MessageUploadOptions {
 	sendId?: string;
 }
 
@@ -248,6 +301,7 @@ export type {
 	MessageHistorySearchResult,
 	MessageInteractiveCallbackParams,
 	MessageInteractiveCallbackResponse,
+	MessageMediaUploadedFile,
 	MessageModel,
 	MessagePeer,
 	MessageReadParams,
@@ -261,6 +315,7 @@ export type {
 	MessageSendDocumentParams,
 	MessageSendDocumentRawResponse,
 	MessageSendDocumentRequest,
+	MessageSendFiles,
 	MessageSendImageParams,
 	MessageSendImageRawResponse,
 	MessageSendInteractiveParams,
@@ -279,4 +334,7 @@ export type {
 	MessageSetReactionParams,
 	MessageSetReactionResponse,
 	MessageStorageUploadedFile,
+	MessageUploadedFile,
+	MessageUploadOptions,
+	MessageUploadProgress,
 };

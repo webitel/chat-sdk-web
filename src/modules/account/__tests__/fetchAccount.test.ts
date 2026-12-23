@@ -15,6 +15,7 @@ const serviceConfig = testServiceConfig();
 beforeEach(() => {
 	vi.mocked(getAccountService).mockReturnValue({
 		getAccount: mockGetAccount,
+		issueToken: vi.fn(),
 	});
 	mockGetAccount.mockReset();
 });

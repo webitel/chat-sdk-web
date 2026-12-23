@@ -1,8 +1,8 @@
 import type { ServiceConfig } from '../../configs';
-import type { ThreadModel } from '../../threads/types/Thread.types';
 import { ChatsSocketMessage } from '../enums/ChatsSocketMessage.enum';
 import type { ChatsSocketClientEventPayloadMap } from '../types/ChatsSocketClientEventsPayload.types';
 import type { SocketMessageModel } from '../types/models/SocketMessageModel.types';
+import type { SocketThreadModel } from '../types/models/SocketThreadModel.types';
 import type { EventPayload } from '../types/WsEventPayload.types';
 import { instantiateSocketEventEntities } from './instantiateSocketEventEntities';
 
@@ -75,7 +75,7 @@ function processEventPayload(
 			return instantiateSocketEventEntities(
 				{
 					name,
-					payload: payload as ThreadModel,
+					payload: payload as SocketThreadModel,
 				},
 				{
 					serviceConfig,

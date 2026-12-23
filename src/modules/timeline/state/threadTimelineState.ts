@@ -1,9 +1,14 @@
 import isEqual from 'lodash/isEqual';
 
+import type { MessageUploadedFile } from '../../messages/types/Message.types';
 import { ChatsSocketMessage } from '../../socket/enums/ChatsSocketMessage.enum';
+import type { ThreadModel } from '../../threads/types/Thread.types';
 import type { UpdatesThreadChanges } from '../../updates/types/Updates.types';
+import { ChatMessageFailureCode } from '../enums/ChatMessageFailureCode.enum';
+import { TimelineAction } from '../enums/TimelineAction.enum';
 import type {
 	ChatMessage,
+	ChatMessageInteractiveAnswer,
 	ChatMessageReaction,
 } from '../types/ChatMessage.types';
 import type {
@@ -12,20 +17,15 @@ import type {
 	TimelineActionResult,
 	TimelineSocketEvent,
 } from '../types/ThreadTimelineState.types';
+import { isUnsent } from '../utils/isUnsent';
+import { compareMessages, keepFailedPlace } from '../utils/messageOrder';
 import { omitUndefined } from '../utils/omitUndefined';
-import { toChatMessage } from '../utils/toChatMessage';
+import { toChatMessage, toInteractiveAnswer } from '../utils/toChatMessage';
+import { toMessageFailure } from '../utils/toMessageFailure';
 import { toNumber } from '../utils/toNumber';
 
 const isPending = (message: ChatMessage) =>
 	message.status === 'sending' || message.status === 'failed';
-
-/** oldest first by `seq`; unsent messages last, in the order they were made */
-const compareMessages = (a: ChatMessage, b: ChatMessage) => {
-	if (a.seq !== undefined && b.seq !== undefined) return a.seq - b.seq;
-	if (a.seq !== undefined) return -1;
-	if (b.seq !== undefined) return 1;
-	return a.createdAt - b.createdAt;
-};
 
 /**
  * `previous` itself when `next` holds the same content, else `next` (without
@@ -42,10 +42,51 @@ const reuseIfUnchanged = (previous: ChatMessage, next: ChatMessage) => {
 	return isEqual(previous, compacted) ? previous : compacted;
 };
 
+/**
+ * `message` with the storage ids of its files, in the order they were sent:
+ * what a retry sends them again by, should the server's copy never come.
+ * Unchanged unless there is one id per file: matched by position, a list of
+ * another length would give a file another one's id.
+ */
+const withFileIds = ({
+	message,
+	files,
+}: {
+	message: ChatMessage;
+	files: readonly MessageUploadedFile[];
+}): ChatMessage => {
+	const shown = message.images ?? message.documents ?? [];
+	if (shown.length !== files.length) return message;
+	const idAt = (index: number) => files[index]?.id;
+	return {
+		...message,
+		...(message.images && {
+			images: message.images.map((image, index) => ({
+				...image,
+				id: idAt(index) ?? image.id,
+			})),
+		}),
+		...(message.documents && {
+			documents: message.documents.map((document, index) => ({
+				...document,
+				id: idAt(index) ?? document.id,
+			})),
+		}),
+	};
+};
+
 /** an unsent message by the `sendId` it was sent with */
 const findPending = (state: ThreadTimelineState, sendId: string) =>
 	state.messages.find(
 		(message) => isPending(message) && message.sendId === sendId,
+	);
+
+const removePending = (state: ThreadTimelineState, sendId: string) =>
+	setMessages(
+		state,
+		state.messages.filter(
+			(message) => !(isPending(message) && message.sendId === sendId),
+		),
 	);
 
 /**
@@ -65,20 +106,83 @@ const setMessages = (
 				messages,
 			};
 
+/**
+ * Where a server copy of a message comes from. History and catch-up carry the
+ * members it did not reach (`failures`); the socket's `ThreadMessage` does not.
+ */
+type ServerCopySource = 'rest' | 'socket';
+
+/**
+ * The `status` / `failure` a message has once a server copy of it is merged:
+ * the copy's `failed`, else none, as the server has it. A socket copy cannot
+ * tell that a failure is gone: one the server reported for its id stays.
+ */
+const failedAfterCopy = ({
+	existing,
+	incoming,
+	source,
+}: {
+	existing: ChatMessage;
+	incoming: ChatMessage;
+	source: ServerCopySource;
+}): Pick<ChatMessage, 'status' | 'failure'> => {
+	if (incoming.status === 'failed') {
+		return {
+			status: 'failed',
+			failure: incoming.failure,
+		};
+	}
+	if (
+		source === 'socket' &&
+		existing.status === 'failed' &&
+		!isUnsent(existing)
+	) {
+		return {
+			status: 'failed',
+			failure: existing.failure,
+		};
+	}
+	return {};
+};
+
 /** a server copy of a message replaces what is shown, keeping what the copy lacks */
-const mergeServerMessage = (
-	existing: ChatMessage,
-	incoming: ChatMessage,
-): ChatMessage => {
-	// the server has the message: it is no longer `sending` / `failed`
-	const { status: _status, ...rest } = existing;
+const mergeServerMessage = ({
+	existing,
+	incoming,
+	source,
+}: {
+	existing: ChatMessage;
+	incoming: ChatMessage;
+	source: ServerCopySource;
+}): ChatMessage => {
+	// the server has the message: it is no longer `sending`, and is `failed`
+	// only as `failedAfterCopy` says
+	const { status: _status, failure: _failure, ...rest } = existing;
+	const outcome = failedAfterCopy({
+		existing,
+		incoming,
+		source,
+	});
+	// a copy with files replaces the shown ones whole, edited or not: a send's
+	// images come back as documents (ADR 5), its object urls go (ADR 13)
+	const files = (incoming.images || incoming.documents) && {
+		images: incoming.images,
+		documents: incoming.documents,
+	};
 	// an edit applied earlier may be newer than the copy (history has no version)
 	if ((existing.version ?? 0) > (incoming.version ?? 0)) {
-		return existing.status ? rest : existing;
+		return reuseIfUnchanged(existing, {
+			...rest,
+			...files,
+			...outcome,
+		});
 	}
 	return reuseIfUnchanged(existing, {
 		...rest,
+		...files,
 		...incoming,
+		status: outcome.status,
+		failure: outcome.failure,
 		// the socket's copy has no reaction bar: keep the one we have
 		reactions: incoming.reactions ?? existing.reactions,
 		deleted: incoming.deleted ?? existing.deleted,
@@ -103,10 +207,15 @@ const findShownIndex = (
  * a send): one not shown yet is added, one shown is merged with its copy.
  * Unlike `setMessages`, it never drops a message.
  */
-const upsertMessages = (
-	state: ThreadTimelineState,
-	incoming: readonly ChatMessage[],
-): ThreadTimelineState => {
+const upsertMessages = ({
+	state,
+	incoming,
+	source = 'rest',
+}: {
+	state: ThreadTimelineState;
+	incoming: readonly ChatMessage[];
+	source?: ServerCopySource;
+}): ThreadTimelineState => {
 	if (!incoming.length) return state;
 	const messages = [
 		...state.messages,
@@ -123,7 +232,11 @@ const upsertMessages = (
 			continue;
 		}
 		const shown = messages[index];
-		const merged = mergeServerMessage(shown, message);
+		const merged = mergeServerMessage({
+			existing: shown,
+			incoming: message,
+			source,
+		});
 		if (merged === shown) continue;
 		reorder ||= merged.seq !== shown.seq;
 		messages[index] = merged;
@@ -162,9 +275,54 @@ const removeMessage = (
 		state.messages.filter(({ id }) => id !== messageId),
 	);
 
+/** A message fails, and stays where it failed. */
+const markFailed = ({
+	state,
+	messageId,
+	failure,
+}: {
+	state: ThreadTimelineState;
+	messageId: string;
+	failure: ChatMessage['failure'];
+}): ThreadTimelineState => {
+	const next = updateMessage(state, messageId, (message) => ({
+		...keepFailedPlace({
+			message,
+			messages: state.messages,
+		}),
+		status: 'failed',
+		failure,
+	}));
+	return setMessages(
+		next,
+		[
+			...next.messages,
+		].sort(compareMessages),
+	);
+};
+
+/**
+ * The pressed button replaces an earlier one. The same button again keeps
+ * what is known already: the caller's own response has no `reactedBy`.
+ */
+const setInteractiveAnswer = (
+	state: ThreadTimelineState,
+	messageId: string,
+	reply: ChatMessageInteractiveAnswer,
+) =>
+	updateMessage(state, messageId, (message) => ({
+		...message,
+		interactiveAnswer: {
+			...(message.interactiveAnswer?.buttonCode === reply.buttonCode &&
+				message.interactiveAnswer),
+			...omitUndefined(reply),
+		},
+	}));
+
 /**
  * A deletion: a message replaced by its retry (`replacedBy`) disappears; any
- * other stays as a tombstone (`deleted: true`), which the app may hide.
+ * other stays as a tombstone (`deleted: true`), which the app may hide. A
+ * tombstone is not `failed`: there is nothing left to retry.
  */
 const applyDeletion = (
 	state: ThreadTimelineState,
@@ -180,8 +338,9 @@ const applyDeletion = (
 ): ThreadTimelineState =>
 	replacedBy
 		? removeMessage(state, id)
-		: updateMessage(state, id, (message) => ({
+		: updateMessage(state, id, ({ status, failure: _failure, ...message }) => ({
 				...message,
+				status: status === 'failed' ? undefined : status,
 				deleted: true,
 				deletedAt: deletedAt ?? message.deletedAt,
 			}));
@@ -216,18 +375,22 @@ const applyEdit = (
 const laterSeq = (a?: number, b?: number) =>
 	a === undefined ? b : b === undefined ? a : Math.max(a, b);
 
+/** one member's read state as REST sends it (int64 strings) */
+type ThreadReadStateModel = NonNullable<ThreadModel['readStates']>[number];
+
 const setReadState = (
 	state: ThreadTimelineState,
 	memberId: string,
 	update: ThreadMemberReadState,
 ): ThreadTimelineState => {
 	const previous = state.readStates[memberId] ?? {};
-	// read positions only move forward
+	// read positions only move forward; what a member read reached them
+	const readUpToSeq = laterSeq(previous.readUpToSeq, update.readUpToSeq);
 	const next = {
-		readUpToSeq: laterSeq(previous.readUpToSeq, update.readUpToSeq),
+		readUpToSeq,
 		deliveredUpToSeq: laterSeq(
-			previous.deliveredUpToSeq,
-			update.deliveredUpToSeq,
+			laterSeq(previous.deliveredUpToSeq, update.deliveredUpToSeq),
+			readUpToSeq,
 		),
 	};
 	if (
@@ -299,9 +462,26 @@ export function createTimelineState(threadId: string): ThreadTimelineState {
 }
 
 /**
- * A page of history. `replace` drops what was shown (keeping messages still
- * being sent); otherwise the page is merged in. `hasOlder` says whether there
- * is more before it.
+ * Whether `replace` keeps a shown message the page lacks: one it could not
+ * have had yet. That is a message still being sent, or one shown since the
+ * page was requested (a live message, a send confirmed meanwhile). Anything
+ * shown before the request and missing from the page is gone on the server.
+ */
+const keepsAcrossReplace = (
+	shownWhenRequested: readonly ChatMessage[] | undefined,
+) => {
+	const before = new Set(shownWhenRequested?.map(({ id }) => id));
+	return (message: ChatMessage) =>
+		isPending(message) ||
+		(shownWhenRequested !== undefined && !before.has(message.id));
+};
+
+/**
+ * A page of history. `replace` drops what was shown, keeping messages being
+ * sent and, given `shownWhenRequested` (`state.messages` when the page was
+ * requested), those shown since: live ones that arrived while it loaded.
+ * Otherwise the page is merged in. `hasOlder` says whether there is more
+ * before it.
  */
 export function applyHistoryPage(
 	state: ThreadTimelineState,
@@ -309,22 +489,29 @@ export function applyHistoryPage(
 	{
 		replace = false,
 		hasOlder,
+		shownWhenRequested,
 	}: {
 		replace?: boolean;
 		hasOlder?: boolean;
+		/** `state.messages` when the page was requested; with `replace` */
+		shownWhenRequested?: readonly ChatMessage[];
 	} = {},
 ): ThreadTimelineState {
 	const own = page.filter(({ threadId }) => threadId === state.threadId);
+	const keepsShown = keepsAcrossReplace(shownWhenRequested);
 	const base = replace
 		? setMessages(
 				state,
 				state.messages.filter(
 					(message) =>
-						isPending(message) || own.some(({ id }) => id === message.id),
+						keepsShown(message) || own.some(({ id }) => id === message.id),
 				),
 			)
 		: state;
-	const next = upsertMessages(base, own);
+	const next = upsertMessages({
+		state: base,
+		incoming: own,
+	});
 	return hasOlder === undefined || hasOlder === next.hasOlder
 		? next
 		: {
@@ -341,11 +528,15 @@ export function applySocketEvent(
 	if (event.payload.threadId !== state.threadId) return state;
 	switch (event.name) {
 		case ChatsSocketMessage.ThreadMessage:
-			return upsertMessages(state, [
-				toChatMessage(event.payload, {
-					threadId: state.threadId,
-				}),
-			]);
+			return upsertMessages({
+				state,
+				incoming: [
+					toChatMessage(event.payload, {
+						threadId: state.threadId,
+					}),
+				],
+				source: 'socket',
+			});
 		case ChatsSocketMessage.MessageEdited:
 			return applyEdit(state, event.payload);
 		case ChatsSocketMessage.MessageDeleted:
@@ -365,13 +556,15 @@ export function applySocketEvent(
 				),
 			}));
 		case ChatsSocketMessage.MessageStatus: {
-			const { status, member, upToSeq, messageId } = event.payload;
+			const { status, member, upToSeq, messageId, error } = event.payload;
 			if (status === 'failed') {
+				// the newest member's reason replaces an earlier one
 				return messageId
-					? updateMessage(state, messageId, (message) => ({
-							...message,
-							status: 'failed',
-						}))
+					? markFailed({
+							state,
+							messageId,
+							failure: toMessageFailure(error),
+						})
 					: state;
 			}
 			return setReadState(
@@ -387,6 +580,14 @@ export function applySocketEvent(
 						},
 			);
 		}
+		case ChatsSocketMessage.InteractiveCallback: {
+			const { messageId, reactedBy } = event.payload;
+			return setInteractiveAnswer(
+				state,
+				messageId,
+				toInteractiveAnswer(event.payload, reactedBy),
+			);
+		}
 		default:
 			return state;
 	}
@@ -398,14 +599,14 @@ export function applyUpdates(
 	changes: UpdatesThreadChanges,
 ): ThreadTimelineState {
 	if (changes.threadId !== state.threadId) return state;
-	let next = upsertMessages(
+	let next = upsertMessages({
 		state,
-		changes.messages.map((message) =>
+		incoming: changes.messages.map((message) =>
 			toChatMessage(message, {
 				threadId: state.threadId,
 			}),
 		),
-	);
+	});
 	for (const deleted of changes.deletedMessages ?? []) {
 		if (deleted.id) {
 			next = applyDeletion(next, {
@@ -420,7 +621,20 @@ export function applyUpdates(
 			id,
 		});
 	}
-	for (const readState of changes.readStates ?? []) {
+	return applyReadStates(next, changes.readStates ?? []);
+}
+
+/**
+ * Members' read positions as REST reports them: on a thread
+ * (`IThread.readStates`, from `fetchThreads` / `fetchThread`) or in
+ * `fetchUpdates`. Positions only move forward, so older ones change nothing.
+ */
+export function applyReadStates(
+	state: ThreadTimelineState,
+	readStates: readonly ThreadReadStateModel[],
+): ThreadTimelineState {
+	let next = state;
+	for (const readState of readStates) {
 		const memberId = readState.memberId ?? readState.member?.id;
 		if (memberId) {
 			next = setReadState(next, memberId, {
@@ -438,21 +652,21 @@ export function applyActionResult(
 	result: TimelineActionResult,
 ): ThreadTimelineState {
 	switch (result.action) {
-		case 'edit':
+		case TimelineAction.Edit:
 			return applyEdit(state, {
 				id: result.messageId,
 				body: result.body,
 				editedAt: toNumber(result.response.editedAt),
 				version: result.response.version,
 			});
-		case 'delete':
+		case TimelineAction.Delete:
 			return result.response.deletedIds?.includes(result.messageId)
 				? applyDeletion(state, {
 						id: result.messageId,
 						deletedAt: toNumber(result.response.deletedAt),
 					})
 				: state;
-		case 'react': {
+		case TimelineAction.React: {
 			const { action, emoji = '' } = result.response;
 			if (action === 'UNCHANGED') return state;
 			return updateMessage(state, result.messageId, (message) => ({
@@ -463,23 +677,45 @@ export function applyActionResult(
 				),
 			}));
 		}
-		case 'send':
-			return upsertMessages(state, [
-				{
-					...result.message,
-					status: 'sending',
-				},
-			]);
-		case 'sent': {
+		case TimelineAction.AnswerInteractive: {
+			const { buttonCode } = result.response;
+			return buttonCode
+				? setInteractiveAnswer(
+						state,
+						result.messageId,
+						toInteractiveAnswer({
+							...result.response,
+							buttonCode,
+						}),
+					)
+				: state;
+		}
+		case TimelineAction.Send:
+			return upsertMessages({
+				state,
+				incoming: [
+					{
+						...result.message,
+						status: 'sending',
+						failure: undefined,
+					},
+				],
+			});
+		case TimelineAction.Uploaded: {
+			const pending = findPending(state, result.sendId);
+			return pending
+				? updateMessage(state, pending.id, (message) =>
+						withFileIds({
+							message,
+							files: result.files,
+						}),
+					)
+				: state;
+		}
+		case TimelineAction.Sent: {
 			// the socket's copy may have arrived first: then the unsent one goes
 			if (state.messages.some(({ id }) => id === result.messageId)) {
-				return setMessages(
-					state,
-					state.messages.filter(
-						(message) =>
-							!(isPending(message) && message.sendId === result.sendId),
-					),
-				);
+				return removePending(state, result.sendId);
 			}
 			const pending = findPending(state, result.sendId);
 			return pending
@@ -487,18 +723,24 @@ export function applyActionResult(
 						...message,
 						id: result.messageId,
 						status: 'sent',
+						failure: undefined,
 					}))
 				: state;
 		}
-		case 'sendFailed': {
+		case TimelineAction.SendFailed: {
 			const pending = findPending(state, result.sendId);
 			return pending
-				? updateMessage(state, pending.id, (message) => ({
-						...message,
-						status: 'failed',
-					}))
+				? markFailed({
+						state,
+						messageId: pending.id,
+						failure: result.failure ?? {
+							code: ChatMessageFailureCode.SendFailed,
+						},
+					})
 				: state;
 		}
+		case TimelineAction.SendAborted:
+			return removePending(state, result.sendId);
 		default:
 			return state;
 	}

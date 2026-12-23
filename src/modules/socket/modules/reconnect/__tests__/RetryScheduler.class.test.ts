@@ -110,4 +110,20 @@ describe('RetryScheduler', () => {
 		expect(retries.isPending).toBe(false);
 		expect(onRetry).not.toHaveBeenCalled();
 	});
+
+	it('tells when the pending retry runs, and nothing once it ran or was cancelled', () => {
+		const retries = new RetryScheduler(policy, vi.fn());
+		const now = Date.now();
+		expect(retries.nextAt).toBeNull();
+
+		retries.schedule();
+		expect(retries.nextAt).toBe(now + 1_000);
+		vi.advanceTimersByTime(1_000);
+		expect(retries.nextAt).toBeNull();
+
+		retries.schedule();
+		expect(retries.nextAt).toBe(now + 1_000 + 2_000);
+		retries.cancel();
+		expect(retries.nextAt).toBeNull();
+	});
 });

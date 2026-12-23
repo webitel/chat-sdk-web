@@ -32,6 +32,9 @@ jobs:
   test:
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    permissions:
+      contents: read
+      pull-requests: write # coverage comment on the PR
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
@@ -42,4 +45,30 @@ jobs:
           node-version: 26
           cache: npm
       - run: npm ci
-      - run: npm run test:ci
+
+      # Tests still gate the PR; coverage reporting below never does.
+      # What counts as covered comes from `coverage` in vitest.config.ts.
+      - name: Run unit tests with coverage
+        run: >
+          npm run test:unit:ci --
+          --coverage.reportOnFailure=true
+          --coverage.reporter=json-summary
+          --coverage.reporter=json
+          --coverage.reportsDirectory=coverage
+
+      - name: Coverage report
+        if: always() && github.event_name == 'pull_request' && hashFiles('coverage/coverage-summary.json') != ''
+        continue-on-error: true # read-only token on fork PRs cannot comment
+        uses: davelosert/vitest-coverage-report-action@74c2d9210b4fc44c84d8213f61d7ec99837b7aa0 # v2.13.2
+        with:
+          json-summary-path: coverage/coverage-summary.json
+          json-final-path: coverage/coverage-final.json
+
+      - name: Upload coverage
+        if: always() && hashFiles('coverage/coverage-summary.json') != ''
+        continue-on-error: true
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: coverage
+          path: coverage/
+          retention-days: 3

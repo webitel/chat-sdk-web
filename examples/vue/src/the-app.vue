@@ -8,7 +8,7 @@
     />
     <template v-else>
       <AppHeader
-        :status="socketStatus"
+        :connection="connection"
         @disconnect="handleDisconnect"
       />
       <div class="layout">
@@ -56,7 +56,7 @@ import MyMembershipEvents from './components/my-membership-events.vue';
 import { useActiveChat } from './composables/use-active-chat';
 import { useSocket } from './composables/use-socket';
 
-const { socketStatus, connect, disconnect, onMemberLeft } = useSocket();
+const { connection, connect, disconnect, onMemberLeft } = useSocket();
 // messages, edits, deletes, reactions, typing and catch-up are kept by the
 // SDK's thread timeline: the app only renders them and passes actions on
 const {
@@ -84,12 +84,15 @@ const {
 
 const connectError = ref<string | null>(null);
 
+// a drop keeps the chat on screen: the header shows the reconnect
 const showConnectForm = computed(
-	() => socketStatus.value !== ChatsSocketConnectionStatus.Connected,
+	() => !connection.value.authenticated && !connection.value.reconnecting,
 );
 
 const isConnecting = computed(
-	() => socketStatus.value === ChatsSocketConnectionStatus.Connecting,
+	() =>
+		connection.value.status === ChatsSocketConnectionStatus.Connecting ||
+		connection.value.status === ChatsSocketConnectionStatus.Connected,
 );
 
 const stopMemberLeftListener = onMemberLeft((payload) => {

@@ -1,10 +1,11 @@
-import {
-	applyTransform,
-	snakeToCamel,
-} from '@webitel/api-services/api/transformers';
+import { applyTransform } from '@webitel/api-services/api/transformers';
 
 import type { ServiceConfig } from '../../../../configs';
 import { encodePathSegment } from '../../../../shared/utils/encodePathSegment';
+import {
+	snakeToCamelKeys,
+	userDataKeys,
+} from '../../../../shared/utils/keysOnlyTransforms';
 import type {
 	ThreadAddMemberParams,
 	ThreadAddMemberResponse,
@@ -53,7 +54,9 @@ export const getThreadMembersService = ({
 			},
 		);
 		return applyTransform(response.data, [
-			snakeToCamel(),
+			snakeToCamelKeys({
+				skipKeys: userDataKeys,
+			}),
 		]);
 	},
 
@@ -70,7 +73,9 @@ export const getThreadMembersService = ({
 			`/v1/threads/${encodePathSegment(threadId)}/members/${encodePathSegment(memberId)}`,
 		);
 		return applyTransform(response.data, [
-			snakeToCamel(),
+			snakeToCamelKeys({
+				skipKeys: userDataKeys,
+			}),
 		]);
 	},
 
@@ -95,7 +100,9 @@ export const getThreadMembersService = ({
 			},
 		);
 		return applyTransform(response.data, [
-			snakeToCamel(),
+			snakeToCamelKeys({
+				skipKeys: userDataKeys,
+			}),
 		]);
 	},
 });

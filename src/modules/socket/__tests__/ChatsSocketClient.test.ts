@@ -237,9 +237,130 @@ describe('createChatsSocketClient', () => {
 
 			await expect(connecting).resolves.toBeUndefined();
 		});
+
+		it('tells the next state subscriber when one throws', async () => {
+			vi.spyOn(console, 'error').mockImplementation(() => {});
+			const client = createChatsSocketClient(clientConfigs());
+			const next = vi.fn();
+			client.onState(ChatsSocketConnectionStatus.Connecting, () => {
+				throw new Error('subscriber failed');
+			});
+			client.onState(ChatsSocketConnectionStatus.Connecting, next);
+
+			const connecting = client.connect();
+			await answer(latestSocket());
+			await connecting;
+
+			expect(next).toHaveBeenCalledTimes(1);
+		});
+	});
+
+	describe('throwing message subscribers', () => {
+		it('tells the next subscriber of the same event when one throws', async () => {
+			const consoleError = vi
+				.spyOn(console, 'error')
+				.mockImplementation(() => {});
+			const client = await connectedClient();
+			const next = vi.fn();
+			client.onMessage(ChatsSocketMessage.ThreadTagsChanged, () => {
+				throw new Error('app bug');
+			});
+			client.onMessage(ChatsSocketMessage.ThreadTagsChanged, next);
+
+			latestSocket().onmessage?.({
+				data: JSON.stringify({
+					payload: {
+						thread_tags_changed_event: {
+							thread_id: 't-1',
+							tags: [
+								'vip',
+							],
+						},
+					},
+				}),
+			});
+
+			expect(next).toHaveBeenCalledWith(
+				expect.objectContaining({
+					threadId: 't-1',
+				}),
+			);
+			expect(consoleError).toHaveBeenCalledTimes(1);
+		});
+
+		it('stops calling a subscriber after its unsubscribe', async () => {
+			const client = await connectedClient();
+			const subscriber = vi.fn();
+			const unsubscribe = client.onMessage(
+				ChatsSocketMessage.ThreadTagsChanged,
+				subscriber,
+			);
+			unsubscribe();
+
+			latestSocket().onmessage?.({
+				data: JSON.stringify({
+					payload: {
+						thread_tags_changed_event: {
+							thread_id: 't-1',
+						},
+					},
+				}),
+			});
+
+			expect(subscriber).not.toHaveBeenCalled();
+		});
 	});
 
 	describe('server events', () => {
+		it('hands out a created thread as the socket sends it, with the thread methods', async () => {
+			const client = await connectedClient();
+			const created = vi.fn();
+			client.onMessage(ChatsSocketMessage.ThreadCreated, created);
+
+			latestSocket().onmessage?.({
+				data: JSON.stringify({
+					payload: {
+						thread_created_event: {
+							id: 't-1',
+							domain_id: 1,
+							created_at: 5000,
+							subject: 'Order',
+							type: 'chat',
+							members: [
+								{
+									id: 'mem-1',
+									contact: {
+										sub: 'sub-1',
+										name: 'Ann',
+									},
+									role: 'ROLE_MEMBER',
+								},
+							],
+						},
+					},
+				}),
+			});
+
+			const [thread] = created.mock.calls[0];
+			expect(thread).toMatchObject({
+				id: 't-1',
+				createdAt: 5000,
+				subject: 'Order',
+				members: [
+					{
+						id: 'mem-1',
+						contact: {
+							sub: 'sub-1',
+							name: 'Ann',
+						},
+						role: 'ROLE_MEMBER',
+					},
+				],
+			});
+			expect(typeof thread.fetchMessageHistory).toBe('function');
+			expect(typeof thread.markRead).toBe('function');
+		});
+
 		it('keeps variable names as sent and camelCases the rest', async () => {
 			const client = await connectedClient();
 			const variableSet = vi.fn();

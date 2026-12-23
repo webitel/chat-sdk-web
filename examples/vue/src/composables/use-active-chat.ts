@@ -1,15 +1,23 @@
 import {
+	type AccountModel,
 	type ChatMessage,
+	ChatSystemMessageType,
+	createAccountService,
 	createMessagesService,
 	createThreadsService,
 	createThreadTimeline,
 	createThreadTyping,
+	getMessageAuthor,
+	getMessageDelivery,
 	type IContact,
 	type IThread,
 	type IThreadTimeline,
 	type IThreadTyping,
+	type MessageSendContactParams,
+	type MessageSendLocationParams,
 	type ThreadTimelineSnapshot,
 	type ThreadTypingSnapshot,
+	toMemberChange,
 } from '@webitel/chat-web-sdk';
 import { computed, ref, shallowRef } from 'vue';
 
@@ -38,8 +46,12 @@ const typingSnapshot = shallowRef<ThreadTypingSnapshot>({
 const sendError = ref<string | null>(null);
 /** the last message action that failed (edit, delete, react, button) */
 const actionError = ref<string | null>(null);
+/** the message the next send answers */
+const replyingTo = shallowRef<ChatMessage | null>(null);
 
 let timeline: IThreadTimeline | null = null;
+/** who the caller is, for the timeline to tell their messages apart; fetched once */
+let selfContact: AccountModel['contact'] | undefined;
 let typing: IThreadTyping | null = null;
 
 const errorMessage = (err: unknown) =>
@@ -57,10 +69,11 @@ function closeStores() {
 	};
 	sendError.value = null;
 	actionError.value = null;
+	replyingTo.value = null;
 }
 
 export function useActiveChat() {
-	const { serviceConfig, client } = useSocket();
+	const { serviceConfig, client, typingTracker, threadPreviews } = useSocket();
 
 	/** the SDK keeps the thread current; this only mirrors its snapshots into Vue */
 	function openThread(thread: IThread) {
@@ -70,11 +83,21 @@ export function useActiveChat() {
 		const nextTimeline = createThreadTimeline({
 			thread,
 			socket,
+			self: selfContact,
+			// reading here clears the thread's unread count in the list at once
+			previews: threadPreviews.value ?? undefined,
 		});
-		const nextTyping = createThreadTyping({
-			thread,
-			socket,
-		});
+		// reads the app's tracker, which the thread list shows too
+		const tracker = typingTracker.value;
+		const nextTyping = tracker
+			? createThreadTyping({
+					thread,
+					tracker,
+				})
+			: createThreadTyping({
+					thread,
+					socket,
+				});
 		nextTimeline.subscribe(() => {
 			timelineSnapshot.value = nextTimeline.getSnapshot();
 			// the user is looking at this thread: it is read (sent once per newest message)
@@ -97,6 +120,15 @@ export function useActiveChat() {
 			item: thread,
 		};
 		closeStores();
+		if (!selfContact) {
+			try {
+				selfContact = (
+					await createAccountService(serviceConfig.value).getAccount()
+				).contact;
+			} catch {
+				// without it, delivery ticks just do not show
+			}
+		}
 		let full = thread;
 		try {
 			full = await createThreadsService(serviceConfig.value).fetchThread(
@@ -171,22 +203,75 @@ export function useActiveChat() {
 		);
 	}
 
+	/** the open thread shows the pressed button from the response */
 	const pressButton = (
 		msg: ChatMessage,
 		buttonCode: string,
 		callbackData?: string,
 	) =>
-		runAction(() =>
-			createMessagesService(serviceConfig.value).sendInteractiveCallback(
-				msg.id,
-				{
-					buttonCode,
-					callbackData,
-				},
-			),
-		);
+		runAction(async () => {
+			const params = {
+				buttonCode,
+				callbackData,
+			};
+			if (timeline) await timeline.answerInteractive(msg.id, params);
+			else
+				await createMessagesService(
+					serviceConfig.value,
+				).sendInteractiveCallback(msg.id, params);
+		});
 
 	const discardMessage = (msg: ChatMessage) => timeline?.discardUnsent(msg.id);
+
+	/** mine? sent / delivered / read, from the open thread's read states */
+	const deliveryOf = (msg: ChatMessage) =>
+		getMessageDelivery(
+			timelineSnapshot.value ?? {
+				readStates: {},
+			},
+			msg,
+		);
+
+	/** system / self / bot / member: the bubble's row, name and badge */
+	const authorOf = (msg: ChatMessage) =>
+		getMessageAuthor(
+			{
+				selfMemberId: timelineSnapshot.value?.selfMemberId,
+				self: selfContact,
+			},
+			msg,
+		);
+
+	/** never sent: as it was; not delivered: with retryOf, replaced by the server */
+	const retryMessage = (msg: ChatMessage) =>
+		runAction(async () => timeline?.retry(msg.id));
+
+	const startReply = (msg: ChatMessage) => {
+		replyingTo.value = msg;
+	};
+	const cancelReply = () => {
+		replyingTo.value = null;
+	};
+
+	/** "Ann joined" for a membership system message; its body otherwise */
+	const systemLabel = (msg: ChatMessage) => {
+		const chat = activeChat.value;
+		// named from the open thread's members; one who just joined once the thread is refetched
+		const change = toMemberChange(msg, {
+			members: chat?.kind === 'thread' ? chat.item.members : [],
+		});
+		const name = (member: { name?: string }) => member.name ?? 'Someone';
+		switch (change?.type) {
+			case ChatSystemMessageType.MemberAdded:
+				return `${name(change.member)} joined`;
+			case ChatSystemMessageType.MemberRemoved:
+				return `${name(change.member)} left`;
+			case ChatSystemMessageType.Transferred:
+				return `${name(change.from)} handed the chat to ${name(change.member)}`;
+			default:
+				return msg.body || msg.system?.type || 'System message';
+		}
+	};
 
 	const loadOlder = () => timeline?.loadOlder();
 
@@ -197,14 +282,52 @@ export function useActiveChat() {
 		const chat = activeChat.value;
 		if (!chat) return;
 		sendError.value = null;
+		const reply = replyingTo.value;
+		replyingTo.value = null;
 		try {
 			if (chat.kind === 'thread') {
 				// the message ends the indicator; the next keystroke may send it again
 				typing?.stopTyping();
-				// shown at once as `sending`; the timeline swaps in the server's copy
-				await timeline?.send(params);
+				// shown at once as `sending`, quoting the reply's message; the
+				// timeline swaps in the server's copy
+				await timeline?.send({
+					...params,
+					...(reply && {
+						replyToMessageId: reply.id,
+					}),
+				});
 			} else {
 				await chat.item.sendMessage(params);
+			}
+		} catch (err) {
+			sendError.value = errorMessage(err);
+		}
+	}
+
+	/** a location or a contact card: on the open thread's timeline, or to the contact */
+	async function sendKind(
+		send:
+			| {
+					kind: 'location';
+					params: MessageSendLocationParams;
+			  }
+			| {
+					kind: 'contact';
+					params: MessageSendContactParams;
+			  },
+	) {
+		const chat = activeChat.value;
+		if (!chat) return;
+		sendError.value = null;
+		try {
+			if (send.kind === 'location') {
+				await (chat.kind === 'thread'
+					? timeline?.sendLocation(send.params)
+					: chat.item.sendLocation(send.params));
+			} else {
+				await (chat.kind === 'thread'
+					? timeline?.sendContact(send.params)
+					: chat.item.sendContact(send.params));
 			}
 		} catch (err) {
 			sendError.value = errorMessage(err);
@@ -232,5 +355,13 @@ export function useActiveChat() {
 		toggleReaction,
 		pressButton,
 		discardMessage,
+		retryMessage,
+		replyingTo,
+		startReply,
+		cancelReply,
+		sendKind,
+		systemLabel,
+		deliveryOf,
+		authorOf,
 	};
 }

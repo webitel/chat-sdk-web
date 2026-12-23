@@ -19,11 +19,13 @@ export type ChatsSocketClientOptions = {
 	 */
 	followBrowserNetwork?: boolean;
 	/**
-	 * A dropped socket — or a first `connect()` that failed — is connected again
-	 * after `initialDelay` (default 1s), doubling up to `maxDelay` (default 30s)
-	 * while attempts fail. Retries never give up on their own: call
-	 * `disconnect()` when the socket is no longer needed. `false` turns this off.
+	 * Run a pending retry as soon as the page becomes visible again
+	 * (`visibilitychange`; default `true`), instead of waiting out the backoff
+	 * — up to `maxDelay`, and longer while hidden tabs' timers are throttled.
+	 * A connected socket is left alone. Has no effect without a browser
+	 * `document`. Listeners stay until `disconnect()`.
 	 */
+	followPageVisibility?: boolean;
 	/**
 	 * Ack every `ThreadMessage` to the server once subscribers have had it
 	 * (default `true`). The server counts a message as delivered, and moves
@@ -32,6 +34,12 @@ export type ChatsSocketClientOptions = {
 	 * for clients that must not confirm delivery, such as an observer.
 	 */
 	ackDelivery?: boolean;
+	/**
+	 * A dropped socket — or a first `connect()` that failed — is connected again
+	 * after `initialDelay` (default 1s), doubling up to `maxDelay` (default 30s)
+	 * while attempts fail. Retries never give up on their own: call
+	 * `disconnect()` when the socket is no longer needed. `false` turns this off.
+	 */
 	reconnect?:
 		| false
 		| {
