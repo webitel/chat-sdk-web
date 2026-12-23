@@ -7,6 +7,10 @@
 - FIX a failed `issueToken` call's `AxiosError` leaves the request body out of `error.config.data`
 - FIX the Vue example links attachments only with `http`, `https` or `blob` URLs
 
+### Other
+
+- CI: publish runs `npm audit --omit=dev` first and stops if it fails; the lockfile takes newer releases within the same version ranges
+
 ## [0.0.38] - 2026-12-22
 
 ### Fixes
