@@ -14,10 +14,14 @@ const thread = (
 		seq = 3,
 		unreadCount = 2,
 		members = [],
+		channel,
+		queue,
 	}: {
 		seq?: number;
 		unreadCount?: number;
 		members?: unknown[];
+		channel?: unknown;
+		queue?: unknown;
 	} = {},
 ) =>
 	({
@@ -25,6 +29,8 @@ const thread = (
 		updatedAt: String(seq * 1000),
 		unreadCount,
 		members,
+		channel,
+		queue,
 		lastMsg: {
 			id: `${id}-m${seq}`,
 			threadId: id,
@@ -34,6 +40,23 @@ const thread = (
 			createdAt: String(seq * 1000),
 		},
 	}) as unknown as IThread;
+
+/** whose thread it is and where it came from, as `fetchThreads` returns them */
+const origin = {
+	members: [
+		{
+			id: 'mem-1',
+		},
+	],
+	channel: {
+		name: 'Support bot',
+		type: 'THREAD_CHANNEL_TYPE_TELEGRAM_BOT',
+	},
+	queue: {
+		id: '7',
+		name: 'Support',
+	},
+};
 
 const setup = ({
 	counters = false,
@@ -88,15 +111,16 @@ afterEach(() => {
 });
 
 describe('createThreadPreviews', () => {
-	it('takes the newest message, unread count and update time from fetched threads', () => {
+	it('takes the members, channel, queue, newest message, unread count and update time from fetched threads', () => {
 		const { previews } = setup();
 
 		previews.seed([
-			thread('t-1'),
+			thread('t-1', origin),
 		]);
 
 		expect(previews.getThread('t-1')).toEqual({
 			threadId: 't-1',
+			...origin,
 			lastMessage: expect.objectContaining({
 				id: 't-1-m3',
 				seq: 3,
@@ -140,6 +164,22 @@ describe('createThreadPreviews', () => {
 		message('t-1', 5);
 		message('t-1', 2);
 		expect(previews.getThread('t-1')).toBe(before);
+	});
+
+	it('keeps the members, channel and queue of a thread through a live message', () => {
+		const { previews, message } = setup();
+		previews.seed([
+			thread('t-1', origin),
+		]);
+
+		message('t-1', 4);
+
+		expect(previews.getThread('t-1')).toMatchObject({
+			...origin,
+			lastMessage: {
+				id: 't-1-m4',
+			},
+		});
 	});
 
 	it('clears unread on a read that covers the newest message, and asks the server otherwise', async () => {
@@ -396,6 +436,50 @@ describe('createThreadPreviews', () => {
 			't-3',
 			't-1',
 		]);
+	});
+
+	it('fetches a created thread for its members, channel and queue', async () => {
+		const { previews, socket, threadsService } = setup({
+			refetched: [
+				thread('t-3', {
+					...origin,
+					unreadCount: 0,
+				}),
+			],
+		});
+
+		socket.emit(ChatsSocketMessage.ThreadCreated, socketThread('t-3'));
+		expect(previews.getThread('t-3')?.members).toBeUndefined();
+		await vi.advanceTimersByTimeAsync(1000);
+
+		expect(threadsService.fetchThreads).toHaveBeenCalledWith({
+			ids: [
+				't-3',
+			],
+			size: 1,
+			fields: [
+				...THREAD_PREVIEW_FIELDS,
+			],
+		});
+		expect(previews.getThread('t-3')).toMatchObject(origin);
+	});
+
+	it('tells a channel and queue the server did not return from ones not fetched yet', async () => {
+		const { previews, socket } = setup({
+			refetched: [
+				thread('t-3', {
+					unreadCount: 0,
+				}),
+			],
+		});
+
+		socket.emit(ChatsSocketMessage.ThreadCreated, socketThread('t-3'));
+		expect(previews.getThread('t-3')?.channel).toBeUndefined();
+		expect(previews.getThread('t-3')?.queue).toBeUndefined();
+		await vi.advanceTimersByTimeAsync(1000);
+
+		expect(previews.getThread('t-3')?.channel).toBeNull();
+		expect(previews.getThread('t-3')?.queue).toBeNull();
 	});
 
 	it('keeps what a live message showed when the thread it created is announced after it', () => {

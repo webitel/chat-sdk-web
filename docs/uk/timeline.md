@@ -513,7 +513,7 @@ previews.seed(items); // and every next page
 
 previews.subscribe(() => renderList(previews.getSnapshot()));
 // rows in order: previews.getSnapshot().order → thread ids, newest message first
-// a row: previews.getThread(id) → { lastMessage, unreadCount, updatedAt }
+// an item: previews.getThread(id) → { lastMessage, unreadCount, updatedAt, members, channel, queue }
 // tab badges: previews.getSnapshot().counters
 ```
 
@@ -521,17 +521,30 @@ previews.subscribe(() => renderList(previews.getSnapshot()));
 
 | Зміна | Прев'ю |
 | --- | --- |
-| сторінка `fetchThreads`, `seed(threads)` | створює (або скидає) рядок за даними сервера: останнє змістовне повідомлення (`lastContentMsg`, інакше несистемне `lastMsg`), `unreadCount`, `updatedAt`; новіше живе повідомлення лишається |
+| сторінка `fetchThreads`, `seed(threads)` | створює (або скидає) рядок за даними сервера: останнє змістовне повідомлення (`lastContentMsg`, інакше несистемне `lastMsg`), `unreadCount`, `updatedAt`, `members`, `channel`, `queue`; новіше живе повідомлення лишається |
 | `ThreadMessage` | найновіше повідомлення; непрочитані + 1, якщо воно не від поточного користувача (`self`). Системне не змінює ні того, ні іншого |
 | `MessageEdited` / `MessageDeleted` найновішого повідомлення | його текст / `deleted` |
 | користувач прочитав тут: таймлайн, якому передано `previews`, або `applyRead(id, upToSeq?)` | непрочитаних 0, коли прочитання охоплює найновіше повідомлення; інакше завантажується повторно |
 | користувач прочитав деінде: `MessageStatus` `read` від користувача | `unreadCount` із події |
-| `ThreadCreated` / `MemberLeft` самого користувача | додається / вилучається |
+| `ThreadCreated` / `MemberLeft` самого користувача | додається, потім завантажується / вилучається |
 | перепідключення, вкладка знову видима | усі наявні треди завантажуються повторно |
 
 Завантажуйте сторінки для `seed` із `fields: [...THREAD_PREVIEW_FIELDS]`, як це
 роблять самі прев'ю під час повторного завантаження: типова відповідь не має
 `last_msg`.
+
+`members`, `channel` і `queue` кажуть, чий це елемент списку і звідки він
+надійшов.
+
+Вони беруться лише із завантаженого треду: для треду, про який уперше стало
+відомо наживо або який щойно створено, вони `undefined`, доки прев'ю його не
+завантажать.
+
+У завантаженому треді `channel` і `queue` дорівнюють `null`, якщо сервер їх не
+повернув: внутрішній тред не має каналу, і не кожен тред надійшов через чергу.
+
+Передавайте в `seed` лише треди, завантажені з `THREAD_PREVIEW_FIELDS`: без цих
+полів `null` означатиме тільки те, що їх не запитували.
 
 Рядки стежать за сокетом. Через `threadsService` повторно завантажується лише
 те, чого сокет сказати не може, після того як зміни вщухнуть (`refetchDelayMs`,
@@ -539,6 +552,8 @@ previews.subscribe(() => renderList(previews.getSnapshot()));
 
 - тред, про який уперше стало відомо наживо: жодна подія не містить його
   кількості непрочитаних, тож до завантаження вона `undefined`;
+
+- щойно створений тред: `ThreadCreated` не містить ні каналу, ні черги;
 
 - прочитання до середини треду: скільки лишилося після нього, знає лише сервер;
 
