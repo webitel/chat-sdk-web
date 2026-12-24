@@ -1,11 +1,17 @@
+English | [Українська](https://github.com/webitel/chat-sdk-web/blob/main/docs/uk/README.md)
+
 # `@webitel/chat-web-sdk`
 
 > **Beta:** This SDK is in beta. APIs and behavior may change between releases; pin versions in production and review the changelog when upgrading.
 
-Webitel chats in the browser: the IM gateway's REST API as typed services and
-entities, its WebSocket with typed event payloads and automatic reconnect,
-and ready-made stores that keep a thread's messages, typing and a thread
-list up to date.
+Webitel chats in the browser:
+
+- the IM gateway's REST API as typed services and entities;
+
+- its WebSocket with typed event payloads and automatic reconnect;
+
+- ready-made stores that keep a thread's messages, typing and a thread list up
+  to date.
 
 ## Install
 
@@ -15,7 +21,8 @@ npm install @webitel/chat-web-sdk
 
 ESM only. Runs in browsers and in Node 22+ (it uses the global `WebSocket`).
 
-The guides describe `main`. What the [changelog](https://github.com/webitel/chat-sdk-web/blob/main/CHANGELOG.md)
+The guides describe `main`. What the
+[changelog](https://github.com/webitel/chat-sdk-web/blob/main/CHANGELOG.md)
 lists under **Unreleased** (the thread timeline, typing, thread previews,
 delivery acks, …) is not on npm yet.
 
@@ -71,11 +78,24 @@ timeline.dispose();
 await socket.disconnect();
 ```
 
+This is one of three ways to build, the one for a chat UI.
+
+## Three approaches
+
+| Approach | Take it for |
+| --- | --- |
+| [1. The timeline](https://github.com/webitel/chat-sdk-web/blob/main/docs/approaches.md#approach-1-the-timeline) | a chat UI: the SDK keeps the messages up to date, you render them |
+| [2. Classes](https://github.com/webitel/chat-sdk-web/blob/main/docs/approaches.md#approach-2-classes) | a chat in your own store: you get objects with methods and keep the state |
+| [3. Service endpoints](https://github.com/webitel/chat-sdk-web/blob/main/docs/approaches.md#approach-3-service-endpoints) | scripts, integrations, counters: one call, one request, by id |
+
+Not sure? [Choose an approach](https://github.com/webitel/chat-sdk-web/blob/main/docs/overview.md#choose-an-approach).
+
 ## Guides
 
 | Guide | Covers |
 | --- | --- |
-| [Overview: what to use when](https://github.com/webitel/chat-sdk-web/blob/main/docs/overview.md) | **start here**: how the parts fit, which to pick for a chat UI, your own store, a badge, scripts; tools that overlap compared |
+| [Overview: where to start](https://github.com/webitel/chat-sdk-web/blob/main/docs/overview.md) | **start here**: choose an approach, where to go for what, which tools belong to which approach |
+| [Three approaches](https://github.com/webitel/chat-sdk-web/blob/main/docs/approaches.md) | the timeline, classes, service endpoints: what each is for, examples, the same task in each |
 | [Setup and conventions](https://github.com/webitel/chat-sdk-web/blob/main/docs/setup.md) | configs and tokens, entities vs services, data shapes, paging, errors, account and contacts |
 | [Socket](https://github.com/webitel/chat-sdk-web/blob/main/docs/socket.md) | events, connection states and the connection object, reconnecting, catching up, tokens, offline / online, returning to the tab, delivery acks, unsubscribing, errors |
 | [Thread timeline](https://github.com/webitel/chat-sdk-web/blob/main/docs/timeline.md) | `createThreadTimeline`: delivery and read status, who wrote a message, actions; system messages; typing in a thread and in a thread list; thread previews; use in React / Vue; the pure update functions for your own store |
@@ -83,7 +103,16 @@ await socket.disconnect();
 | [Messages](https://github.com/webitel/chat-sdk-web/blob/main/docs/messages.md) | sending text and files, replies and retries, files already uploaded, history paging, edit / delete / react / read, typing, interactive buttons and other message kinds, forwarding, search |
 | [Updates](https://github.com/webitel/chat-sdk-web/blob/main/docs/updates.md) | catching up on what the socket missed with `fetchUpdates` |
 
-Design decisions are recorded in [docs/adr](https://github.com/webitel/chat-sdk-web/tree/main/docs/adr).
-A runnable Vue app is in [examples/vue](https://github.com/webitel/chat-sdk-web/tree/main/examples/vue).
-Changes per release: [CHANGELOG.md](https://github.com/webitel/chat-sdk-web/blob/main/CHANGELOG.md).
-Everything the package exports: [src/index.ts](https://github.com/webitel/chat-sdk-web/blob/main/src/index.ts).
+Also in the repository:
+
+- design decisions:
+  [docs/adr](https://github.com/webitel/chat-sdk-web/tree/main/docs/adr);
+
+- a runnable Vue app:
+  [examples/vue](https://github.com/webitel/chat-sdk-web/tree/main/examples/vue);
+
+- changes per release:
+  [CHANGELOG.md](https://github.com/webitel/chat-sdk-web/blob/main/CHANGELOG.md);
+
+- everything the package exports:
+  [src/index.ts](https://github.com/webitel/chat-sdk-web/blob/main/src/index.ts).
