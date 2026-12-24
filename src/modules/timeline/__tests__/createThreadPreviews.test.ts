@@ -464,6 +464,24 @@ describe('createThreadPreviews', () => {
 		expect(previews.getThread('t-3')).toMatchObject(origin);
 	});
 
+	it('tells a channel and queue the server did not return from ones not fetched yet', async () => {
+		const { previews, socket } = setup({
+			refetched: [
+				thread('t-3', {
+					unreadCount: 0,
+				}),
+			],
+		});
+
+		socket.emit(ChatsSocketMessage.ThreadCreated, socketThread('t-3'));
+		expect(previews.getThread('t-3')?.channel).toBeUndefined();
+		expect(previews.getThread('t-3')?.queue).toBeUndefined();
+		await vi.advanceTimersByTimeAsync(1000);
+
+		expect(previews.getThread('t-3')?.channel).toBeNull();
+		expect(previews.getThread('t-3')?.queue).toBeNull();
+	});
+
 	it('keeps what a live message showed when the thread it created is announced after it', () => {
 		const { previews, socket, message } = setup();
 

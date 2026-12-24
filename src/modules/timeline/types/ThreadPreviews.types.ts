@@ -23,10 +23,17 @@ export interface ThreadPreview {
 	readonly updatedAt?: number;
 	/** who is in the thread, as last fetched; `undefined` until it is */
 	readonly members?: IThread['members'];
-	/** the gateway or application the thread came through, as last fetched; none for an internal one */
-	readonly channel?: IThread['channel'];
-	/** the call-center queue the thread came through, as last fetched */
-	readonly queue?: IThread['queue'];
+	/**
+	 * The gateway or application the thread came through, as last fetched:
+	 * `null` when the server returned none (an internal thread), `undefined`
+	 * until fetched.
+	 */
+	readonly channel?: IThread['channel'] | null;
+	/**
+	 * The call-center queue the thread came through, as last fetched: `null`
+	 * when the server returned none, `undefined` until fetched.
+	 */
+	readonly queue?: IThread['queue'] | null;
 }
 
 /** Orders two previews, as `Array.prototype.sort` does: negative puts `a` first. */

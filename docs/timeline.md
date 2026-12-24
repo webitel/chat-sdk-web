@@ -529,6 +529,13 @@ re-fetches do: the default answer has no `last_msg`.
 They come from a fetched thread only: on a thread first heard of live or just
 created they are `undefined` until the previews fetch it.
 
+On a fetched thread `channel` and `queue` are `null` when the server returned
+none: an internal thread has no channel, and not every thread came through a
+queue.
+
+Seed threads fetched with `THREAD_PREVIEW_FIELDS` only: without these fields
+`null` would just mean they were not asked for.
+
 The rows follow the socket. Only what it cannot tell is re-fetched through
 `threadsService`, after changes settle (`refetchDelayMs`, 1 s):
 

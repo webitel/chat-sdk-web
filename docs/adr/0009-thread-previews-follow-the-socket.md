@@ -59,6 +59,9 @@ Option 3, `createThreadPreviews`.
   see those answers, so its own copy of them would miss some. For the same
   reason the app does not add these fields to its own requests: the previews'
   re-fetches would not ask for them.
+  A `channel` or `queue` the server did not return is `null`: `undefined`
+  means "not fetched yet", and an item waiting for it would wait forever on an
+  internal thread.
 - **Re-fetch only what no event carries**, debounced (`refetchDelayMs`):
   - the unread count of a thread first heard of from a live message;
   - the channel and queue of a created thread;

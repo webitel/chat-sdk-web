@@ -68,8 +68,9 @@ export function toThreadPreview(
 			lastMessage?.createdAt ?? 0,
 		),
 		members: thread.members,
-		channel: thread.channel,
-		queue: thread.queue,
+		// fetched, so a missing one is none, not unknown
+		channel: thread.channel ?? null,
+		queue: thread.queue ?? null,
 	};
 }
 
