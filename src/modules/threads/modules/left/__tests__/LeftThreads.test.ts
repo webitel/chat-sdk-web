@@ -24,27 +24,6 @@ const mockPages = (
 	return get;
 };
 
-const threePages = [
-	{
-		ids: [
-			't-1',
-		],
-		next: true,
-	},
-	{
-		ids: [
-			't-2',
-		],
-		next: true,
-	},
-	{
-		ids: [
-			't-3',
-		],
-		next: false,
-	},
-];
-
 describe('searchLeft', () => {
 	it('reads GET /v1/threads/left and returns next and the threads', async () => {
 		const serviceConfig = testServiceConfig();
@@ -193,52 +172,52 @@ describe('findLeftThread', () => {
 		expect(thread?.membershipId).toBe('period-1');
 	});
 
-	it('pages until it finds the thread', async () => {
+	it('asks the backend for the thread alone', async () => {
 		const serviceConfig = testServiceConfig();
-		const get = mockPages(serviceConfig, threePages);
+		const get = mockPages(serviceConfig, [
+			{
+				ids: [
+					't-3',
+				],
+				next: false,
+			},
+		]);
 
 		const thread = await findLeftThread(serviceConfig)('t-3');
 
 		expect(thread?.id).toBe('t-3');
-		expect(get).toHaveBeenCalledTimes(3);
-		expect(get.mock.calls.map(([, config]) => config?.params)).toEqual([
-			{
-				page: 1,
-				size: 100,
-			},
-			{
-				page: 2,
-				size: 100,
-			},
-			{
-				page: 3,
-				size: 100,
-			},
-		]);
+		expect(get).toHaveBeenCalledTimes(1);
+		expect(get.mock.calls[0]?.[1]?.params).toEqual({
+			ids: [
+				't-3',
+			],
+			size: 1,
+		});
 	});
 
-	it('returns null once the pages run out', async () => {
+	it('returns null when the caller never left the thread', async () => {
 		const serviceConfig = testServiceConfig();
-		const get = mockPages(serviceConfig, threePages);
-
-		const thread = await findLeftThread(serviceConfig)('t-9');
-
-		expect(thread).toBeNull();
-		expect(get).toHaveBeenCalledTimes(3);
-	});
-
-	it('stops on an empty page even when the backend still says next', async () => {
-		const serviceConfig = testServiceConfig();
-		const get = mockPages(serviceConfig, [
+		mockPages(serviceConfig, [
 			{
 				ids: [],
+				next: false,
+			},
+		]);
+
+		expect(await findLeftThread(serviceConfig)('t-9')).toBeNull();
+	});
+
+	it('returns null when the backend answers with another thread', async () => {
+		const serviceConfig = testServiceConfig();
+		mockPages(serviceConfig, [
+			{
+				ids: [
+					't-1',
+				],
 				next: true,
 			},
 		]);
 
-		const thread = await findLeftThread(serviceConfig)('t-1');
-
-		expect(thread).toBeNull();
-		expect(get).toHaveBeenCalledTimes(1);
+		expect(await findLeftThread(serviceConfig)('t-9')).toBeNull();
 	});
 });

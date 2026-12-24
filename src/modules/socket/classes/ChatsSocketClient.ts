@@ -1,6 +1,7 @@
 import mitt from 'mitt';
 
 import type { ServiceConfig, SocketConfig } from '../../configs';
+import { resolveSocketUrl } from '../../configs/socketConfig/SocketConfig.class';
 import { ChatsSocketConnectionStatus } from '../enums/ChatsSocketConnectionStatus.enum';
 import { ChatsSocketMessage } from '../enums/ChatsSocketMessage.enum';
 import { BrowserNetworkWatcher } from '../modules/browserNetwork/classes/BrowserNetworkWatcher.class';
@@ -257,9 +258,7 @@ class ChatsSocketClient implements IChatsSocketClient {
 		return new Promise((resolve, reject) => {
 			this.rejectAttempt = reject;
 
-			const socket = new WebSocket(
-				new URL(this.socketConfig.baseUrl).toString(),
-			);
+			const socket = new WebSocket(resolveSocketUrl(this.socketConfig.baseUrl));
 			this.ws = socket;
 			// a server that opens the socket but never answers would stall retries
 			if (this.connectTimeout !== null) {

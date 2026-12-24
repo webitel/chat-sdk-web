@@ -10,6 +10,30 @@
 
 - TEST the client id on every REST request and in the socket's first frame on each connect attempt, none when it is empty, and both configs keep it
 
+## [0.0.38] - 2026-12-22
+
+### Fixes
+
+- FIX a live system message leaves a thread preview's unread count alone, as it already leaves the message shown (DES-729)
+
+## [0.0.37] - 2026-12-22
+
+### Fixes
+
+- FIX `findLeftThread(threadId)` asks `/v1/threads/left` for the thread alone (`ids`) instead of paging through every left thread
+- FIX a thread preview shows the last content message (`lastContentMsg`, else a non-system `lastMsg`), never a system one; a live system message keeps the message shown (DES-729). `THREAD_PREVIEW_FIELDS` adds `lastContentMsg`
+
+## [0.0.36] - 2026-12-22
+
+### New features
+
+- ADDED `ChatMessage.failedAfterSeq` — the newest `seq` shown when a message without its own one failed. Set by the timeline, which keeps the message there
+
+### Fixes
+
+- FIX a message that failed to send stays where it failed and newer messages go below it, instead of staying last for good
+- FIX the socket opens from a path (`/im/ws`) on the page's host; it rejected with `Invalid URL`. An `http(s)` `baseUrl` opens as `ws(s)`
+
 ## [0.0.35] - 2026-12-18
 
 ### Fixes
