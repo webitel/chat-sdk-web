@@ -390,6 +390,40 @@ describe('createThreadTimeline', () => {
 		]);
 	});
 
+	it('keeps a failed send in its place as newer messages arrive, and its retry goes where the server puts it', async () => {
+		const { timeline, sendMessage, socket } = setup([
+			restMessage('m-1', 1),
+		]);
+		await timeline.load();
+		sendMessage.mockRejectedValueOnce(new Error('403'));
+		await expect(
+			timeline.send({
+				body: 'hi',
+			}),
+		).rejects.toThrow('403');
+		const failed = timeline.getSnapshot().messages[1];
+
+		socket.emit(ChatsSocketMessage.ThreadMessage, socketMessage('m-2', 2));
+		expect(ids(timeline)).toEqual([
+			'm-1',
+			failed.id,
+			'm-2',
+		]);
+
+		await timeline.retry(failed.id);
+		socket.emit(
+			ChatsSocketMessage.ThreadMessage,
+			socketMessage('m-server', 3, {
+				body: 'hi',
+			}),
+		);
+		expect(ids(timeline)).toEqual([
+			'm-1',
+			'm-2',
+			'm-server',
+		]);
+	});
+
 	it('gives a rejected send its failure, and a retry starts without it', async () => {
 		const { timeline, sendMessage } = setup();
 		const tooLarge = new AxiosError(

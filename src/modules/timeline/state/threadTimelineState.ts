@@ -18,6 +18,7 @@ import type {
 	TimelineSocketEvent,
 } from '../types/ThreadTimelineState.types';
 import { isUnsent } from '../utils/isUnsent';
+import { compareMessages, keepFailedPlace } from '../utils/messageOrder';
 import { omitUndefined } from '../utils/omitUndefined';
 import { toChatMessage, toInteractiveAnswer } from '../utils/toChatMessage';
 import { toMessageFailure } from '../utils/toMessageFailure';
@@ -25,14 +26,6 @@ import { toNumber } from '../utils/toNumber';
 
 const isPending = (message: ChatMessage) =>
 	message.status === 'sending' || message.status === 'failed';
-
-/** oldest first by `seq`; unsent messages last, in the order they were made */
-const compareMessages = (a: ChatMessage, b: ChatMessage) => {
-	if (a.seq !== undefined && b.seq !== undefined) return a.seq - b.seq;
-	if (a.seq !== undefined) return -1;
-	if (b.seq !== undefined) return 1;
-	return a.createdAt - b.createdAt;
-};
 
 /**
  * `previous` itself when `next` holds the same content, else `next` (without
@@ -281,6 +274,32 @@ const removeMessage = (
 		state,
 		state.messages.filter(({ id }) => id !== messageId),
 	);
+
+/** A message fails, and stays where it failed. */
+const markFailed = ({
+	state,
+	messageId,
+	failure,
+}: {
+	state: ThreadTimelineState;
+	messageId: string;
+	failure: ChatMessage['failure'];
+}): ThreadTimelineState => {
+	const next = updateMessage(state, messageId, (message) => ({
+		...keepFailedPlace({
+			message,
+			messages: state.messages,
+		}),
+		status: 'failed',
+		failure,
+	}));
+	return setMessages(
+		next,
+		[
+			...next.messages,
+		].sort(compareMessages),
+	);
+};
 
 /**
  * The pressed button replaces an earlier one. The same button again keeps
@@ -541,11 +560,11 @@ export function applySocketEvent(
 			if (status === 'failed') {
 				// the newest member's reason replaces an earlier one
 				return messageId
-					? updateMessage(state, messageId, (message) => ({
-							...message,
-							status: 'failed',
+					? markFailed({
+							state,
+							messageId,
 							failure: toMessageFailure(error),
-						}))
+						})
 					: state;
 			}
 			return setReadState(
@@ -711,13 +730,13 @@ export function applyActionResult(
 		case TimelineAction.SendFailed: {
 			const pending = findPending(state, result.sendId);
 			return pending
-				? updateMessage(state, pending.id, (message) => ({
-						...message,
-						status: 'failed',
+				? markFailed({
+						state,
+						messageId: pending.id,
 						failure: result.failure ?? {
 							code: ChatMessageFailureCode.SendFailed,
 						},
-					}))
+					})
 				: state;
 		}
 		case TimelineAction.SendAborted:

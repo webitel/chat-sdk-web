@@ -155,4 +155,9 @@ export interface ChatMessage {
 	readonly status?: ChatMessageStatus;
 	/** why the message failed; set only together with `status: 'failed'` */
 	readonly failure?: ChatMessageFailure;
+	/**
+	 * The newest `seq` shown when a message without its own one failed: it
+	 * stays below that message, newer ones go below it. Set by the timeline.
+	 */
+	readonly failedAfterSeq?: number;
 }

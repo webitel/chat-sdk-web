@@ -749,6 +749,221 @@ describe('own actions', () => {
 		).toBe('failed');
 	});
 
+	describe('a failed message without a seq stays where it failed', () => {
+		const send = ({
+			sendId,
+			createdAt,
+		}: {
+			sendId: string;
+			createdAt: number;
+		}) => ({
+			action: 'send' as const,
+			message: pending(sendId, {
+				createdAt,
+			}),
+		});
+		const fail = (sendId: string) => ({
+			action: 'sendFailed' as const,
+			sendId,
+		});
+		const live = (
+			id: string,
+			seq: number,
+			extra: Parameters<typeof socketMessage>[2] = {},
+		) => ({
+			name: ChatsSocketMessage.ThreadMessage,
+			payload: socketMessage(id, seq, extra),
+		});
+		/** sends A then B after m-1 (server time 1000), on the client's clock */
+		const sendTwo = () =>
+			applyActionResult(
+				applyActionResult(
+					withHistory(chat('m-1', 1)),
+					send({
+						sendId: 'local-A',
+						createdAt: 2000,
+					}),
+				),
+				send({
+					sendId: 'local-B',
+					createdAt: 2100,
+				}),
+			);
+
+		it('below an earlier send whose server copy came first, with a later server time', () => {
+			let state = applySocketEvent(
+				sendTwo(),
+				live('m-A', 2, {
+					sendId: 'local-A',
+					createdAt: 2400,
+				}),
+			);
+			state = applyActionResult(state, fail('local-B'));
+
+			expect(ids(state)).toEqual([
+				'm-1',
+				'm-A',
+				'local-B',
+			]);
+		});
+
+		it('two failed sends keep the order they were made in, whichever failed first', () => {
+			let state = applyActionResult(sendTwo(), fail('local-B'));
+			state = applyActionResult(state, fail('local-A'));
+			state = applySocketEvent(state, live('m-2', 2));
+
+			expect(ids(state)).toEqual([
+				'm-1',
+				'local-A',
+				'local-B',
+				'm-2',
+			]);
+		});
+
+		it('whatever the server clock, and a send made after it stays last', () => {
+			for (const skew of [
+				60_000,
+				-60_000,
+			]) {
+				let state = applyActionResult(
+					withHistory(
+						chat('m-1', 1, {
+							createdAt: 1000 + skew,
+						}),
+					),
+					send({
+						sendId: 'local-1',
+						createdAt: 2000,
+					}),
+				);
+				state = applyActionResult(state, fail('local-1'));
+				state = applySocketEvent(
+					state,
+					live('m-2', 2, {
+						createdAt: 3000 + skew,
+					}),
+				);
+				state = applyActionResult(
+					state,
+					send({
+						sendId: 'local-2',
+						createdAt: 4000,
+					}),
+				);
+
+				expect(ids(state)).toEqual([
+					'm-1',
+					'local-1',
+					'm-2',
+					'local-2',
+				]);
+			}
+		});
+
+		it('below a message that came while it was sending', () => {
+			let state = applyActionResult(
+				withHistory(chat('m-1', 1)),
+				send({
+					sendId: 'local-1',
+					createdAt: 1500,
+				}),
+			);
+			state = applySocketEvent(state, live('m-2', 2));
+			state = applyActionResult(state, fail('local-1'));
+			state = applySocketEvent(state, live('m-3', 3));
+
+			expect(ids(state)).toEqual([
+				'm-1',
+				'm-2',
+				'local-1',
+				'm-3',
+			]);
+		});
+
+		const statusFailed = {
+			name: ChatsSocketMessage.MessageStatus,
+			payload: {
+				threadId: 't-1',
+				status: 'failed',
+				member: peer(),
+				occurredAt: 1,
+				messageId: 'm-9',
+			},
+		} as const;
+		/** m-9 confirmed, then failed before its server copy; m-2 came after */
+		const confirmedThenFailed = () => {
+			const state = applyActionResult(
+				applyActionResult(
+					withHistory(chat('m-1', 1)),
+					send({
+						sendId: 'local-1',
+						createdAt: 1500,
+					}),
+				),
+				{
+					action: 'sent',
+					sendId: 'local-1',
+					messageId: 'm-9',
+				},
+			);
+			return applySocketEvent(
+				applySocketEvent(state, statusFailed),
+				live('m-2', 2),
+			);
+		};
+
+		it('when confirmed but failed before its server copy, through every repeated failure', () => {
+			const state = applySocketEvent(confirmedThenFailed(), statusFailed);
+
+			expect(ids(state)).toEqual([
+				'm-1',
+				'm-9',
+				'm-2',
+			]);
+			expect(state.messages[1].status).toBe('failed');
+		});
+
+		it('once deleted', () => {
+			let state = applySocketEvent(confirmedThenFailed(), {
+				name: ChatsSocketMessage.MessageDeleted,
+				payload: {
+					id: 'm-9',
+					threadId: 't-1',
+					deletedBy: peer(),
+					createdAt: 1500,
+					deletedAt: 5000,
+				},
+			});
+			state = applySocketEvent(state, live('m-3', 3));
+
+			expect(ids(state)).toEqual([
+				'm-1',
+				'm-9',
+				'm-2',
+				'm-3',
+			]);
+		});
+
+		it('through a server copy without a seq', () => {
+			let state = applySocketEvent(confirmedThenFailed(), {
+				name: ChatsSocketMessage.ThreadMessage,
+				payload: {
+					...socketMessage('m-9', 0),
+					seq: undefined,
+				},
+			});
+			state = applySocketEvent(state, live('m-3', 3));
+
+			expect(ids(state)).toEqual([
+				'm-1',
+				'm-9',
+				'm-2',
+				'm-3',
+			]);
+			expect(state.messages[1].status).toBe('failed');
+		});
+	});
+
 	it("an upload gives the unsent message its files' storage ids, kept once confirmed", () => {
 		const sending = applyActionResult(createTimelineState('t-1'), {
 			action: 'send',
