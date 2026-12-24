@@ -38,6 +38,7 @@ import {
 	toPendingMessage,
 	toRetrySend,
 } from './utils/toPendingMessage';
+import { findUnreadMessages } from './utils/unreadMessages';
 
 /** What a timeline renders: the thread's state, and whether history is loading. */
 export interface ThreadTimelineSnapshot extends ThreadTimelineState {
@@ -47,6 +48,18 @@ export interface ThreadTimelineSnapshot extends ThreadTimelineState {
 	readonly error?: string;
 	/** the caller's member id in this thread, when `self` matched a member */
 	readonly selfMemberId?: string;
+	/**
+	 * The first unread incoming message: where a "New messages" divider goes.
+	 * Set by the first `load()`, or by a message that arrives (or a reload
+	 * shows) while the view is not at the bottom (`setAtBottom`); stays put
+	 * when the thread is read, until `dismissUnread()`.
+	 */
+	readonly unreadFromId?: string;
+	/**
+	 * Incoming messages after the caller's read position (theirs on the
+	 * server, or what this timeline marked); 0 while it is unknown.
+	 */
+	readonly unreadCount: number;
 }
 
 /** Who the caller is: the account's contact (`getAccount().contact`) fits. */
@@ -143,6 +156,16 @@ export interface IThreadTimeline {
 	 */
 	markRead: () => Promise<void>;
 	/**
+	 * Whether the newest messages are in view; false until the view says so.
+	 * While at the bottom, arriving messages never set `unreadFromId`.
+	 */
+	setAtBottom: (atBottom: boolean) => void;
+	/**
+	 * Clears `unreadFromId`. It comes back only for messages that arrive later,
+	 * never for those already shown.
+	 */
+	dismissUnread: () => void;
+	/**
 	 * What changed since the last cursor seen, merged in; reloads when the
 	 * server says the cursor is too old. Runs by itself on `Resync` and after
 	 * the socket reconnects.
@@ -156,6 +179,8 @@ export interface IThreadTimeline {
 }
 
 const DEFAULT_PAGE_SIZE = 50;
+/** how many older pages `load()` fetches to reach the first unread message */
+const UNREAD_PAGES_BACK = 3;
 
 /** the event names the timeline's state follows */
 const timelineEvents = [
@@ -213,6 +238,7 @@ export function createThreadTimeline({
 		...(selfMemberId && {
 			selfMemberId,
 		}),
+		unreadCount: 0,
 	};
 	let disposed = false;
 	/** the caller's catch-up cursor: from history and every event that carries one */
@@ -225,6 +251,22 @@ export function createThreadTimeline({
 	let ackedSeq = 0;
 	/** the object urls of the files this timeline sends (ADR 13) */
 	const pendingObjectUrls = createPendingObjectUrls();
+	/** who the caller is, to tell incoming messages apart */
+	const owner = {
+		selfMemberId,
+		self,
+	};
+	/** where the "New messages" divider goes; kept when the thread is read */
+	let unreadFromId: string | undefined;
+	let unreadCount = 0;
+	/** the view shows the newest messages (`setAtBottom`) */
+	let atBottom = false;
+	/** `unreadFromId` goes only to a message after this: seen at the bottom, or dismissed */
+	let seenSeq = 0;
+	/** the `load()` that sets `unreadFromId` itself once its pages are in */
+	let anchoringLoad = 0;
+	/** the first `load()` succeeded: later ones are reloads (catch-up), not an open */
+	let loadedOnce = false;
 
 	const publish = () => {
 		const next: ThreadTimelineSnapshot = {
@@ -236,9 +278,119 @@ export function createThreadTimeline({
 			...(selfMemberId && {
 				selfMemberId,
 			}),
+			...(unreadFromId !== undefined && {
+				unreadFromId,
+			}),
+			unreadCount,
 		};
 		snapshot = next;
 		for (const listener of listeners) listener();
+	};
+
+	const oldestSent = () => state.messages.find(({ seq }) => seq !== undefined);
+
+	const newestSent = () =>
+		[
+			...state.messages,
+		]
+			.reverse()
+			.find(({ seq }) => seq !== undefined);
+
+	/**
+	 * The caller's read position: theirs on the server or what this timeline
+	 * marked, whichever is newer; without their member id (not a member when
+	 * the timeline was made), what this timeline marked. Unknown with neither,
+	 * or without `self`.
+	 */
+	const readPosition = () => {
+		if (!selfMemberId) {
+			// own messages are told apart by `self` alone then; without it, not at all
+			if (!self || !markedReadSeq) return undefined;
+			return markedReadSeq;
+		}
+		const serverSeq = state.readStates[selfMemberId]?.readUpToSeq;
+		if (serverSeq === undefined && !markedReadSeq) return undefined;
+		return Math.max(serverSeq ?? 0, markedReadSeq);
+	};
+
+	/**
+	 * Whether the `load()` ending now sets `unreadFromId`: the first one
+	 * always (the thread opens), a reload only away from the bottom, as a
+	 * live message would.
+	 */
+	const loadAnchors = () => !loadedOnce || !atBottom;
+
+	/**
+	 * An unread message may be older than the oldest shown: `load()` pages
+	 * back for it while there is no `unreadFromId` yet and it would set one.
+	 */
+	const unreadBeforeShown = () => {
+		const readUpToSeq = readPosition();
+		const oldestSeq = oldestSent()?.seq;
+		if (
+			!loadAnchors() ||
+			readUpToSeq === undefined ||
+			oldestSeq === undefined ||
+			unreadFromId !== undefined ||
+			!state.hasOlder
+		) {
+			return false;
+		}
+		// seq are integers: everything after the floor is shown from floor + 1
+		return oldestSeq > Math.max(readUpToSeq, seenSeq) + 1;
+	};
+
+	/**
+	 * Before the first `load()` (both 0), or while a load fetches the pages it
+	 * sets `unreadFromId` from; a newer load or `loadOlder` ends the hold.
+	 */
+	const anchorHeld = () => anchoringLoad === loadRequest;
+
+	/**
+	 * At the bottom, what is shown counts as seen, once a `load()` has set the
+	 * divider from its pages.
+	 */
+	const markShownSeen = () => {
+		if (!atBottom || anchorHeld()) return;
+		seenSeq = Math.max(seenSeq, newestSent()?.seq ?? 0);
+	};
+
+	/**
+	 * `unreadCount` from the read position, and `unreadFromId` when `anchor`
+	 * and none is set: the first unread message after `seenSeq`, or with
+	 * `fromOldestShown` the oldest message shown (the first unread one was not
+	 * reached). Returns whether either changed.
+	 */
+	const updateUnread = ({
+		anchor,
+		fromOldestShown = false,
+	}: {
+		/** by default as a live message: away from the bottom, outside a load */
+		anchor?: boolean;
+		fromOldestShown?: boolean;
+	} = {}) => {
+		const shouldAnchor = anchor ?? (!atBottom && !anchorHeld());
+		const previousCount = unreadCount;
+		const previousFromId = unreadFromId;
+		const readUpToSeq = readPosition();
+		const unread =
+			readUpToSeq === undefined
+				? []
+				: findUnreadMessages({
+						messages: state.messages,
+						owner,
+						readUpToSeq,
+					});
+		unreadCount = unread.length;
+		if (shouldAnchor && unreadFromId === undefined) {
+			const firstUnread = unread.find(({ seq = 0 }) => seq > seenSeq);
+			if (firstUnread) {
+				const oldestShown = fromOldestShown ? oldestSent() : undefined;
+				unreadFromId = (oldestShown ?? firstUnread).id;
+			}
+		}
+		markShownSeen();
+		return unreadCount !== previousCount || unreadFromId !== previousFromId;
 	};
 
 	const setState = (next: ThreadTimelineState) => {
@@ -247,6 +399,7 @@ export function createThreadTimeline({
 		// a server copy replaced them, or their message went; before the
 		// listeners, so one that throws cannot keep them
 		pendingObjectUrls.release(state.messages);
+		updateUnread();
 		publish();
 	};
 
@@ -285,13 +438,6 @@ export function createThreadTimeline({
 		};
 	};
 
-	const newestSent = () =>
-		[
-			...state.messages,
-		]
-			.reverse()
-			.find(({ seq }) => seq !== undefined);
-
 	/**
 	 * Fetched messages were not acked by the socket: confirm delivery up to the
 	 * newest one. Tried again on the next load, catch-up or connect while the
@@ -310,35 +456,96 @@ export function createThreadTimeline({
 		}
 	};
 
-	const loadPage = async (older: boolean) => {
-		if (disposed) return;
-		const request = ++loadRequest;
-		setLoading(true, undefined);
+	/** Fetches a page and shows it; false when a newer load made it stale. */
+	const showPage = async ({
+		older,
+		request,
+	}: {
+		older: boolean;
+		request: number;
+	}) => {
 		// what the page may lack because it came after: shown from here on
 		const shownWhenRequested = state.messages;
+		const { items, hasOlder } = await fetchPage(older);
+		if (request !== loadRequest) return false;
+		setState(
+			applyHistoryPage(state, items, {
+				replace: !older,
+				hasOlder,
+				shownWhenRequested,
+			}),
+		);
+		ackFetched();
+		return true;
+	};
+
+	/**
+	 * The newest page, then older ones (at most `UNREAD_PAGES_BACK`) until the
+	 * first unread message is shown; `unreadFromId` is set once they are in
+	 * (`loadAnchors`), on the oldest message shown when it was not reached.
+	 * One `loading` throughout.
+	 */
+	const load = async () => {
+		if (disposed) return;
+		const request = ++loadRequest;
+		anchoringLoad = request;
+		setLoading(true, undefined);
+		let shown = false;
+		let failure: string | undefined;
 		try {
-			const { items, hasOlder } = await fetchPage(older);
+			shown = await showPage({
+				older: false,
+				request,
+			});
+			if (!shown) return;
+			for (
+				let page = 0;
+				page < UNREAD_PAGES_BACK && unreadBeforeShown();
+				page += 1
+			) {
+				if (
+					!(await showPage({
+						older: true,
+						request,
+					}))
+				) {
+					return;
+				}
+			}
+		} catch (err) {
 			if (request !== loadRequest) return;
-			setState(
-				applyHistoryPage(state, items, {
-					replace: !older,
-					hasOlder,
-					shownWhenRequested,
-				}),
-			);
-			ackFetched();
+			failure = errorMessage(err);
+		}
+		anchoringLoad = 0;
+		if (shown) {
+			updateUnread({
+				anchor: loadAnchors(),
+				fromOldestShown: unreadBeforeShown(),
+			});
+			loadedOnce = true;
+		}
+		// still loading: this publishes
+		setLoading(false, failure);
+	};
+
+	const loadOlder = async () => {
+		if (disposed || !state.hasOlder || !state.messages.length) return;
+		const request = ++loadRequest;
+		setLoading(true, undefined);
+		try {
+			if (
+				!(await showPage({
+					older: true,
+					request,
+				}))
+			) {
+				return;
+			}
 			setLoading(false, undefined);
 		} catch (err) {
 			if (request !== loadRequest) return;
 			setLoading(false, errorMessage(err));
 		}
-	};
-
-	const load = () => loadPage(false);
-
-	const loadOlder = async () => {
-		if (!state.hasOlder || !state.messages.length) return;
-		await loadPage(true);
 	};
 
 	const catchUp = async (cursor = updatesCursor) => {
@@ -599,6 +806,7 @@ export function createThreadTimeline({
 		if (newest.seq <= Math.max(markedReadSeq, ownReadSeq)) return;
 		// kept on failure too: the same position is never sent twice
 		markedReadSeq = newest.seq;
+		if (updateUnread()) publish();
 		await thread.markRead({
 			id: newest.id,
 		});
@@ -704,6 +912,17 @@ export function createThreadTimeline({
 		react,
 		answerInteractive,
 		markRead,
+		setAtBottom: (nextAtBottom) => {
+			if (disposed || nextAtBottom === atBottom) return;
+			atBottom = nextAtBottom;
+			if (updateUnread()) publish();
+		},
+		dismissUnread: () => {
+			if (disposed || unreadFromId === undefined) return;
+			unreadFromId = undefined;
+			seenSeq = Math.max(seenSeq, newestSent()?.seq ?? 0);
+			publish();
+		},
 		catchUp,
 		dispose: () => {
 			if (disposed) return;
