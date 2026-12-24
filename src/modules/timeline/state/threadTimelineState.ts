@@ -18,6 +18,7 @@ import type {
 	TimelineSocketEvent,
 } from '../types/ThreadTimelineState.types';
 import { isUnsent } from '../utils/isUnsent';
+import { keepFailedPlace, sortMessages } from '../utils/messageOrder';
 import { omitUndefined } from '../utils/omitUndefined';
 import { toChatMessage, toInteractiveAnswer } from '../utils/toChatMessage';
 import { toMessageFailure } from '../utils/toMessageFailure';
@@ -25,25 +26,6 @@ import { toNumber } from '../utils/toNumber';
 
 const isPending = (message: ChatMessage) =>
 	message.status === 'sending' || message.status === 'failed';
-
-/**
- * Oldest first, by `seq`; unsent messages last, in the order they were made.
- * With a merged thread's messages, by `id` instead, as the server orders that
- * history: their `seq` counts in their own thread (ids are UUIDv7, so in time
- * order).
- */
-const compareMessages =
-	(byId: boolean) =>
-	(a: ChatMessage, b: ChatMessage): number => {
-		if (a.seq !== undefined && b.seq !== undefined) {
-			if (!byId) return a.seq - b.seq;
-			if (a.id === b.id) return 0;
-			return a.id < b.id ? -1 : 1;
-		}
-		if (a.seq !== undefined) return -1;
-		if (b.seq !== undefined) return 1;
-		return a.createdAt - b.createdAt;
-	};
 
 /**
  * `previous` itself when `next` holds the same content, else `next` (without
@@ -259,14 +241,7 @@ const upsertMessages = ({
 		reorder ||= merged.seq !== shown.seq;
 		messages[index] = merged;
 	}
-	if (reorder) {
-		messages.sort(
-			compareMessages(
-				messages.some(({ fromMergedThread }) => fromMergedThread),
-			),
-		);
-	}
-	return setMessages(state, messages);
+	return setMessages(state, reorder ? sortMessages(messages) : messages);
 };
 
 const updateMessage = (
@@ -298,6 +273,27 @@ const removeMessage = (
 		state,
 		state.messages.filter(({ id }) => id !== messageId),
 	);
+
+/** A message fails, and stays where it failed. */
+const markFailed = ({
+	state,
+	messageId,
+	failure,
+}: {
+	state: ThreadTimelineState;
+	messageId: string;
+	failure: ChatMessage['failure'];
+}): ThreadTimelineState => {
+	const next = updateMessage(state, messageId, (message) => ({
+		...keepFailedPlace({
+			message,
+			messages: state.messages,
+		}),
+		status: 'failed',
+		failure,
+	}));
+	return setMessages(next, sortMessages(next.messages));
+};
 
 /**
  * The pressed button replaces an earlier one. The same button again keeps
@@ -557,11 +553,11 @@ export function applySocketEvent(
 			if (status === 'failed') {
 				// the newest member's reason replaces an earlier one
 				return messageId
-					? updateMessage(state, messageId, (message) => ({
-							...message,
-							status: 'failed',
+					? markFailed({
+							state,
+							messageId,
 							failure: toMessageFailure(error),
-						}))
+						})
 					: state;
 			}
 			return setReadState(
@@ -727,13 +723,13 @@ export function applyActionResult(
 		case TimelineAction.SendFailed: {
 			const pending = findPending(state, result.sendId);
 			return pending
-				? updateMessage(state, pending.id, (message) => ({
-						...message,
-						status: 'failed',
+				? markFailed({
+						state,
+						messageId: pending.id,
 						failure: result.failure ?? {
 							code: ChatMessageFailureCode.SendFailed,
 						},
-					}))
+					})
 				: state;
 		}
 		case TimelineAction.SendAborted:
