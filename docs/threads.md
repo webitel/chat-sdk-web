@@ -1,8 +1,18 @@
+English | [Українська](uk/threads.md)
+
 # Threads
 
-Thread actions live on the thread (`IThread`, from `fetchThreads` or
-`fetchThread`; `ISocketThread` from the socket's `ThreadCreated`) and on the
-service, which takes the thread id.
+Thread actions live:
+
+- on the thread (`IThread`, from `fetchThreads` or `fetchThread`;
+  `ISocketThread` from the socket's `ThreadCreated`);
+
+- on the service, which takes the thread id.
+
+**For which approach:** all three. In the tables, take the "Method" column for
+approaches [1](approaches.md#approach-1-the-timeline) and
+[2](approaches.md#approach-2-classes), and "Service method" for
+[3](approaches.md#approach-3-service-endpoints).
 
 ```ts
 import { createThreadsService } from '@webitel/chat-web-sdk';
@@ -42,12 +52,15 @@ const thread = await threadsService.fetchThread(threadId);
 | `tags`, `excludeTags` | the caller's [tags](#tags), e.g. `excludeTags: [ThreadTag.Snoozed]` for the main tab |
 | `fields` | return only these fields |
 
-Items are `IThread`, with `members` as `IThreadMember`. New threads arrive on
-the socket as `ThreadCreated`, an `ISocketThread`: the thread's actions with
-the few fields the socket sends (`members` as peers, `createdAt` in Unix ms;
-no `lastMsg` or `unreadCount` — fetch the thread for those); `MemberAdded` /
-`MemberLeft` with the caller's own `contactId` tell you when the caller
-joins or leaves one.
+Items are `IThread`, with `members` as `IThreadMember`.
+
+New threads arrive on the socket as `ThreadCreated`, an `ISocketThread`: the
+thread's actions with the few fields the socket sends (`members` as peers,
+`createdAt` in Unix ms; no `lastMsg` or `unreadCount` — fetch the thread for
+those).
+
+`MemberAdded` / `MemberLeft` with the caller's own `contactId` tell you when the
+caller joins or leaves one.
 
 ## Members and transfer
 
@@ -59,16 +72,18 @@ joins or leaves one.
 
 - `contact` is the IM contact to add (`{ sub, iss }`), `role` a
   `ThreadMemberRole`.
-- **Transfer** adds the contact and removes the caller in one operation:
-  hand the conversation to a colleague.
+
+- **Transfer** adds the contact and removes the caller in one operation: hand
+  the conversation to a colleague.
+
 - Every member receives `MemberAdded` / `MemberLeft`. The thread also gets a
-  `system` message (`member_added`, `member_removed` or `transferred`), so
-  the change shows in history and in the [timeline](timeline.md).
+  `system` message (`member_added`, `member_removed` or `transferred`), so the
+  change shows in history and in the [timeline](timeline.md).
 
 ## Variables
 
-Thread variables are key/value data attached to a thread, for example by a
-flow or bot.
+Thread variables are key/value data attached to a thread, for example by a flow
+or bot.
 
 | Method | Service method | Endpoint |
 | --- | --- | --- |
@@ -78,10 +93,14 @@ flow or bot.
 | — | `searchVariables({ threadIds?, page?, size? })` | `GET /v1/variables` |
 
 - `setVariables` overwrites keys that exist and adds the rest; `flushVariables`
-  removes the given keys. Both return the thread's variables after the change.
+  removes the given keys.
+
+  Both return the thread's variables after the change.
+
 - Names and values are sent and returned as they are, not case-converted.
-- Changes reach the socket as `VariableSet` / `VariableFlush`, which do not
-  say which thread: refetch the variables you show.
+
+- Changes reach the socket as `VariableSet` / `VariableFlush`, which do not say
+  which thread: refetch the variables you show.
 
 ## Threads the caller left
 
@@ -95,11 +114,15 @@ const { items, next } = await threadsService.searchLeft({ page: 1, size: 30 });
 const left = await threadsService.findLeftThread(threadId);
 ```
 
-The backend lists one item per membership period the caller left: `id` is
-the thread (from `thread_id`), `membershipId` the period. `findLeftThread`
-asks `searchLeft` for the thread alone (`ids`): the gateway has no
-single-thread call for left threads. `queue` is the queue the
-caller received the thread through, when the backend knows it.
+The backend lists one item per membership period the caller left: `id` is the
+thread (from `thread_id`), `membershipId` the period.
+
+`findLeftThread` asks `searchLeft` for the thread alone (`ids`): the gateway has
+no single-thread call for left threads.
+
+`queue` is the queue the caller received the thread through, when the backend
+knows it.
+
 `createLeftThread(raw, { serviceConfig })` wraps raw data you already have.
 
 ## Tags
@@ -116,18 +139,26 @@ the caller's other sessions as `ThreadTagsChanged` with the full current set.
 | — | `removeTagById(tagId)` | `DELETE /v1/tags/{id}` |
 | — | `searchTags({ page?, size? })` | `GET /v1/tags` |
 
-- **Snooze** is the `snoozed` tag (`ThreadTag.Snoozed`): the thread moves to
-  the caller's Snoozed tab and comes back on its own when anyone but the
-  caller writes to it, or when the caller leaves it. Both calls succeed when
-  there is nothing to change.
+- **Snooze** is the `snoozed` tag (`ThreadTag.Snoozed`): the thread moves to the
+  caller's Snoozed tab and comes back on its own when anyone but the caller
+  writes to it, or when the caller leaves it.
+
+  Both calls succeed when there is nothing to change.
+
 - `addTag` returns the stored tag (`{ id, tag, threadId, createdAt }`);
-  `removeTagById` takes that `id`. `removeTag` goes by name, is URL-encoded,
-  and succeeds when the tag is absent.
+  `removeTagById` takes that `id`.
+
+  `removeTag` goes by name, is URL-encoded, and succeeds when the tag is absent.
+
 - `searchTags` lists the tag names the caller uses (`{ tags, next }`), e.g. for
-  autocomplete. Filter threads on tags with `fetchThreads({ tags, excludeTags })`.
+  autocomplete.
+
+  Filter threads on tags with `fetchThreads({ tags, excludeTags })`.
+
 - Tag names are sent and returned as they are, by the tag endpoints, the
-  `fetchThreads` filter and a thread's `tags`: `vipCustomer` stays
-  `vipCustomer`, `vip_customer` stays `vip_customer`.
+  `fetchThreads` filter and a thread's `tags`.
+
+  `vipCustomer` stays `vipCustomer`, `vip_customer` stays `vip_customer`.
 
 ## Creating threads, counters, CRM contact, bot handover
 
@@ -141,24 +172,30 @@ the caller's other sessions as `ThreadTagsChanged` with the full current set.
 | `thread.handBackToBot()` | `handBackToBot(threadId)` | `POST /v1/threads/{id}/bot/handback` |
 
 - **`createThread`** opens a direct thread with `direct.member` (`{ sub, iss }`
-  of an IM contact) as the second member. The members receive
-  `ThreadCreated`.
+  of an IM contact) as the second member.
+
+  The members receive `ThreadCreated`.
+
 - **`fetchCounters`** returns `{ all, active, snoozed }`, each
-  `{ total, unreadChats }`: the chat panel's tabs. `types` limits it to
-  `DIRECT` / `GROUP` / `CHANNEL` threads.
+  `{ total, unreadChats }`: the chat panel's tabs. `types` limits it to `DIRECT`
+  / `GROUP` / `CHANNEL` threads.
+
 - **`fetchUnreadSummary`** returns `{ unreadChats, unreadMessages }` for the
   caller; `unreadMessages` is an int64 string.
-- **`setCrmContact`** stores the CRM contact the operator picked for the
-  thread; `''` clears it. Linking the IM contact to the CRM contact itself is
-  done in the CRM API.
-- **Bot handover**: `takeOverFromBot` hands the conversation from the
-  thread's bot to the operator; `handBackToBot` returns it, and the operator
-  stays in the thread.
+
+- **`setCrmContact`** stores the CRM contact the operator picked for the thread;
+  `''` clears it.
+
+  Linking the IM contact to the CRM contact itself is done in the CRM API.
+
+- **Bot handover**: `takeOverFromBot` hands the conversation from the thread's
+  bot to the operator; `handBackToBot` returns it, and the operator stays in the
+  thread.
 
 ## Previews and member permissions
 
-A **preview** gives a contact read access to a thread for a while without
-making it a member.
+A **preview** gives a contact read access to a thread for a while without making
+it a member.
 
 | Method | Service method | Endpoint |
 | --- | --- | --- |
@@ -168,12 +205,20 @@ making it a member.
 | `member.fetchPermissions()` | `fetchMemberPermissions(threadId, memberId)` | `GET /v1/threads/{id}/members/{memberId}/permissions` |
 | `member.updatePermissions({ canSendMessages?, … })` | `updateMemberPermissions(threadId, memberId, update)` | `PATCH /v1/threads/{id}/members/{memberId}/permissions` |
 
-- `durationMs` counts from now and is an int64 string. Giving a preview that
-  is still active extends it. The response's `preview` has `expiresAt`.
+- `durationMs` counts from now and is an int64 string.
+
+  Giving a preview that is still active extends it.
+
+  The response's `preview` has `expiresAt`.
+
 - **Upgrade** revokes the preview and adds the contact as a member in one step
   (`role` defaults on the server), returning the new member.
+
 - **Permissions** are flags: `canSendMessages`, `canAddMembers`,
   `canRemoveMembers`, `canChangeMembersPermissions`, `canChangeThreadInfo`,
-  `canDeleteMessages`. `updatePermissions` changes only the flags you pass
-  and returns the member's permissions after the change. The gateway takes
-  them as query parameters; the SDK sends them that way.
+  `canDeleteMessages`.
+
+  `updatePermissions` changes only the flags you pass and returns the member's
+  permissions after the change.
+
+  The gateway takes them as query parameters; the SDK sends them that way.
