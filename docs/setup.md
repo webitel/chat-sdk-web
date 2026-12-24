@@ -49,6 +49,25 @@ A string is fixed for the config's life.
 REST requests carry the token as the `X-Webitel-Access` header; the socket sends
 it in its first frame after opening.
 
+A token from the app's own identity provider (a customer's JWT) is only accepted
+with the app's client id. Give it to both configs as `clientId`: REST sends it
+as `X-Webitel-Client`, the socket in its first frame.
+
+A guest's token takes it too:
+
+```ts
+const serviceConfig = createServiceConfig({
+	baseUrl: 'https://your-host/api',
+	accessToken: () => auth.token,
+	clientId: 'your-app-client-id',
+});
+const socketConfig = createSocketConfig({
+	baseUrl: 'wss://your-host/chat/ws',
+	accessToken: () => auth.token,
+	clientId: 'your-app-client-id',
+});
+```
+
 `serviceConfig` owns an axios instance, `serviceConfig.axiosInstance`; add
 interceptors to it for cross-cutting concerns such as logging or handling `401`:
 

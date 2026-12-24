@@ -49,6 +49,25 @@ const socketConfig = createSocketConfig({
 REST-запити несуть токен у заголовку `X-Webitel-Access`; сокет надсилає його в
 першому фреймі після відкриття.
 
+Токен від власного провайдера ідентифікації застосунку (JWT клієнта)
+приймається лише разом із client id застосунку. Передайте його обом конфігам як
+`clientId`: REST надсилає його в `X-Webitel-Client`, сокет — у першому фреймі.
+
+Токен гостя теж його приймає:
+
+```ts
+const serviceConfig = createServiceConfig({
+	baseUrl: 'https://your-host/api',
+	accessToken: () => auth.token,
+	clientId: 'your-app-client-id',
+});
+const socketConfig = createSocketConfig({
+	baseUrl: 'wss://your-host/chat/ws',
+	accessToken: () => auth.token,
+	clientId: 'your-app-client-id',
+});
+```
+
 `serviceConfig` має власний екземпляр axios, `serviceConfig.axiosInstance`;
 додавайте до нього інтерсептори для наскрізних завдань, як-от логування чи
 обробка `401`:

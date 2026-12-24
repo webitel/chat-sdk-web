@@ -5,6 +5,12 @@ export interface SocketConfigInputSchema extends Config {
 	 * taken on the page's host. An `http(s)` URL is opened as `ws(s)`.
 	 */
 	baseUrl: string;
+	/**
+	 * The app's client id, sent with the token as `x-webitel-client`. A token
+	 * from the app's own identity provider (a customer's JWT) needs it; a
+	 * guest's token takes it too.
+	 */
+	clientId?: string;
 }
 
 /**
@@ -21,10 +27,12 @@ export const resolveSocketUrl = (baseUrl: string): string => {
 export class SocketConfig implements SocketConfigInputSchema {
 	accessToken;
 	baseUrl;
+	clientId?: string;
 
-	constructor({ baseUrl, accessToken }: SocketConfigInputSchema) {
+	constructor({ baseUrl, accessToken, clientId }: SocketConfigInputSchema) {
 		this.baseUrl = baseUrl;
 		this.accessToken = accessToken;
+		this.clientId = clientId;
 	}
 }
 

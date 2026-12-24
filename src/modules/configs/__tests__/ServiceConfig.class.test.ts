@@ -26,4 +26,34 @@ describe('createServiceConfig', () => {
 			cfg.axiosInstance.defaults.headers.common['X-Webitel-Access'],
 		).toBeUndefined();
 	});
+
+	it('sends clientId as X-Webitel-Client on every request', () => {
+		const cfg = createServiceConfig({
+			baseUrl: 'https://api.example',
+			accessToken: () => 'customer-jwt',
+			clientId: 'app-client',
+		});
+
+		expect(cfg.clientId).toBe('app-client');
+		expect(cfg.axiosInstance.defaults.headers.common['X-Webitel-Client']).toBe(
+			'app-client',
+		);
+	});
+
+	it.each([
+		undefined,
+		'',
+	])('sends no X-Webitel-Client for clientId %o', (clientId) => {
+		const cfg = createServiceConfig({
+			baseUrl: 'https://api.example',
+			accessToken: 'static-token',
+			...(clientId !== undefined && {
+				clientId,
+			}),
+		});
+
+		expect(
+			cfg.axiosInstance.defaults.headers.common['X-Webitel-Client'],
+		).toBeUndefined();
+	});
 });

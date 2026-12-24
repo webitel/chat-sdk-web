@@ -12,6 +12,12 @@ export interface ServiceConfigInputSchema extends Config {
 	 * which takes a Webitel user's token only.
 	 */
 	mediaUrl?: string;
+	/**
+	 * The app's client id, sent as `X-Webitel-Client` on every request. A token
+	 * from the app's own identity provider (a customer's JWT) needs it; a
+	 * guest's token takes it too.
+	 */
+	clientId?: string;
 }
 
 /**
@@ -33,13 +39,20 @@ export class ServiceConfig implements ServiceConfigInputSchema {
 	baseUrl;
 	accessToken;
 	mediaUrl;
+	clientId?: string;
 
 	axiosInstance: AxiosInstance;
 
-	constructor({ baseUrl, accessToken, mediaUrl }: ServiceConfigInputSchema) {
+	constructor({
+		baseUrl,
+		accessToken,
+		mediaUrl,
+		clientId,
+	}: ServiceConfigInputSchema) {
 		this.baseUrl = baseUrl;
 		this.accessToken = accessToken;
 		this.mediaUrl = mediaUrl && resolveMediaUrl(mediaUrl, baseUrl);
+		this.clientId = clientId;
 
 		this.axiosInstance = axios.create({
 			baseURL: this.baseUrl,
@@ -49,6 +62,10 @@ export class ServiceConfig implements ServiceConfigInputSchema {
 					arrayFormat: 'repeat',
 				}),
 		});
+
+		if (clientId) {
+			this.axiosInstance.defaults.headers.common['X-Webitel-Client'] = clientId;
+		}
 
 		this.setupAxiosTokenHandler();
 	}
