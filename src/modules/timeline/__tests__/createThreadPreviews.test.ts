@@ -7,17 +7,24 @@ import { createThreadPreviews } from '../createThreadPreviews';
 import { THREAD_PREVIEW_FIELDS } from '../state/threadPreviewsState';
 import { peer, socketMessage, socketThread } from './helpers/fixtures';
 
-/** a thread as `fetchThreads` returns it: newest message `seq`, unread count */
+/**
+ * a thread as `fetchThreads` returns it: newest message `seq`, unread count,
+ * and where it came from
+ */
 const thread = (
 	id: string,
 	{
 		seq = 3,
 		unreadCount = 2,
 		members = [],
+		channel,
+		queue,
 	}: {
 		seq?: number;
 		unreadCount?: number;
 		members?: unknown[];
+		channel?: unknown;
+		queue?: unknown;
 	} = {},
 ) =>
 	({
@@ -25,6 +32,8 @@ const thread = (
 		updatedAt: String(seq * 1000),
 		unreadCount,
 		members,
+		channel,
+		queue,
 		lastMsg: {
 			id: `${id}-m${seq}`,
 			threadId: id,
@@ -88,15 +97,43 @@ afterEach(() => {
 });
 
 describe('createThreadPreviews', () => {
-	it('takes the newest message, unread count and update time from fetched threads', () => {
+	it('takes the members, channel, queue, newest message, unread count and update time from fetched threads', () => {
 		const { previews } = setup();
+		const members = [
+			{
+				id: 'mem-1',
+				contact: {
+					sub: 'client-1',
+					name: 'John Smith',
+				},
+			},
+		];
 
 		previews.seed([
-			thread('t-1'),
+			thread('t-1', {
+				members,
+				channel: {
+					name: 'Support bot',
+					type: 'THREAD_CHANNEL_TYPE_TELEGRAM_BOT',
+				},
+				queue: {
+					id: '7',
+					name: 'Support',
+				},
+			}),
 		]);
 
 		expect(previews.getThread('t-1')).toEqual({
 			threadId: 't-1',
+			members,
+			channel: {
+				name: 'Support bot',
+				type: 'THREAD_CHANNEL_TYPE_TELEGRAM_BOT',
+			},
+			queue: {
+				id: '7',
+				name: 'Support',
+			},
 			lastMessage: expect.objectContaining({
 				id: 't-1-m3',
 				seq: 3,
@@ -140,6 +177,44 @@ describe('createThreadPreviews', () => {
 		message('t-1', 5);
 		message('t-1', 2);
 		expect(previews.getThread('t-1')).toBe(before);
+	});
+
+	it('keeps the members, channel and queue of a thread through a live message', () => {
+		const { previews, message } = setup();
+		previews.seed([
+			thread('t-1', {
+				members: [
+					{
+						id: 'mem-1',
+					},
+				],
+				channel: {
+					name: 'Support bot',
+				},
+				queue: {
+					name: 'Support',
+				},
+			}),
+		]);
+
+		message('t-1', 4);
+
+		expect(previews.getThread('t-1')).toMatchObject({
+			members: [
+				{
+					id: 'mem-1',
+				},
+			],
+			channel: {
+				name: 'Support bot',
+			},
+			queue: {
+				name: 'Support',
+			},
+			lastMessage: {
+				id: 't-1-m4',
+			},
+		});
 	});
 
 	it('clears unread on a read that covers the newest message, and asks the server otherwise', async () => {
@@ -396,6 +471,43 @@ describe('createThreadPreviews', () => {
 			't-3',
 			't-1',
 		]);
+	});
+
+	it('fetches a created thread for its channel, queue and members', async () => {
+		const { previews, socket, threadsService } = setup({
+			refetched: [
+				thread('t-3', {
+					unreadCount: 0,
+					channel: {
+						name: 'Support bot',
+					},
+					queue: {
+						name: 'Support',
+					},
+				}),
+			],
+		});
+
+		socket.emit(ChatsSocketMessage.ThreadCreated, socketThread('t-3'));
+		await vi.advanceTimersByTimeAsync(1000);
+
+		expect(threadsService.fetchThreads).toHaveBeenCalledWith({
+			ids: [
+				't-3',
+			],
+			size: 1,
+			fields: [
+				...THREAD_PREVIEW_FIELDS,
+			],
+		});
+		expect(previews.getThread('t-3')).toMatchObject({
+			channel: {
+				name: 'Support bot',
+			},
+			queue: {
+				name: 'Support',
+			},
+		});
 	});
 
 	it('keeps what a live message showed when the thread it created is announced after it', () => {

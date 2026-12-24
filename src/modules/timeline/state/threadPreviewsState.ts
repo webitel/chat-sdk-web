@@ -23,6 +23,8 @@ export const THREAD_PREVIEW_FIELDS: readonly string[] = Object.freeze([
 	'unreadCount',
 	'updatedAt',
 	'members',
+	'channel',
+	'queue',
 ]);
 
 /** A message a row can show: `undefined` for none or a system one. */
@@ -59,6 +61,9 @@ export function toThreadPreview(
 			: fetched;
 	return {
 		threadId: thread.id,
+		members: thread.members,
+		channel: thread.channel,
+		queue: thread.queue,
 		lastMessage,
 		unreadCount: thread.unreadCount ?? 0,
 		updatedAt: Math.max(
@@ -108,6 +113,8 @@ export function withLiveMessage(
 	const unread = preview?.unreadCount;
 	const isSystem = message.type === 'system';
 	return {
+		// who is in the thread and where it came from stay as fetched
+		...preview,
 		threadId,
 		lastMessage: isSystem ? shown : message,
 		unreadCount: unread === undefined || mine || isSystem ? unread : unread + 1,
