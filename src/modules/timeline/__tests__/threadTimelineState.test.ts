@@ -281,14 +281,67 @@ describe('history', () => {
 		]);
 	});
 
-	it('ignores messages of other threads', () => {
+	it('orders by seq when no thread was merged, whatever the ids', () => {
+		const state = withHistory(chat('a-2', 2), chat('b-1', 1));
+
+		expect(ids(state)).toEqual([
+			'b-1',
+			'a-2',
+		]);
+	});
+
+	it('keeps the messages of merged threads, and orders it all by id', () => {
+		const merged = (id: string, seq: number) =>
+			chat(id, seq, {
+				threadId: 't-0',
+				fromMergedThread: true,
+			});
+
 		const state = withHistory(
-			chat('m-1', 1, {
-				threadId: 't-2',
-			}),
+			chat('04-m2', 2),
+			merged('03-old9', 9),
+			chat('02-m1', 1),
+			merged('01-old8', 8),
 		);
 
-		expect(state.messages).toEqual([]);
+		expect(ids(state)).toEqual([
+			'01-old8',
+			'02-m1',
+			'03-old9',
+			'04-m2',
+		]);
+	});
+
+	it('keeps a failed message in its place among merged threads', () => {
+		const old = chat('01-old8', 8, {
+			threadId: 't-0',
+			fromMergedThread: true,
+		});
+		const sending = applyActionResult(withHistory(old, chat('02-m1', 1)), {
+			action: TimelineAction.Send,
+			message: pending('s-1', {
+				status: 'sending',
+			}) as ChatMessage & {
+				sendId: string;
+			},
+		});
+		const failed = applyActionResult(sending, {
+			action: TimelineAction.SendFailed,
+			sendId: 's-1',
+		});
+		const state = applySocketEvent(failed, {
+			name: ChatsSocketMessage.ThreadMessage,
+			payload: socketMessage('03-m2', 2),
+		});
+
+		expect(ids(state)).toEqual([
+			'01-old8',
+			'02-m1',
+			's-1',
+			'03-m2',
+		]);
+		// this thread's seq, not the merged one's 8
+		expect(state.messages[2].failedAfterSeq).toBe(1);
 	});
 });
 

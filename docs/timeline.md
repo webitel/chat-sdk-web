@@ -21,6 +21,7 @@ Why it is built this way:
 | [Can it be retried](#can-it-be-retried) | yes | no |
 | [Who wrote a message](#who-wrote-a-message) | yes | yes |
 | [Contact-centre rules](#contact-centre-rules-opt-in) | in an operator workspace | in an operator workspace |
+| [Merged threads](#merged-threads) | yes | yes |
 | [System messages](#system-messages) | yes | yes |
 | [Typing](#typing), [thread previews](#thread-previews) | yes | if they may live outside your store |
 | [In a framework](#in-a-framework) | yes | no |
@@ -53,7 +54,7 @@ safe for `===` checks and memoised rendering.
 | Field | |
 | --- | --- |
 | `threadId` | the thread this state follows |
-| `messages` | `ChatMessage[]`, oldest first by `seq`; messages without a `seq` yet (sending, just sent) come last; one that failed without a `seq` stays where it failed (`failedAfterSeq`), newer messages below it |
+| `messages` | `ChatMessage[]`, oldest first by `seq` (by `id` between merged threads, see [Merged threads](#merged-threads)); messages without a `seq` yet (sending, just sent) come last; one that failed without a `seq` stays where it failed (`failedAfterSeq`), newer messages below it |
 | `readStates` | members' `readUpToSeq` / `deliveredUpToSeq`, by member id: from the thread's `readStates` at once, then moved forward by `MessageStatus` and catch-up. A member's read position counts as delivered too |
 | `hasOlder` | there may be history before the first message |
 | `loading` / `error` | a history page is loading / the last load failed |
@@ -339,8 +340,8 @@ const { status } = getMessageDelivery(
 | `sendLocation(params)` / `sendContact(params)` | a location or a contact card, shown at once like `send` |
 | `retry(id)` | sends a `failed` message again. One the server never got goes out as it was, files included; one it could not deliver goes out with `retryOf`, files by reference (the storage ids from the server's copy, or those its own upload got when the copy never came), and the server then replaces the old one (`replacedBy`); until then the old one stays, so an attempt that fails is removed and the old one stays `failed`, one copy. Rejects for a message that is not `failed`, or of a kind the timeline does not send (interactive, system): `canRetryMessage(message)` tells beforehand |
 | `discardUnsent(id)` | removes a message the server never got (`sending` / `failed`, still under its `sendId`); one on the server stays: retry it |
-| `edit(id, body)` / `delete(id)` / `react(id, emoji)` | through the API; the result shows from the response, even if the socket never echoes the caller's own action. `react(id, '')` clears. `delete` is best-effort: a message the server skipped (not in `deletedIds`) stays, and the promise still resolves |
-| `answerInteractive(id, { buttonCode, callbackData? })` | presses a button of an interactive message; shown as its `interactiveAnswer` |
+| `edit(id, body)` / `delete(id)` / `react(id, emoji)` | through the API; the result shows from the response, even if the socket never echoes the caller's own action. `react(id, '')` clears. All three reject for a message from a merged thread. `delete` is best-effort: a message the server skipped (not in `deletedIds`) stays, and the promise still resolves |
+| `answerInteractive(id, { buttonCode, callbackData? })` | presses a button of an interactive message; shown as its `interactiveAnswer`. Rejects for a message from a merged thread |
 | `markRead()` | reads the thread up to its newest message. Sends nothing when the caller's read position already has it (the thread's `readStates`, with `self`, or what this timeline sent, even if that request failed), so it is safe to call on every render or focus. A failed read is not sent again: the next newer message is |
 | `catchUp(cursor?)` | `fetchUpdates` from the last cursor seen, merged in; a full reload when the server says `resync`, when there is no cursor yet, or when `fetchUpdates` fails. Runs by itself on `Resync` and after the socket reconnects |
 | `dispose()` | stops listening to the socket; later events change nothing. Revokes the object URLs of files still shown from this client's sends |
@@ -359,6 +360,31 @@ The timeline takes its catch-up cursor from history and from every event's
 It takes `Connected`'s cursor only when it has none yet: after a drop,
 `Connected` arrives before `onReconnected`, and its cursor would skip exactly
 what was missed.
+
+## Merged threads
+
+When a guest logs in, the server merges the customer's earlier thread into the
+guest's one. The history of the thread then has the earlier thread's messages
+too, with that thread's `threadId`.
+
+`toChatMessage(message, { threadId })` marks them `fromMergedThread`.
+
+- **Order.** With them, all messages are ordered by `id`, as the server orders
+  that history: their `seq` counts in their own thread (ids are UUIDv7, so in
+  time order).
+
+- **Read and delivery positions** are of this thread only: `ack` and `markRead`
+  skip them, and `getMessageDelivery` gives them `sent` with nobody.
+
+- **Actions.** They can't be edited, deleted, reacted to or answered: the API
+  refuses, and `edit`, `delete`, `react` and `answerInteractive` reject before
+  asking it.
+
+  Hide those actions for a message `fromMergedThread`.
+
+- **Whose they are.** The caller's own earlier messages were sent by its member
+  of the old thread, so they count as its own through `self` (the contact), not
+  `selfMemberId`.
 
 ## System messages
 
@@ -618,7 +644,7 @@ of the messages it did not change.
 | Function | Applies |
 | --- | --- |
 | `createTimelineState(threadId)` | an empty state |
-| `applyHistoryPage(state, page, { replace?, hasOlder?, shownWhenRequested? })` | a page of `ChatMessage`s (`toChatMessage(message, { threadId })` converts `IMessage` / `ISocketMessage`; pass `threadId`, since items of another thread are ignored). With `replace`, pass `shownWhenRequested`: `state.messages` as they were when you requested the page |
+| `applyHistoryPage(state, page, { replace?, hasOlder?, shownWhenRequested? })` | a page of `ChatMessage`s (`toChatMessage(message, { threadId })` converts `IMessage` / `ISocketMessage`; pass `threadId`, which also marks a merged thread's messages: every item is kept). With `replace`, pass `shownWhenRequested`: `state.messages` as they were when you requested the page |
 | `applySocketEvent(state, { name, payload })` | `ThreadMessage`, `MessageEdited`, `MessageDeleted`, `MessageReaction`, `MessageStatus`, `InteractiveCallback` |
 | `applyUpdates(state, threadChanges)` | one thread's entry from `fetchUpdates` |
 | `applyReadStates(state, readStates)` | members' read positions as REST sends them: `thread.readStates`, or an updates entry's |

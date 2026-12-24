@@ -89,6 +89,12 @@ export interface ChatMessageReaction {
 export interface ChatMessage {
 	readonly id: string;
 	readonly threadId: string;
+	/**
+	 * A history message of an earlier thread merged into this one (a guest's
+	 * chat joined to the customer's on login): `threadId` is that thread, where
+	 * its `seq` counts. It can't be edited, deleted, reacted to or answered.
+	 */
+	readonly fromMergedThread?: true;
 	/** the client's echo token, when it sent this message */
 	readonly sendId?: string;
 	/** per-thread order; missing only on a message still `sending` */

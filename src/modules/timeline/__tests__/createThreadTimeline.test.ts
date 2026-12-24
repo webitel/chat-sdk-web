@@ -989,6 +989,87 @@ describe('createThreadTimeline', () => {
 		});
 	});
 
+	const mergedMessage = (id: string, seq: number) =>
+		({
+			...restMessage(id, seq),
+			threadId: 't-0',
+		}) as MessageModel;
+
+	it("shows a merged thread's history by id, but acks and reads only this thread's", async () => {
+		const { timeline, socket, markRead } = setup([
+			restMessage('c-2', 2),
+			mergedMessage('b-old-9', 9),
+			restMessage('a-1', 1),
+		]);
+
+		await timeline.load();
+		await timeline.markRead();
+
+		expect(ids(timeline)).toEqual([
+			'a-1',
+			'b-old-9',
+			'c-2',
+		]);
+		expect(timeline.getSnapshot().messages[1]?.fromMergedThread).toBe(true);
+		expect(socket.ack).toHaveBeenCalledWith({
+			threadId: 't-1',
+			seq: 2,
+		});
+		expect(markRead).toHaveBeenCalledWith({
+			id: 'c-2',
+		});
+	});
+
+	it("pages older from a merged thread's message", async () => {
+		const { timeline, fetchMessageHistory } = setup([
+			restMessage('c-1', 1),
+			mergedMessage('b-old-9', 9),
+		]);
+		await timeline.load();
+		fetchMessageHistory.mockResolvedValueOnce({
+			items: [
+				mergedMessage('a-old-8', 8),
+			],
+		} as unknown as MessageHistorySearchResult);
+
+		await timeline.loadOlder();
+
+		expect(fetchMessageHistory).toHaveBeenNthCalledWith(2, {
+			size: 2,
+			cursorId: 'b-old-9',
+			cursorBefore: false,
+		});
+		expect(ids(timeline)).toEqual([
+			'a-old-8',
+			'b-old-9',
+			'c-1',
+		]);
+	});
+
+	it('refuses to change or answer a message from a merged thread', async () => {
+		const { timeline } = setup([
+			mergedMessage('old-1', 1),
+		]);
+		await timeline.load();
+		const patch = vi.spyOn(serviceConfig.axiosInstance, 'patch');
+		const post = vi.spyOn(serviceConfig.axiosInstance, 'post');
+
+		await expect(timeline.edit('old-1', 'fixed')).rejects.toThrow(
+			'merged thread',
+		);
+		await expect(timeline.react('old-1', '👍')).rejects.toThrow(
+			'merged thread',
+		);
+		await expect(timeline.delete('old-1')).rejects.toThrow('merged thread');
+		await expect(
+			timeline.answerInteractive('old-1', {
+				buttonCode: 'yes',
+			}),
+		).rejects.toThrow('merged thread');
+		expect(patch).not.toHaveBeenCalled();
+		expect(post).not.toHaveBeenCalled();
+	});
+
 	it('marks read up to the newest message once', async () => {
 		const { timeline, markRead } = setup([
 			restMessage('m-1', 1),
