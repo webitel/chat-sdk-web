@@ -1,6 +1,6 @@
 {
 	"name": "@webitel/chat-web-sdk",
-	"version": "0.0.38",
+	"version": "0.0.39",
 	"type": "module",
 	"repository": {
 		"url": "https://github.com/webitel/chat-sdk-web"
