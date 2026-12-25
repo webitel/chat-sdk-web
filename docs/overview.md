@@ -76,6 +76,7 @@ Find your need, then take the link in your approach's column.
 | get unread counters | `counters` in [previews](timeline.md#thread-previews) | [counters](threads.md#creating-threads-counters-crm-contact-bot-handover) | [counters](threads.md#creating-threads-counters-crm-contact-bot-handover) |
 | use it in React / Vue | [in a framework](timeline.md#in-a-framework) | your store's own way | — |
 | handle errors | [errors](setup.md#errors), [failure codes](timeline.md#snapshot) | [errors](setup.md#errors), [socket errors](socket.md#errors) | [errors](setup.md#errors) |
+| show chat data safely: text, links, tokens in logs | [data from the chat](setup.md#data-from-the-chat) | [data from the chat](setup.md#data-from-the-chat) | [data from the chat](setup.md#data-from-the-chat) |
 
 ## What belongs to which approach
 

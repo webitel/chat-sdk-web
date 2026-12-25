@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { createSocketConfig } from '../socketConfig/SocketConfig.class';
 
@@ -21,5 +21,28 @@ describe('createSocketConfig', () => {
 		});
 
 		expect(cfg.accessToken).toBe(getter);
+	});
+});
+
+describe('createSocketConfig: transport warning', () => {
+	it('warns for ws:// on a remote host, not for wss:// or a local one', () => {
+		const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+		createSocketConfig({
+			baseUrl: 'wss://ws.example/stream',
+			accessToken: 't',
+		});
+		createSocketConfig({
+			baseUrl: 'ws://127.0.0.1:9000/stream',
+			accessToken: 't',
+		});
+		expect(warn).not.toHaveBeenCalled();
+
+		createSocketConfig({
+			baseUrl: 'ws://ws.example/stream',
+			accessToken: 't',
+		});
+		expect(warn).toHaveBeenCalledTimes(1);
+		expect(warn.mock.calls[0][0]).toContain('ws://ws.example');
 	});
 });

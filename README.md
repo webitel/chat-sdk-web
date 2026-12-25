@@ -96,7 +96,7 @@ Not sure? [Choose an approach](https://github.com/webitel/chat-sdk-web/blob/main
 | --- | --- |
 | [Overview: where to start](https://github.com/webitel/chat-sdk-web/blob/main/docs/overview.md) | **start here**: choose an approach, where to go for what, which tools belong to which approach |
 | [Three approaches](https://github.com/webitel/chat-sdk-web/blob/main/docs/approaches.md) | the timeline, classes, service endpoints: what each is for, examples, the same task in each |
-| [Setup and conventions](https://github.com/webitel/chat-sdk-web/blob/main/docs/setup.md) | configs and tokens, entities vs services, data shapes, paging, errors, account and contacts |
+| [Setup and conventions](https://github.com/webitel/chat-sdk-web/blob/main/docs/setup.md) | configs and tokens, entities vs services, data shapes, paging, errors, account and contacts, [data from the chat](https://github.com/webitel/chat-sdk-web/blob/main/docs/setup.md#data-from-the-chat): text rendering, URLs, ids, tokens |
 | [Socket](https://github.com/webitel/chat-sdk-web/blob/main/docs/socket.md) | events, connection states and the connection object, reconnecting, catching up, tokens, offline / online, returning to the tab, delivery acks, unsubscribing, errors |
 | [Thread timeline](https://github.com/webitel/chat-sdk-web/blob/main/docs/timeline.md) | `createThreadTimeline`: delivery and read status, who wrote a message, actions; system messages; typing in a thread and in a thread list; thread previews; use in React / Vue; the pure update functions for your own store |
 | [Threads](https://github.com/webitel/chat-sdk-web/blob/main/docs/threads.md) | listing, members and transfer, variables, left threads, tags and snooze, counters, bot handover, previews and permissions |

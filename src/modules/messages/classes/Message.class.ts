@@ -1,5 +1,9 @@
 import type { ServiceConfig } from '../../configs';
 import {
+	assignModelFields,
+	defineHiddenField,
+} from '../../shared/utils/entityFields';
+import {
 	createMessagesService,
 	type IMessagesService,
 } from '../messagesService';
@@ -20,8 +24,8 @@ import type {
 } from '../types/Message.types';
 
 class Message implements IMessage {
-	private readonly _serviceConfig: ServiceConfig;
-	private readonly _messagesService: IMessagesService;
+	private declare readonly _serviceConfig: ServiceConfig;
+	private declare readonly _messagesService: IMessagesService;
 	id;
 	constructor(
 		rawMessage: MessageModel,
@@ -31,11 +35,15 @@ class Message implements IMessage {
 			serviceConfig: ServiceConfig;
 		},
 	) {
-		this._serviceConfig = serviceConfig;
-		this._messagesService = createMessagesService(serviceConfig);
+		defineHiddenField(this, '_serviceConfig', serviceConfig);
+		defineHiddenField(
+			this,
+			'_messagesService',
+			createMessagesService(serviceConfig),
+		);
 
 		const { id, ...rest } = rawMessage;
-		Object.assign(this, rest);
+		assignModelFields(this, rest);
 		this.id = id;
 	}
 

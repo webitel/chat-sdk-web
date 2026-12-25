@@ -1,5 +1,19 @@
 # `@webitel/chat-web-sdk` Changelog
 
+## [Unreleased]
+
+### Fixes
+
+- FIX `IThread`, `ILeftThread`, `IMessage`, `IContact` and `IThreadMember` keep their service config (and its access token) and services in non-enumerable fields: `JSON.stringify`, `Object.keys` and spread no longer include them. `entity.serviceConfig` works as before, also through a Vue `reactive()` proxy
+- FIX entities copy model fields without `__proto__`, `constructor`, `prototype` or names of their own methods and getters, so a response field can no longer replace the entity's prototype or a method
+- FIX a failed REST call's `AxiosError` no longer holds `X-Webitel-Access` in `error.config.headers`; a retry with `error.config` still sends the token
+- ADDED `createServiceConfig` / `createSocketConfig` print a console warning when `baseUrl` is `http://` or `ws://` on a host other than this machine
+
+### Other
+
+- TEST entities without the token in `JSON.stringify`, through a Vue `reactive()` proxy, and with `__proto__` / method-named fields; `AxiosError` without the access header (static token and getter) and a retry from `error.config`; the `http://` / `ws://` warning
+- DOCS `docs/setup.md` "Data from the chat": rendering as text, checking attachment URLs, ids from routes, keeping the token out of logs, `https` / `wss`; linked from the README
+
 ## [0.0.39] - 2026-12-24
 
 ### New features

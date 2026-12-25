@@ -4,6 +4,10 @@ import {
 	type IMessagesService,
 	type MessageHistorySearchParams,
 } from '../../../../messages';
+import {
+	assignModelFields,
+	defineHiddenField,
+} from '../../../../shared/utils/entityFields';
 import type {
 	ThreadMemberModel,
 	ThreadModel,
@@ -11,7 +15,7 @@ import type {
 import type { ILeftThread } from '../types/LeftThread.types';
 
 class LeftThread implements ILeftThread {
-	private readonly _messagesService: IMessagesService;
+	private declare readonly _messagesService: IMessagesService;
 	id;
 	membershipId;
 	members;
@@ -24,11 +28,15 @@ class LeftThread implements ILeftThread {
 			serviceConfig: ServiceConfig;
 		},
 	) {
-		this._messagesService = createMessagesService(serviceConfig);
+		defineHiddenField(
+			this,
+			'_messagesService',
+			createMessagesService(serviceConfig),
+		);
 
 		// SearchLeft lists membership periods: `id` is the period, `thread_id` the thread
 		const { id, threadId, members, ...rest } = rawThread;
-		Object.assign(this, rest);
+		assignModelFields(this, rest);
 		this.id = threadId || id;
 		this.membershipId = threadId ? id : undefined;
 		this.members = (members ?? []) as ThreadMemberModel[];
