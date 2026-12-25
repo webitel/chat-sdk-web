@@ -312,8 +312,9 @@ const formattedTime = computed(() => {
 });
 
 function toLinkUrl(value?: string) {
+	if (!value) return undefined;
 	try {
-		const url = new URL(value ?? '', window.location.href);
+		const url = new URL(value, window.location.href);
 		return [
 			'https:',
 			'http:',
