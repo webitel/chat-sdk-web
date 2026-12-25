@@ -9,7 +9,7 @@
 
 ### Other
 
-- CI: publish runs `npm audit --omit=dev` first and stops if it fails; the lockfile takes newer releases within the same version ranges
+- CI: publish runs `npm audit --omit=dev --audit-level=high` first and stops on a high or critical finding; the lockfile takes newer releases within the same version ranges
 
 ## [0.0.39] - 2026-12-24
 
