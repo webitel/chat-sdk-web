@@ -1,9 +1,21 @@
+English | [Українська](uk/socket.md)
+
 # Chats socket
 
 Real-time chat events (new, edited and deleted messages, read receipts,
-reactions, typing, new threads, membership changes) arrive
-over one WebSocket per user. `createChatsSocketClient` opens it, keeps it
-connected, and hands you typed events.
+reactions, typing, new threads, membership changes) arrive over one WebSocket
+per user.
+
+`createChatsSocketClient` opens it, keeps it connected, and hands you typed
+events.
+
+**For which approach:**
+
+| Approach | What you need here |
+| --- | --- |
+| [1. Timeline](approaches.md#approach-1-the-timeline) | [quick start](#quick-start), [options](#options), [the connection object](#the-connection-in-one-object). Catching up and acks for fetched messages the timeline does itself |
+| [2. Classes](approaches.md#approach-2-classes) | the whole guide |
+| [3. Service endpoints](approaches.md#approach-3-service-endpoints) | nothing, unless you react to events: then [quick start](#quick-start) and [events](#events) |
 
 - [Quick start](#quick-start)
 - [Events](#events)
@@ -63,10 +75,11 @@ await socket.disconnect();
 
 ## Events
 
-Subscribe with `socket.onMessage(ChatsSocketMessage.X, callback)`. The
-callback receives the payload as `unknown`: cast it to the type below. Payload
-fields are camelCased; the payload types named below are exported from the
-package root (`Connected`, `Disconnected` and `Error` are plain objects).
+Subscribe with `socket.onMessage(ChatsSocketMessage.X, callback)`. The callback
+receives the payload as `unknown`: cast it to the type below.
+
+Payload fields are camelCased; the payload types named below are exported from
+the package root (`Connected`, `Disconnected` and `Error` are plain objects).
 
 | `ChatsSocketMessage`            | Payload                                                          | Means                                                                                         | Handle                                                                                                                                    |
 | ------------------------------- | ---------------------------------------------------------------- | --------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
@@ -86,17 +99,21 @@ package root (`Connected`, `Disconnected` and `Error` are plain objects).
 | `VariableSet` / `VariableFlush` | `SocketVariablesEventPayload`                                    | Thread variables were set or removed. Names are kept as sent.                                 | The server does not say which thread: refetch the variables you show.                                                                     |
 | `Error`                         | `{ code, message, details }`                                     | A server error, or a frame the SDK failed to parse or does not know (`code: -1`).             | For `code: -1`, see `details.cause`; `Unknown event:` means update the SDK.                                                               |
 
-Most events have a sending side in the REST API: `message.edit()`,
-`delete()`, `react()`, `markRead()`, `sendInteractiveCallback()`,
-`thread.sendTyping()`, `addTag()` and the rest. See [messages](messages.md)
-and [threads](threads.md); [updates](updates.md) is the catch-up.
-To have a thread's messages kept up to date from all of these, use the
-[thread timeline](timeline.md).
+Most events have a sending side in the REST API: `message.edit()`, `delete()`,
+`react()`, `markRead()`, `sendInteractiveCallback()`, `thread.sendTyping()`,
+`addTag()` and the rest.
 
-`Ack` and `Ping` are reserved: the current server does not send them. An event
-this SDK does not know yet reaches `Error` subscribers as a parse failure
-(`code: -1`, `details.cause` starting with `Unknown event:`); update the SDK to
-receive it.
+See [messages](messages.md) and [threads](threads.md); [updates](updates.md) is
+the catch-up.
+
+To have a thread's messages kept up to date from all of these, use the [thread
+timeline](timeline.md).
+
+`Ack` and `Ping` are reserved: the current server does not send them.
+
+An event this SDK does not know yet reaches `Error` subscribers as a parse
+failure (`code: -1`, `details.cause` starting with `Unknown event:`); update the
+SDK to receive it.
 
 ```ts
 socket.onMessage(ChatsSocketMessage.MessageEdited, (data) => {
@@ -123,8 +140,8 @@ Everything besides the two configs is optional.
 
 ## Connection states
 
-`socket.connectionState` holds the current state; `onState(state, callback)`
-is called when the client enters it, with `{ previous }`.
+`socket.connectionState` holds the current state; `onState(state, callback)` is
+called when the client enters it, with `{ previous }`.
 
 | State          | Meaning                                                                      |
 | -------------- | ---------------------------------------------------------------------------- |
@@ -144,19 +161,24 @@ for (const state of Object.values(ChatsSocketConnectionStatus)) {
 }
 ```
 
-A drop reads `connected → disconnected → connecting → connected`, with
-`error` before `disconnected` when the socket reports an error (a network
-failure, a server that is down); a clean close by the server, or
-`followBrowserNetwork` seeing the browser go offline, skips it. A failing
-retry repeats `connecting → error → disconnected`.
+A drop reads `connected → disconnected → connecting → connected`.
+
+- When the socket reports an error (a network failure, a server that is down),
+  there is an `error` before `disconnected`.
+
+- A clean close by the server, or `followBrowserNetwork` seeing the browser go
+  offline, skips the `error`.
+
+- A failing retry repeats `connecting → error → disconnected`.
 
 ### The connection in one object
 
-For a status line, `getConnection()` / `onConnectionChange(callback)` give
-the state with what the states alone cannot tell: whether the server has
-accepted the token yet, and whether the client is reconnecting on its own.
-It is a new object only when one of its fields changes, so it can back a
-store (`useSyncExternalStore`, a Vue `shallowRef`).
+For a status line, `getConnection()` / `onConnectionChange(callback)` give the
+state with what the states alone cannot tell: whether the server has accepted
+the token yet, and whether the client is reconnecting on its own.
+
+It is a new object only when one of its fields changes, so it can back a store
+(`useSyncExternalStore`, a Vue `shallowRef`).
 
 | Field           | Meaning                                                                                      |
 | --------------- | -------------------------------------------------------------------------------------------- |
@@ -180,25 +202,32 @@ socket.onConnectionChange((connection) => {
 });
 ```
 
-Getting the token itself (a login form, a captcha, a refresh) is the app's:
-the client calls the `accessToken` getter while "signing in", and a getter
-that throws fails the attempt.
+Getting the token itself (a login form, a captcha, a refresh) is the app's: the
+client calls the `accessToken` getter while "signing in", and a getter that
+throws fails the attempt.
 
 ## Reconnecting
 
 Reconnect is **on by default**. After a drop — or a first `connect()` that
 failed — the client connects again after 1s, then 2s, 4s… up to 30s, until the
-server accepts it. The delay starts over once it does. It never gives up on its
-own.
+server accepts it.
 
-- **`disconnect()` is the only way to stop it.** Call it on logout, unmount, or
-  when your app gives up on a failed `connect()` — otherwise the client keeps
-  retrying in the background.
-- **`reconnect()`** connects again right away, cancelling a pending retry. Use it
-  for a "Reconnect now" button, or after you know the network is back.
-- `connect()` while a socket is open or connecting replaces it. An earlier
-  `connect()` / `reconnect()` still waiting for the server rejects with
-  `socket connect superseded`.
+The delay starts over once it does. It never gives up on its own.
+
+- **`disconnect()` is the only way to stop it.**
+
+  Call it on logout, unmount, or when your app gives up on a failed `connect()`
+  — otherwise the client keeps retrying in the background.
+
+- **`reconnect()`** connects again right away, cancelling a pending retry.
+
+  Use it for a "Reconnect now" button, or after you know the network is back.
+
+- `connect()` while a socket is open or connecting replaces it.
+
+  An earlier `connect()` / `reconnect()` still waiting for the server rejects
+  with `socket connect superseded`.
+
 - `reconnect: false` turns automatic retries off; `reconnect()` still works and
   a failed call just rejects.
 
@@ -210,11 +239,16 @@ retryButton.onclick = () => {
 
 ## Catching up after a reconnect
 
-While the socket was down, nothing was pushed to you. `onReconnected` fires
-each time the server accepts the socket again after a drop, after a failed
-first `connect()` once a retry is accepted, and after every accepted
-`reconnect()`; never for an accepted `connect()`. That is the moment to
-re-fetch:
+While the socket was down, nothing was pushed to you. `onReconnected` fires each
+time the server accepts the socket again:
+
+- after a drop;
+- after a failed first `connect()`, once a retry is accepted;
+- after every accepted `reconnect()`.
+
+It never fires for an accepted `connect()`.
+
+When it fires, re-fetch:
 
 ```ts
 socket.onReconnected(({ attempt }) => {
@@ -227,8 +261,10 @@ socket.onReconnected(({ attempt }) => {
 ```
 
 - It fires once per outage, even if the server repeats its `connectedEvent`.
+
 - If a subscriber throws, the error is logged (`console.error`) and the other
   subscribers still run.
+
 - Recover by hand with `reconnect()`, not `connect()`, so this still fires.
 
 Rather than re-fetching everything, ask for what changed since the last cursor
@@ -249,8 +285,8 @@ See [updates](updates.md).
 
 ## Access tokens
 
-Pass the token as a getter so a reconnect after a token refresh uses the
-current one:
+Pass the token as a getter so a reconnect after a token refresh uses the current
+one:
 
 ```ts
 createSocketConfig({
@@ -260,6 +296,7 @@ createSocketConfig({
 ```
 
 The getter runs on every connect attempt and counts against `connectTimeout`.
+
 If it throws or rejects, the attempt fails with that error and is retried.
 
 ## Browser offline / online
@@ -268,52 +305,71 @@ TCP often notices a dead network only after a long delay, so a dropped Wi-Fi can
 look `connected` for a while. With `followBrowserNetwork: true`:
 
 - the browser's `offline` event drops the socket right away (a pending
-  `connect()` / `reconnect()` rejects with `browser went offline`) and a retry is
-  scheduled;
+  `connect()` / `reconnect()` rejects with `browser went offline`) and a retry
+  is scheduled;
+
 - `online` runs that retry immediately, with the backoff started over.
 
 Listeners are added on `connect()` / `reconnect()` and removed on
-`disconnect()`. Where there is no browser `window` (Node, SSR, workers, React
-Native) the option has no effect.
+`disconnect()`.
+
+Where there is no browser `window` (Node, SSR, workers, React Native) the option
+has no effect.
 
 ## Returning to the tab
 
 Browsers slow down timers in a hidden tab, and a retry may be waiting out its
-backoff (up to `maxDelay`, 30s by default) when the user comes back. With
-`followPageVisibility` (on by default), the `visibilitychange` to visible runs
-a pending retry at once, with the backoff started over.
+backoff (up to `maxDelay`, 30s by default) when the user comes back.
 
-- A **connected** socket is left alone: there is no ping to check it with,
-  and reconnecting a healthy socket would only cost a catch-up.
+With `followPageVisibility` (on by default), the `visibilitychange` to visible
+runs a pending retry at once, with the backoff started over.
+
+- A **connected** socket is left alone: there is no ping to check it with, and
+  reconnecting a healthy socket would only cost a catch-up.
+
 - Nothing happens while the page is hidden; the retry keeps its schedule.
+
 - Listeners are added on `connect()` / `reconnect()` and removed on
-  `disconnect()`. Without a browser `document` the option has no effect.
+  `disconnect()`.
+
+  Without a browser `document` the option has no effect.
   `followPageVisibility: false` turns it off.
 
 ## Delivery acknowledgements
 
 The server marks a message **delivered** to a member only when one of the
-member's sockets acknowledges it. Until then the sender sees no `delivered`
-status, and after a timeout the server sends the member a push notification
-for it.
+member's sockets acknowledges it.
 
-- **Live messages are acked for you.** After your `ThreadMessage`
-  subscribers have run, the client sends the frame's ack. Pass
-  `ackDelivery: false` for a client that must not confirm delivery, such as
+Until then the sender sees no `delivered` status, and after a timeout the server
+sends the member a push notification for it.
+
+- **Live messages are acked for you.**
+
+  After your `ThreadMessage` subscribers have run, the client sends the frame's
+  ack.
+
+  Pass `ackDelivery: false` for a client that must not confirm delivery, such as
   a supervisor watching other people's chats.
-- **Fetched messages** (history, `fetchUpdates` after a reconnect) never
-  came over the socket. Confirm them with `socket.ack({ threadId, seq })`:
-  everything in the thread up to that `seq` counts as delivered
-  (`{ eventId }` acks one live frame by its envelope id). The
-  [thread timeline](timeline.md) does this for its thread after every load
+
+- **Fetched messages** (history, `fetchUpdates` after a reconnect) never came
+  over the socket.
+
+  Confirm them with `socket.ack({ threadId, seq })`: everything in the thread up
+  to that `seq` counts as delivered (`{ eventId }` acks one live frame by its
+  envelope id).
+
+  The [thread timeline](timeline.md) does this for its thread after every load
   and catch-up.
-- **`ackDelivery: false` stops only the live acks.** `ack()` calls,
-  including the timeline's, still confirm. An observer that uses the
-  timeline gives it a socket whose `ack` does nothing:
+
+- **`ackDelivery: false` stops only the live acks.**
+
+  `ack()` calls, including the timeline's, still confirm.
+
+  An observer that uses the timeline gives it a socket whose `ack` does nothing:
   `{ onMessage: socket.onMessage.bind(socket), onReconnected: socket.onReconnected.bind(socket), ack: () => false }`.
-- `ack()` returns `false`, and sends nothing, while the socket is not
-  connected and accepted by the server. Try again after the next
-  `Connected`.
+
+- `ack()` returns `false`, and sends nothing, while the socket is not connected
+  and accepted by the server. Try again after the next `Connected`.
 
 Delivery is not reading: mark messages read with `markRead()`
 ([messages](messages.md)).
@@ -326,9 +382,11 @@ socket.ack({ threadId: thread.id, seq: newest });
 
 ## Unsubscribing
 
-`onMessage`, `onState`, `onReconnected` and `onConnectionChange` return a function that removes
-that subscriber. Call it when the part of your app that subscribed goes away;
-calling it twice does nothing.
+`onMessage`, `onState`, `onReconnected` and `onConnectionChange` return a
+function that removes that subscriber.
+
+Call it when the part of your app that subscribed goes away; calling it twice
+does nothing.
 
 ```ts
 const stop = socket.onMessage(ChatsSocketMessage.Typing, showTyping);
@@ -351,25 +409,34 @@ stop();
 | `Invalid URL` (`TypeError`)   | `socketConfig.baseUrl` is not a URL, or is a path with no page to resolve it against. Not retried. |
 
 With reconnect on, a rejected call is not the end: the client keeps retrying.
+
 Server-side errors arrive as `ChatsSocketMessage.Error` messages, as do frames
 the SDK fails to parse or does not know; subscriber exceptions are logged, not
-reported there. A subscriber that throws never keeps the others from running:
-the SDK's own stores (timeline, previews, typing) listen on the same events.
+reported there.
+
+A subscriber that throws never keeps the others from running: the SDK's own
+stores (timeline, previews, typing) listen on the same events.
 
 ## FAQ
 
 **React StrictMode / double effects call `connect()` twice.**
+
 The second call replaces the first socket; the first promise rejects with
-`socket connect superseded`. Catch it, or connect outside the effect.
+`socket connect superseded`.
+
+Catch it, or connect outside the effect.
 
 **Does it work in Node or SSR?**
+
 Yes — it uses the global `WebSocket` (Node 22+ has one). `followBrowserNetwork`
 does nothing there.
 
 **How do I know a retry is pending?**
-`getConnection().reconnecting` is `true`, and `nextRetryAt` says when it
-runs. See [the connection in one object](#the-connection-in-one-object).
+
+`getConnection().reconnecting` is `true`, and `nextRetryAt` says when it runs.
+See [the connection in one object](#the-connection-in-one-object).
 
 **Why does `onReconnected` not fire after my `connect()`?**
-An accepted `connect()` is "start fresh". Use `reconnect()` to recover a
-dropped socket by hand.
+
+An accepted `connect()` is "start fresh". Use `reconnect()` to recover a dropped
+socket by hand.

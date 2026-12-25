@@ -7,6 +7,20 @@
 - FIX a failed `issueToken` call's `AxiosError` leaves the request body out of `error.config.data`
 - FIX the Vue example links attachments only with `http`, `https` or `blob` URLs
 
+## [0.0.39] - 2026-12-24
+
+### New features
+
+- ADDED `members`, `channel` and `queue` on a thread preview (`ThreadPreview`), as last fetched: `undefined` until fetched; `channel` and `queue` are `null` when the server returned none (an internal thread). `THREAD_PREVIEW_FIELDS` adds `channel` and `queue`. See ADR 9
+
+### Fixes
+
+- FIX `createThreadPreviews` fetches a just created thread, so its preview gets its members, channel and queue without waiting for a reconnect
+
+### Internals
+
+- DOCS `docs/approaches.md` explains the three approaches and which guide serves which; the guides are translated into Ukrainian (`docs/uk`)
+
 ## [0.0.38] - 2026-12-22
 
 ### Fixes
