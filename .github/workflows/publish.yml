@@ -25,8 +25,16 @@ on:
           - latest
           - next
 
+concurrency:
+  group: publish-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions: {}
+
 jobs:
   publish:
+    # Releases come from main only; a dispatch from any other ref stops here.
+    if: github.ref == 'refs/heads/main'
     permissions:
       id-token: write  # Required for OIDC, https://docs.npmjs.com/trusted-publishers#github-actions-configuration
       contents: read
@@ -37,21 +45,26 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
 
       - name: Use Node.js
-        uses: actions/setup-node@v6
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
         with:
-          node-version: lts/*
+          node-version: 26
           registry-url: 'https://registry.npmjs.org'
           package-manager-cache: false
 
       - name: Publish release
         id: publish_release
+        env:
+          BUMP: ${{ inputs.bump }}
+          DIST_TAG: ${{ inputs.version_tag }}
         run: |
           npm ci
-          if [ "${{ inputs.bump }}" != "none" ]; then
-            npm version "${{ inputs.bump }}" --git-tag-version false >/dev/null
+          if [ "$BUMP" != "none" ]; then
+            npm version "$BUMP" --git-tag-version false >/dev/null
           fi
           # Read the version out of package.json rather than off npm's stdout:
           # that output is not reliably a bare version.
@@ -70,9 +83,8 @@ jobs:
 
           # tests, typecheck and the library build
           npm run build
-          # --ignore-scripts: the package's own "publish" npm script would
-          # otherwise run as a lifecycle hook and publish a second time
-          npm publish --access public --tag "${{ inputs.version_tag }}" --ignore-scripts
+          # --ignore-scripts: no lifecycle script runs during the publish
+          npm publish --access public --tag "$DIST_TAG" --ignore-scripts
 
   commit-version:
     # Separate job without id-token: nothing here can mint npm publish tokens,
@@ -85,12 +97,13 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - uses: actions/checkout@v6
+      # keeps the checkout token: the job pushes the version commit
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
 
       - name: Use Node.js
-        uses: actions/setup-node@v6
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
         with:
-          node-version: lts/*
+          node-version: 26
           package-manager-cache: false
 
       - name: Commit the published version

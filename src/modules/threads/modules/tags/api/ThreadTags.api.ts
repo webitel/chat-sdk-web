@@ -1,6 +1,7 @@
 import { applyTransform } from '@webitel/api-services/api/transformers';
 
 import type { ServiceConfig } from '../../../../configs';
+import { encodePathSegment } from '../../../../shared/utils/encodePathSegment';
 import {
 	camelToSnakeKeys,
 	snakeToCamelKeys,
@@ -32,19 +33,26 @@ export const getThreadTagsService = ({
 }: ServiceConfig): IThreadTagsApiService => ({
 	/** `POST /v1/threads/{threadId}/snooze`; succeeds when already snoozed */
 	snooze: async (threadId: string): Promise<void> => {
-		await axiosInstance.post(`/v1/threads/${threadId}/snooze`);
+		await axiosInstance.post(
+			`/v1/threads/${encodePathSegment(threadId)}/snooze`,
+		);
 	},
 
 	/** `DELETE /v1/threads/{threadId}/snooze`; succeeds when not snoozed */
 	unsnooze: async (threadId: string): Promise<void> => {
-		await axiosInstance.delete(`/v1/threads/${threadId}/snooze`);
+		await axiosInstance.delete(
+			`/v1/threads/${encodePathSegment(threadId)}/snooze`,
+		);
 	},
 
 	/** `POST /v1/threads/{threadId}/tags` */
 	addTag: async (threadId, tag) => {
-		const response = await axiosInstance.post(`/v1/threads/${threadId}/tags`, {
-			tag,
-		});
+		const response = await axiosInstance.post(
+			`/v1/threads/${encodePathSegment(threadId)}/tags`,
+			{
+				tag,
+			},
+		);
 		return applyTransform(response.data, [
 			snakeToCamelKeys(),
 		]);
@@ -53,13 +61,13 @@ export const getThreadTagsService = ({
 	/** `DELETE /v1/threads/{threadId}/tags/{tag}`; succeeds when the tag is absent */
 	removeTag: async (threadId, tag) => {
 		await axiosInstance.delete(
-			`/v1/threads/${threadId}/tags/${encodeURIComponent(tag)}`,
+			`/v1/threads/${encodePathSegment(threadId)}/tags/${encodePathSegment(tag)}`,
 		);
 	},
 
 	/** `DELETE /v1/tags/{tagId}`: by the id `addTag` returned */
 	removeTagById: async (tagId) => {
-		await axiosInstance.delete(`/v1/tags/${tagId}`);
+		await axiosInstance.delete(`/v1/tags/${encodePathSegment(tagId)}`);
 	},
 
 	/** `GET /v1/tags`: the tag names the caller uses, paged */

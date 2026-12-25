@@ -1,6 +1,7 @@
 import { applyTransform } from '@webitel/api-services/api/transformers';
 
 import type { ServiceConfig } from '../../configs';
+import { encodePathSegment } from '../../shared/utils/encodePathSegment';
 import {
 	camelToSnakeKeys,
 	snakeToCamelKeys,
@@ -49,7 +50,7 @@ export const getMessageActionsService = ({
 	/** `PATCH /v1/messages/{id}`; only the sender or authorized users may edit */
 	editMessage: async (messageId, params) => {
 		const response = await axiosInstance.patch(
-			`/v1/messages/${messageId}`,
+			`/v1/messages/${encodePathSegment(messageId)}`,
 			applyTransform(params, [
 				camelToSnakeKeys(),
 			]),
@@ -83,7 +84,7 @@ export const getMessageActionsService = ({
 	/** `POST /v1/messages/{id}/reaction`; `emoji: ''` clears the caller's reaction */
 	setReaction: async (messageId, params) => {
 		const response = await axiosInstance.post(
-			`/v1/messages/${messageId}/reaction`,
+			`/v1/messages/${encodePathSegment(messageId)}/reaction`,
 			applyTransform(params, [
 				camelToSnakeKeys(),
 			]),
@@ -100,7 +101,7 @@ export const getMessageActionsService = ({
 	 */
 	markRead: async (threadId, params) => {
 		await axiosInstance.post(
-			`/v1/threads/${threadId}/read`,
+			`/v1/threads/${encodePathSegment(threadId)}/read`,
 			applyTransform(params, [
 				camelToSnakeKeys(),
 			]),
@@ -113,7 +114,7 @@ export const getMessageActionsService = ({
 	 */
 	sendTyping: async (threadId, params) => {
 		await axiosInstance.post(
-			`/v1/threads/${threadId}/typing`,
+			`/v1/threads/${encodePathSegment(threadId)}/typing`,
 			applyTransform(params, [
 				camelToSnakeKeys(),
 			]),
@@ -123,7 +124,7 @@ export const getMessageActionsService = ({
 	/** `POST /v1/messages/interactive/{messageId}/callback`: a button was pressed */
 	sendInteractiveCallback: async (messageId, params) => {
 		const response = await axiosInstance.post(
-			`/v1/messages/interactive/${messageId}/callback`,
+			`/v1/messages/interactive/${encodePathSegment(messageId)}/callback`,
 			applyTransform(params, [
 				camelToSnakeKeys(),
 			]),

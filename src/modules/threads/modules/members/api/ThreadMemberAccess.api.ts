@@ -1,6 +1,7 @@
 import { applyTransform } from '@webitel/api-services/api/transformers';
 
 import type { ServiceConfig } from '../../../../configs';
+import { encodePathSegment } from '../../../../shared/utils/encodePathSegment';
 import {
 	camelToSnakeKeys,
 	snakeToCamelKeys,
@@ -61,7 +62,7 @@ export const getThreadMemberAccessService = ({
 	/** `POST /v1/threads/{threadId}/preview`; extends a preview still active */
 	givePreview: async (threadId, params) => {
 		const response = await axiosInstance.post(
-			`/v1/threads/${threadId}/preview`,
+			`/v1/threads/${encodePathSegment(threadId)}/preview`,
 			toSnake(params),
 		);
 		return toCamel(response.data);
@@ -70,7 +71,7 @@ export const getThreadMemberAccessService = ({
 	/** `POST /v1/threads/{threadId}/preview/remove` */
 	removeFromPreview: async (threadId, params) => {
 		await axiosInstance.post(
-			`/v1/threads/${threadId}/preview/remove`,
+			`/v1/threads/${encodePathSegment(threadId)}/preview/remove`,
 			toSnake(params),
 		);
 	},
@@ -78,7 +79,7 @@ export const getThreadMemberAccessService = ({
 	/** `POST /v1/threads/{threadId}/preview/upgrade`: revoke + add, atomically */
 	upgradePreviewToFullMember: async (threadId, params) => {
 		const response = await axiosInstance.post(
-			`/v1/threads/${threadId}/preview/upgrade`,
+			`/v1/threads/${encodePathSegment(threadId)}/preview/upgrade`,
 			toSnake(params),
 		);
 		return toCamel(response.data);
@@ -87,7 +88,7 @@ export const getThreadMemberAccessService = ({
 	/** `GET /v1/threads/{threadId}/members/{memberId}/permissions` */
 	getPermissions: async (threadId, memberId) => {
 		const response = await axiosInstance.get(
-			`/v1/threads/${threadId}/members/${memberId}/permissions`,
+			`/v1/threads/${encodePathSegment(threadId)}/members/${encodePathSegment(memberId)}/permissions`,
 		);
 		return toCamel(response.data).permissions ?? {};
 	},
@@ -98,7 +99,7 @@ export const getThreadMemberAccessService = ({
 	 */
 	updatePermissions: async (threadId, memberId, update) => {
 		const response = await axiosInstance.patch(
-			`/v1/threads/${threadId}/members/${memberId}/permissions`,
+			`/v1/threads/${encodePathSegment(threadId)}/members/${encodePathSegment(memberId)}/permissions`,
 			undefined,
 			{
 				params: toSnake(update),

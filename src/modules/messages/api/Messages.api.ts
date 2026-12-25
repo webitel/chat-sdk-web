@@ -1,5 +1,6 @@
 import { applyTransform } from '@webitel/api-services/api/transformers';
 import type { ServiceConfig } from '../../configs';
+import { encodePathSegment } from '../../shared/utils/encodePathSegment';
 import {
 	camelToSnakeKeys,
 	snakeToCamelKeys,
@@ -78,9 +79,12 @@ export const getMessagesService = ({
 		threadId: string,
 		params: MessageHistorySearchParams = {},
 	): Promise<MessageHistorySearchRawResponse> {
-		const response = await axiosInstance.get(`/v1/${threadId}/messages`, {
-			params: toHistoryQueryParams(params),
-		});
+		const response = await axiosInstance.get(
+			`/v1/${encodePathSegment(threadId)}/messages`,
+			{
+				params: toHistoryQueryParams(params),
+			},
+		);
 		return applyTransform(response.data, [
 			snakeToCamelKeys({
 				skipKeys: userDataKeys,
@@ -98,7 +102,7 @@ export const getMessagesService = ({
 		params: MessageHistorySearchParams = {},
 	): Promise<MessageHistorySearchRawResponse> {
 		const response = await axiosInstance.get(
-			`/v1/threads/${threadId}/left_threads/messages`,
+			`/v1/threads/${encodePathSegment(threadId)}/left_threads/messages`,
 			{
 				params: toHistoryQueryParams(params),
 			},
@@ -154,7 +158,7 @@ export const getMessagesService = ({
 		const total = filesList.reduce((sum, { size }) => sum + size, 0);
 		const response = await axiosInstance.post(
 			// storage hands out links only to files uploaded for a chat (WMSG-486)
-			`/storage/file/${uploadKey}/upload?channel=chat`,
+			`/storage/file/${encodePathSegment(uploadKey)}/upload?channel=chat`,
 			formData,
 			{
 				signal,

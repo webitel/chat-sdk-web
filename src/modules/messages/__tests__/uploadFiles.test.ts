@@ -1,7 +1,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createServiceConfig } from '../../configs';
-import { mockAxios } from '../../shared/__tests__/helpers/restTestUtils';
+import {
+	mockAxios,
+	testServiceConfig,
+} from '../../shared/__tests__/helpers/restTestUtils';
 import { getMessagesService } from '../api/Messages.api';
+import { resolveUploadKey } from '../utils/resolveUploadKey';
 import { sendDocumentMessage } from '../utils/sendDocumentMessage';
 
 const mediaUrl = 'https://example.test/im/media';
@@ -485,6 +489,51 @@ describe('sendDocumentMessage abort', () => {
 		).rejects.toMatchObject({
 			name: 'AbortError',
 		});
+		expect(post).not.toHaveBeenCalled();
+	});
+});
+
+describe('uploadFiles upload key', () => {
+	it.each([
+		[
+			'+380501234567',
+			'/storage/file/+380501234567:iss-1/upload?channel=chat',
+		],
+		[
+			'v1/x?',
+			'/storage/file/v1%2Fx%3F:iss-1/upload?channel=chat',
+		],
+	])('keeps a contact sub %s inside one path segment', async (sub, url) => {
+		const serviceConfig = testServiceConfig();
+		const post = mockAxios(serviceConfig, 'post', []);
+		const key = resolveUploadKey({
+			contact: {
+				sub,
+				iss: 'iss-1',
+			},
+		});
+
+		await getMessagesService(serviceConfig).uploadFiles(
+			key,
+			new File([], 'a.pdf'),
+		);
+
+		expect(post.mock.calls[0][0]).toBe(url);
+	});
+
+	it('does not upload for a contact sub with a dot segment', async () => {
+		const serviceConfig = testServiceConfig();
+		const post = mockAxios(serviceConfig, 'post', []);
+		const key = resolveUploadKey({
+			contact: {
+				sub: '../../v1/x',
+				iss: 'iss-1',
+			},
+		});
+
+		await expect(
+			getMessagesService(serviceConfig).uploadFiles(key, new File([], 'a.pdf')),
+		).rejects.toThrow('Invalid URL path segment');
 		expect(post).not.toHaveBeenCalled();
 	});
 });

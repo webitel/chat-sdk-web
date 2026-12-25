@@ -1,5 +1,17 @@
 # `@webitel/chat-web-sdk` Changelog
 
+## [Unreleased]
+
+### Fixes
+
+- FIX every id and key a REST call puts in the URL path (thread, member, message, tag, tag id, upload key) goes out percent-encoded as one segment, so a value with `/`, `?`, `#` or `%` no longer changes the endpoint that is called. An empty value and a value with a `.` or `..` segment (`..`, `a/../b`) are rejected before the request. Plain ids, `sub:iss` upload keys and values with `+`, `@` or `:` go out unchanged
+
+### Other
+
+- TEST `encodePathSegment`, a `threadId` with `/` and `#` on `unsnooze`, a `threadId` with a dot segment on `unsnooze`, a dot-segment tag on `removeTag`, and upload keys on `uploadFiles`
+- CI: actions pinned to commit SHAs, Node 26 instead of `lts/*`, `contents: read` and no persisted checkout token in the PR workflows. Publish runs only from `main`, one run at a time, with its inputs passed through `env`
+- REMOVED the `publish` npm script and the stale `workspaces` entry from `package.json`; `.env` files are git-ignored (`.env.example` stays tracked)
+
 ## [0.0.39] - 2026-12-24
 
 ### New features
