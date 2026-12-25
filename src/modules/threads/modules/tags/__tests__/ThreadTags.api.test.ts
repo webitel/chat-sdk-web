@@ -32,9 +32,19 @@ describe('thread snooze', () => {
 		const serviceConfig = testServiceConfig();
 		const remove = mockAxios(serviceConfig, 'delete');
 
-		await unsnooze(serviceConfig)('../../x#');
+		await unsnooze(serviceConfig)('a/b#');
 
-		expect(remove).toHaveBeenCalledWith('/v1/threads/..%2F..%2Fx%23/snooze');
+		expect(remove).toHaveBeenCalledWith('/v1/threads/a%2Fb%23/snooze');
+	});
+
+	it('does not send a threadId with a dot segment inside', async () => {
+		const serviceConfig = testServiceConfig();
+		const remove = mockAxios(serviceConfig, 'delete');
+
+		await expect(unsnooze(serviceConfig)('abc/../left')).rejects.toThrow(
+			'Invalid URL path segment',
+		);
+		expect(remove).not.toHaveBeenCalled();
 	});
 
 	it('does not send a tag named as a dot segment', async () => {

@@ -16,7 +16,10 @@ const KEPT_PCHAR = /%(24|26|2B|2C|3B|3D|3A|40)/gi;
  */
 const encodePathSegment = (value: string | number): string => {
 	const segment = String(value);
-	if (segment === '' || segment === '.' || segment === '..') {
+	const hasDotSegment = segment
+		.split(/[\\/]/)
+		.some((part) => part === '.' || part === '..');
+	if (segment === '' || hasDotSegment) {
 		throw new Error(`Invalid URL path segment: "${segment}"`);
 	}
 	return encodeURIComponent(segment).replace(KEPT_PCHAR, (escaped) =>
