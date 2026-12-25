@@ -532,10 +532,7 @@ describe('uploadFiles upload key', () => {
 		});
 
 		await expect(
-			getMessagesService(serviceConfig).uploadFiles(
-				key,
-				new File([], 'a.pdf'),
-			),
+			getMessagesService(serviceConfig).uploadFiles(key, new File([], 'a.pdf')),
 		).rejects.toThrow('Invalid URL path segment');
 		expect(post).not.toHaveBeenCalled();
 	});
