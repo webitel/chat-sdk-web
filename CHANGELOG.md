@@ -14,6 +14,20 @@
 - TEST entities without the token in `JSON.stringify`, through a Vue `reactive()` proxy, and with `__proto__` / method-named fields; `AxiosError` without the access header (static token and getter) and a retry from `error.config`; the `http://` / `ws://` warning
 - DOCS `docs/setup.md` "Data from the chat": rendering as text, checking attachment URLs, ids from routes, keeping the token out of logs, `https` / `wss`; linked from the README
 
+## [0.0.39] - 2026-12-24
+
+### New features
+
+- ADDED `members`, `channel` and `queue` on a thread preview (`ThreadPreview`), as last fetched: `undefined` until fetched; `channel` and `queue` are `null` when the server returned none (an internal thread). `THREAD_PREVIEW_FIELDS` adds `channel` and `queue`. See ADR 9
+
+### Fixes
+
+- FIX `createThreadPreviews` fetches a just created thread, so its preview gets its members, channel and queue without waiting for a reconnect
+
+### Internals
+
+- DOCS `docs/approaches.md` explains the three approaches and which guide serves which; the guides are translated into Ukrainian (`docs/uk`)
+
 ## [0.0.38] - 2026-12-22
 
 ### Fixes
