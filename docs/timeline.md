@@ -18,6 +18,7 @@ Why it is built this way:
 | --- | --- | --- |
 | [`createThreadTimeline`](#createthreadtimeline), [snapshot](#snapshot), [actions](#actions) | yes | only the `ChatMessage` fields in [snapshot](#snapshot) |
 | [Delivery and read status](#delivery-and-read-status) | yes | yes |
+| [Unread messages](#unread-messages) | yes | no |
 | [Can it be retried](#can-it-be-retried) | yes | no |
 | [Who wrote a message](#who-wrote-a-message) | yes | yes |
 | [Contact-centre rules](#contact-centre-rules-opt-in) | in an operator workspace | in an operator workspace |
@@ -58,6 +59,7 @@ safe for `===` checks and memoised rendering.
 | `hasOlder` | there may be history before the first message |
 | `loading` / `error` | a history page is loading / the last load failed |
 | `selfMemberId` | the caller's member id, when the `self` option matched a member |
+| `unreadFromId` / `unreadCount` | where a "New messages" divider goes, and how many messages are unread: [Unread messages](#unread-messages) |
 
 A `ChatMessage` is plain read-only data, the same shape whether it came from
 history or the socket:
@@ -212,6 +214,64 @@ caller's member id as `selfMemberId`.
 Why it is a function and not a field of the message:
 [ADR 8](adr/0008-delivery-status-derived-not-stored.md).
 
+### Unread messages
+
+An incoming message is one from another member: not the caller's (`isOwnMessage`,
+as `getMessageDelivery` tells `mine`), not a system notice, not a tombstone.
+
+It is unread when its `seq` is after the caller's read position: the newer of
+theirs in `readStates` and what this timeline sent with `markRead()`.
+
+- When `self` matched no member (the caller joined after the timeline was made),
+  only what this timeline sent counts, and own messages are told apart by
+  `self`'s contact.
+
+- Without `self`, or with neither position, the position is unknown: no divider,
+  `unreadCount` 0.
+
+  `GET /v1/threads/{id}` does not send `read_states` yet, so on open the position
+  is usually unknown until the first `markRead()`.
+
+What the snapshot gives you:
+
+- **`unreadCount`**: the incoming messages shown after the read position. For a
+  scroll-to-bottom badge.
+
+  It drops as soon as `markRead()` is called, before the server answers, and when
+  the caller reads elsewhere (`MessageStatus`).
+
+- **`unreadFromId`**: the first unread incoming message, where a "New messages"
+  divider goes. Once set it stays, through `markRead()` too, until
+  `dismissUnread()`.
+
+  It is set:
+
+  - by the first `load()`, when an incoming message is unread. When the read
+    position is older than the page, it fetches up to 3 older pages (one
+    `loading` throughout) to reach it; still not reached, the divider goes on the
+    oldest message shown;
+
+  - while the view is not at the bottom, by the first unread incoming message
+    that arrives or is already shown, a later `load()` (catch-up's reload after a
+    reconnect) included.
+
+What you tell the timeline:
+
+- **`setAtBottom(atBottom)`**: whether the newest messages are in view. Call
+  `setAtBottom(true)` once the view settles at the bottom, `false` when the user
+  scrolls up or the view goes.
+
+  It starts `false`: a timeline kept while its chat has no view on screen
+  (listed, minimised) sets the divider for what arrives meanwhile.
+
+  While at the bottom, arriving messages and what a reload shows count as seen
+  and never set the divider, not even after scrolling away.
+
+- **`dismissUnread()`**: clears `unreadFromId` (the user typed, left, or saw it).
+
+  It comes back only for messages that arrive later, never for those already
+  shown, a reload included.
+
 ### Can it be retried
 
 `canRetryMessage(message)` is `true` exactly when `timeline.retry` accepts the
@@ -333,7 +393,7 @@ const { status } = getMessageDelivery(
 
 | Method | What happens |
 | --- | --- |
-| `load()` | the newest page, replacing what is shown (unsent messages stay) |
+| `load()` | the newest page, replacing what is shown (unsent messages stay); older pages too when the first unread message is before it ([Unread messages](#unread-messages)) |
 | `loadOlder()` | the page before the oldest message; nothing when `hasOlder` is false |
 | `send(params, upload?)` | shown at once as `sending`, swapped for the server's message by `sendId`, or marked `failed`: by the time the promise rejects, the message is on screen as `failed`, so a UI may clear its draft. `replyToMessageId` makes it a reply, shown quoting the message on screen. `upload` (`{ onProgress?, onUploaded?, signal? }`) reports the files' progress and storage ids and aborts them; an aborted send is removed, not `failed` ([messages](messages.md#sending)). Once the files are uploaded, the message's `images[].id` / `documents[].id` are their storage ids |
 | `sendLocation(params)` / `sendContact(params)` | a location or a contact card, shown at once like `send` |
@@ -342,6 +402,7 @@ const { status } = getMessageDelivery(
 | `edit(id, body)` / `delete(id)` / `react(id, emoji)` | through the API; the result shows from the response, even if the socket never echoes the caller's own action. `react(id, '')` clears. `delete` is best-effort: a message the server skipped (not in `deletedIds`) stays, and the promise still resolves |
 | `answerInteractive(id, { buttonCode, callbackData? })` | presses a button of an interactive message; shown as its `interactiveAnswer` |
 | `markRead()` | reads the thread up to its newest message. Sends nothing when the caller's read position already has it (the thread's `readStates`, with `self`, or what this timeline sent, even if that request failed), so it is safe to call on every render or focus. A failed read is not sent again: the next newer message is |
+| `setAtBottom(atBottom)` / `dismissUnread()` | the view's position and the divider's dismissal: [Unread messages](#unread-messages) |
 | `catchUp(cursor?)` | `fetchUpdates` from the last cursor seen, merged in; a full reload when the server says `resync`, when there is no cursor yet, or when `fetchUpdates` fails. Runs by itself on `Resync` and after the socket reconnects |
 | `dispose()` | stops listening to the socket; later events change nothing. Revokes the object URLs of files still shown from this client's sends |
 

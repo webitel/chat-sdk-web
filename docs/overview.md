@@ -66,6 +66,7 @@ Find your need, then take the link in your approach's column.
 | edit, delete, react | [actions](timeline.md#actions) | [message methods](messages.md#edit-delete-react-read) | [service methods](messages.md#edit-delete-react-read) |
 | retry a failed message | [retry](timeline.md#can-it-be-retried) | [replies and retries](messages.md#replies-retries-files-already-uploaded) | [replies and retries](messages.md#replies-retries-files-already-uploaded) |
 | show ✓ / ✓✓ | [delivery status](timeline.md#delivery-and-read-status) | [delivery status](timeline.md#delivery-and-read-status) | — |
+| show a "New messages" divider or an unread badge in a chat | [unread messages](timeline.md#unread-messages) | your own logic | — |
 | tell whose message it is | [author](timeline.md#who-wrote-a-message) | [author](timeline.md#who-wrote-a-message) | — |
 | show "Ann joined" | [system messages](timeline.md#system-messages) | [system messages](timeline.md#system-messages) | — |
 | show "typing…" | [typing](timeline.md#typing) | [typing](messages.md#typing-and-reading-a-thread) | — |
