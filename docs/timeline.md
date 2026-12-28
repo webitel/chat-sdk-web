@@ -505,7 +505,7 @@ previews.seed(items); // and every next page
 
 previews.subscribe(() => renderList(previews.getSnapshot()));
 // rows in order: previews.getSnapshot().order → thread ids, newest message first
-// a row: previews.getThread(id) → { lastMessage, unreadCount, updatedAt }
+// an item: previews.getThread(id) → { lastMessage, unreadCount, updatedAt, members, channel, queue }
 // tab badges: previews.getSnapshot().counters
 ```
 
@@ -513,22 +513,36 @@ What moves each row:
 
 | Change | Preview |
 | --- | --- |
-| a `fetchThreads` page, `seed(threads)` | starts (or resets) the row from the server: its last content message (`lastContentMsg`, else a non-system `lastMsg`), `unreadCount`, `updatedAt`; a newer live message stays |
+| a `fetchThreads` page, `seed(threads)` | starts (or resets) the row from the server: its last content message (`lastContentMsg`, else a non-system `lastMsg`), `unreadCount`, `updatedAt`, `members`, `channel`, `queue`; a newer live message stays |
 | `ThreadMessage` | the newest message; unread + 1 unless it is the caller's (`self`). A system one changes neither |
 | `MessageEdited` / `MessageDeleted` of the newest message | its body / `deleted` |
 | the caller read it here: a timeline given `previews`, or `applyRead(id, upToSeq?)` | unread 0 when the read covers the newest message; re-fetched otherwise |
 | the caller read it elsewhere: `MessageStatus` `read` from the caller | the event's `unreadCount` |
-| `ThreadCreated` / the caller's `MemberLeft` | added / removed |
+| `ThreadCreated` / the caller's `MemberLeft` | added, then fetched / removed |
 | reconnect, the tab visible again | every held thread re-fetched |
 
 Fetch seed pages with `fields: [...THREAD_PREVIEW_FIELDS]`, as the previews' own
 re-fetches do: the default answer has no `last_msg`.
+
+`members`, `channel` and `queue` say whose item it is and where it came from.
+
+They come from a fetched thread only: on a thread first heard of live or just
+created they are `undefined` until the previews fetch it.
+
+On a fetched thread `channel` and `queue` are `null` when the server returned
+none: an internal thread has no channel, and not every thread came through a
+queue.
+
+Seed threads fetched with `THREAD_PREVIEW_FIELDS` only: without these fields
+`null` would just mean they were not asked for.
 
 The rows follow the socket. Only what it cannot tell is re-fetched through
 `threadsService`, after changes settle (`refetchDelayMs`, 1 s):
 
 - a thread first heard of live: no event carries its unread count, so it is
   `undefined` until fetched;
+
+- a created thread: `ThreadCreated` carries no channel or queue;
 
 - a read up to the middle of a thread: how many are left after it is the
   server's count;

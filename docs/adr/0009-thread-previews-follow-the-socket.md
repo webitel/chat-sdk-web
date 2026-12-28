@@ -53,8 +53,18 @@ Option 3, `createThreadPreviews`.
   socket moves it: a message moves the row and counts unread unless it is
   the caller's; an edit or deletion of the newest message shows; the
   caller's read clears it.
+- **A preview holds all an item shows**: the thread's `members`, `channel` and
+  `queue` too, as last fetched. The previews fetch some threads themselves
+  (first heard of live, just created, after a reconnect), and the app does not
+  see those answers, so its own copy of them would miss some. For the same
+  reason the app does not add these fields to its own requests: the previews'
+  re-fetches would not ask for them.
+  A `channel` or `queue` the server did not return is `null`: `undefined`
+  means "not fetched yet", and an item waiting for it would wait forever on an
+  internal thread.
 - **Re-fetch only what no event carries**, debounced (`refetchDelayMs`):
   - the unread count of a thread first heard of from a live message;
+  - the channel and queue of a created thread;
   - what is left after a read up to the middle of a thread;
   - every held thread after a reconnect or a return to the tab, for the
     events missed meanwhile;
