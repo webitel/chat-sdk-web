@@ -5,10 +5,12 @@
 ### New features
 
 - ADDED `clientId` in `createServiceConfig` and `createSocketConfig`: REST sends it as `X-Webitel-Client`, the socket with the token in its first frame. The gateway accepts a token from the app's own identity provider (a customer's JWT) only with it; a guest's token takes it too
+- ADDED `headers` in `createServiceConfig`: the app's own headers for every REST request, an object or a getter read on each one
+- ADDED the `ChatsSocketClientEventPayloadMap` type to the exports: the payload of each `ChatsSocketMessage`
 
 ### Internals
 
-- TEST the client id on every REST request and in the socket's first frame on each connect attempt, none when it is empty, and both configs keep it
+- TEST the client id on every REST request and in the socket's first frame on each connect attempt, none when it is empty, and both configs keep it; `headers` as an object and as a getter
 
 ## [0.0.38] - 2026-12-22
 

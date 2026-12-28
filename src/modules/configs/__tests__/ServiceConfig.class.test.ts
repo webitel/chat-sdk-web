@@ -27,33 +27,70 @@ describe('createServiceConfig', () => {
 		).toBeUndefined();
 	});
 
-	it('sends clientId as X-Webitel-Client on every request', () => {
+	const sentHeaders = async (cfg: ReturnType<typeof createServiceConfig>) => {
+		const { config } = await cfg.axiosInstance.post('/v1/any', null, {
+			adapter: async (request) => ({
+				data: null,
+				status: 200,
+				statusText: 'OK',
+				headers: {},
+				config: request,
+			}),
+		});
+		return config.headers;
+	};
+
+	it('sends clientId as X-Webitel-Client', async () => {
 		const cfg = createServiceConfig({
 			baseUrl: 'https://api.example',
 			accessToken: () => 'customer-jwt',
 			clientId: 'app-client',
 		});
 
+		const headers = await sentHeaders(cfg);
+
 		expect(cfg.clientId).toBe('app-client');
-		expect(cfg.axiosInstance.defaults.headers.common['X-Webitel-Client']).toBe(
-			'app-client',
-		);
+		expect(headers.get('X-Webitel-Client')).toBe('app-client');
+		expect(headers.get('X-Webitel-Access')).toBe('customer-jwt');
 	});
 
 	it.each([
 		undefined,
 		'',
-	])('sends no X-Webitel-Client for clientId %o', (clientId) => {
+	])('sends no X-Webitel-Client for clientId %o', async (clientId) => {
 		const cfg = createServiceConfig({
 			baseUrl: 'https://api.example',
 			accessToken: 'static-token',
-			...(clientId !== undefined && {
-				clientId,
+			clientId,
+		});
+
+		expect((await sentHeaders(cfg)).has('X-Webitel-Client')).toBe(false);
+	});
+
+	it("sends the app's headers, reading a getter on each request", async () => {
+		const fixed = createServiceConfig({
+			baseUrl: 'https://api.example',
+			accessToken: 'static-token',
+			headers: {
+				'X-App': 'widget',
+			},
+		});
+		let device = 'device-1';
+		const dynamic = createServiceConfig({
+			baseUrl: 'https://api.example',
+			accessToken: 'static-token',
+			headers: () => ({
+				'X-Webitel-Device': device,
 			}),
 		});
 
-		expect(
-			cfg.axiosInstance.defaults.headers.common['X-Webitel-Client'],
-		).toBeUndefined();
+		expect((await sentHeaders(fixed)).get('X-App')).toBe('widget');
+		expect((await sentHeaders(dynamic)).get('X-Webitel-Device')).toBe(
+			'device-1',
+		);
+		device = 'device-2';
+		expect((await sentHeaders(dynamic)).get('X-Webitel-Device')).toBe(
+			'device-2',
+		);
 	});
 });

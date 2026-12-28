@@ -68,6 +68,17 @@ const socketConfig = createSocketConfig({
 });
 ```
 
+Власні заголовки передавайте в `headers`: об'єктом або гетером, який читається на
+кожному запиті:
+
+```ts
+createServiceConfig({
+	baseUrl: 'https://your-host/api',
+	accessToken: () => auth.token,
+	headers: () => ({ 'X-Webitel-Device': getDeviceId() }),
+});
+```
+
 `serviceConfig` має власний екземпляр axios, `serviceConfig.axiosInstance`;
 додавайте до нього інтерсептори для наскрізних завдань, як-от логування чи
 обробка `401`:
