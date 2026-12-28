@@ -68,6 +68,16 @@ const socketConfig = createSocketConfig({
 });
 ```
 
+Your own headers go in `headers`, an object or a getter read on every request:
+
+```ts
+createServiceConfig({
+	baseUrl: 'https://your-host/api',
+	accessToken: () => auth.token,
+	headers: () => ({ 'X-Webitel-Device': getDeviceId() }),
+});
+```
+
 `serviceConfig` owns an axios instance, `serviceConfig.axiosInstance`; add
 interceptors to it for cross-cutting concerns such as logging or handling `401`:
 

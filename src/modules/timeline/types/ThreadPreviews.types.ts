@@ -8,7 +8,7 @@ import type {
 import type { ThreadTimelineSelf } from '../createThreadTimeline';
 import type { ChatMessage } from './ChatMessage.types';
 
-/** One thread's row in a thread list: what changed last, and what is unread. */
+/** One thread's item in a thread list: whose it is, what changed last, and what is unread. */
 export interface ThreadPreview {
 	readonly threadId: string;
 	/** the newest message, as the timeline shows it; `deleted` once deleted */
@@ -21,6 +21,19 @@ export interface ThreadPreview {
 	readonly unreadCount?: number;
 	/** Unix ms of the thread's newest change: a message, or the thread itself */
 	readonly updatedAt?: number;
+	/** who is in the thread, as last fetched; `undefined` until it is */
+	readonly members?: IThread['members'];
+	/**
+	 * The gateway or application the thread came through, as last fetched:
+	 * `null` when the server returned none (an internal thread), `undefined`
+	 * until fetched.
+	 */
+	readonly channel?: IThread['channel'] | null;
+	/**
+	 * The call-center queue the thread came through, as last fetched: `null`
+	 * when the server returned none, `undefined` until fetched.
+	 */
+	readonly queue?: IThread['queue'] | null;
 }
 
 /** Orders two previews, as `Array.prototype.sort` does: negative puts `a` first. */

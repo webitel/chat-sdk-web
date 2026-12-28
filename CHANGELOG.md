@@ -5,6 +5,8 @@
 ### New features
 
 - ADDED `clientId` in `createServiceConfig` and `createSocketConfig`: REST sends it as `X-Webitel-Client`, the socket with the token in its first frame. The gateway accepts a token from the app's own identity provider (a customer's JWT) only with it; a guest's token takes it too
+- ADDED `headers` in `createServiceConfig`: the app's own headers for every REST request, an object or a getter read on each one
+- ADDED the `ChatsSocketClientEventPayloadMap` type to the exports: the payload of each `ChatsSocketMessage`
 - ADDED `originThreadId` on a `ChatMessage`: set on a history message of an earlier thread merged into this one (a guest's chat joined to the customer's on login), from the server's `origin_thread_id`. The message's `seq` counts in that thread
 
 ### Fixes
@@ -13,9 +15,23 @@
 
 ### Internals
 
-- TEST the client id on every REST request and in the socket's first frame on each connect attempt, none when it is empty, and both configs keep it
+- TEST the client id on every REST request and in the socket's first frame on each connect attempt, none when it is empty, and both configs keep it; `headers` as an object and as a getter
 - TEST merged threads' messages keep their `originThreadId` on conversion and through catch-up, are kept in history, page older from their cursor, get no delivery positions, are skipped by `ack` and `markRead` (which go up to the highest own `seq`, whatever the `id` order) and by thread previews, and can't be edited, deleted, reacted to or answered; messages are ordered by id
 - CHORE `@webitel/api-services` ^26.12.47: its message models have `originThreadId`
+
+## [0.0.39] - 2026-12-24
+
+### New features
+
+- ADDED `members`, `channel` and `queue` on a thread preview (`ThreadPreview`), as last fetched: `undefined` until fetched; `channel` and `queue` are `null` when the server returned none (an internal thread). `THREAD_PREVIEW_FIELDS` adds `channel` and `queue`. See ADR 9
+
+### Fixes
+
+- FIX `createThreadPreviews` fetches a just created thread, so its preview gets its members, channel and queue without waiting for a reconnect
+
+### Internals
+
+- DOCS `docs/approaches.md` explains the three approaches and which guide serves which; the guides are translated into Ukrainian (`docs/uk`)
 
 ## [0.0.38] - 2026-12-22
 
