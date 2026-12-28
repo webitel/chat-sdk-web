@@ -168,7 +168,7 @@ export {
 	CONTACT_CENTRE_CONTACT_TYPE, // contact.type of a Webitel user (unconfirmed by BE, WS-218)
 	canRetryMessage, // whether timeline.retry accepts a message: failed, of a type the timeline sends
 	compareByLastMessage, // thread previews' default order: newest message first
-	createThreadPreviews, // each thread's newest message and unread count, for a thread list
+	createThreadPreviews, // each thread's members, channel, queue, newest message and unread count, for a thread list
 	createThreadTimeline, // one thread's messages kept up to date (ADR 6)
 	createThreadTyping, // who is typing in a thread, and a throttled notifyTyping
 	createTimelineState,

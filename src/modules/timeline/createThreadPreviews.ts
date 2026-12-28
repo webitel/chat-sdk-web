@@ -51,7 +51,7 @@ const REFETCH_PAGE = 100;
  * the caller's reads (`applyRead`, a timeline given `previews`, or
  * `MessageStatus` `read` from the caller on another device) bring it down.
  * Only what the socket cannot tell is re-fetched, debounced, through
- * `threadsService`: a thread first heard of live, a read up to the middle,
+ * `threadsService`: a thread first heard of live or just created, a read up to the middle,
  * what was missed while disconnected, and the counters when a thread's
  * unread state may have changed them.
  */
@@ -268,7 +268,10 @@ export function createThreadPreviews({
 		else applyRead(threadId, upToSeq);
 	};
 
-	/** the socket's thread is not a fetched one: no newest message, no unread count */
+	/**
+	 * The socket's thread is not a fetched one: no channel, no queue, members
+	 * as socket peers. It is fetched for them.
+	 */
 	const onThreadCreated = (thread: ISocketThread) => {
 		if (!thread.id) return;
 		if (self) {
@@ -281,6 +284,9 @@ export function createThreadPreviews({
 			next,
 		]);
 		refetch({
+			ids: [
+				thread.id,
+			],
 			counters: true,
 		});
 	};
