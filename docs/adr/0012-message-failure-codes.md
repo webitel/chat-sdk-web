@@ -4,7 +4,8 @@ Date: 2026-12-15
 
 ## Status
 
-Accepted.
+Accepted. Amended on 2026-12-28: two SDK codes for the files it uploads
+(see [Amendment](#amendment-2026-12-28-the-sdks-upload-codes)).
 
 ## Context
 
@@ -63,3 +64,42 @@ text for logs and tooltips.
 - A file refused by the server (422) and a generic rejection share
   `send_failed`; only `message` tells them apart, for a human.
 - A message that failed for several members shows one reason, not a list.
+
+## Amendment (2026-12-28): the SDK's upload codes
+
+### Context
+
+A send with files uploads them first (the IM media endpoint, or storage),
+then sends the message. Both throw HTTP errors, and the codes above can't
+tell them apart: a 403 of the antivirus and a 403 of a closed thread were
+both `send_failed`, so a UI guessed by HTTP status and told the guest their
+file was blocked when it was the thread.
+
+The backend has no separate codes for this: the storage refuses with 422
+(the domain's file policy: type or size, one id `api.file_rejected` for
+both) or 403 (the antivirus, or its rights), and the IM gateway passes these
+on. Which step failed is known only to the SDK.
+
+### Decision
+
+- A failed upload rejects with a `MessageUploadError`, the upload's own error
+  in its `cause`. An aborted upload rejects as it is.
+- Two codes, the SDK's own, join the list:
+  - `file_rejected`: the server refused a file. An upload answered 422 or
+    403, or a send answered 422 `api.file_rejected`; the server's `detail` as
+    `message`;
+  - `upload_failed`: an upload that failed otherwise (the network, a server
+    error, a lost upload session): a retry may work.
+- 413 or `api.file_too_large` stays `file_too_large` at either step.
+- Anything else of the send itself stays `send_failed`.
+
+### Consequences
+
+- A UI tells a refused file, a file that did not upload and a message that
+  was not sent apart by `code` alone, as the rest of this ADR intends.
+- The list is no longer only the backend's: these two codes never come in
+  `failures[]` or `MessageStatus`.
+- The antivirus and the storage's rights share `file_rejected`: only the
+  server's text tells them apart, for a human.
+- An app that branched on `send_failed` for a refused file (422) gets
+  `file_rejected` now.

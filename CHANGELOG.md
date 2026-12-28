@@ -1,5 +1,20 @@
 # `@webitel/chat-web-sdk` Changelog
 
+## [Unreleased]
+
+### New features
+
+- ADDED `ChatMessageFailureCode.FileRejected` (`file_rejected`) and `UploadFailed` (`upload_failed`), the SDK's own codes for the files it uploads before a send: a refused file (an upload answered 422 or 403, or a send answered 422 `api.file_rejected`) and a file that did not upload (the network, a server error). See ADR 12
+- ADDED `MessageUploadError`: a send with files that failed while uploading them rejects with it, the upload's own error in its `cause`
+
+### Breaking changes
+
+- CHANGED a send refused with 422 `api.file_rejected` fails with `file_rejected`, no longer `send_failed`; a send with files that failed in the upload rejects with a `MessageUploadError` instead of the upload's error
+
+### Internals
+
+- TEST failure codes by the step that failed: upload (`file_too_large`, `file_rejected`, `upload_failed`) and send; an aborted upload and a refused send are not wrapped
+
 ## [0.0.39] - 2026-12-24
 
 ### New features

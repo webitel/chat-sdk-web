@@ -147,7 +147,8 @@ It also carries what the timeline maintains:
   ([ADR 12](adr/0012-message-failure-codes.md)).
 
   Compare with the `ChatMessageFailureCode` enum, whose values are the backend's
-  codes:
+  codes, and two of the SDK's own for the files it uploads before a send
+  (`file_rejected`, `upload_failed`):
 
   | `ChatMessageFailureCode` | `code` | When |
   | --- | --- | --- |
@@ -156,7 +157,9 @@ It also carries what the timeline maintains:
   | `UnsupportedMedia` | `unsupported_media` | the channel does not accept this content or file type |
   | `RecipientUnavailable` | `recipient_unavailable` | the recipient blocked the bot, left, or is unreachable |
   | `ChannelUnavailable` | `channel_unavailable` | the channel could not be reached |
-  | `SendFailed` | `send_failed` | any other rejection, an unknown code, a send the server refused (422 `api.file_rejected`, with its text in `message`), or one that never reached it |
+  | `FileRejected` | `file_rejected` | the server refused a file: its type or size (the domain's file policy, HTTP 422), the antivirus or the storage's rights (HTTP 403 on the upload); its text in `message`. Set by the SDK |
+  | `UploadFailed` | `upload_failed` | a file did not upload (the network, a server error): a retry may work. Set by the SDK |
+  | `SendFailed` | `send_failed` | any other rejection, an unknown code, or a send that never reached the server |
 
   ```ts
   if (message.failure?.code === ChatMessageFailureCode.FileTooLarge) { … }

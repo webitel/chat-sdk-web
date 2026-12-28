@@ -2,6 +2,7 @@ import { AxiosError, AxiosHeaders } from 'axios';
 import { describe, expect, it } from 'vitest';
 
 import { createMessage } from '../../messages/classes/Message.class';
+import { MessageUploadError } from '../../messages/classes/MessageUploadError.class';
 import type { MessageModel } from '../../messages/types/Message.types';
 import { testServiceConfig } from '../../shared/__tests__/helpers/restTestUtils';
 import { ChatsSocketMessage } from '../../socket/enums/ChatsSocketMessage.enum';
@@ -103,8 +104,14 @@ describe('toMessageFailure', () => {
 		'send_failed',
 	];
 
-	it("has the backend's codes as the enum's values", () => {
-		expect(Object.values(ChatMessageFailureCode)).toEqual(backendCodes);
+	it("has the backend's codes and the SDK's two upload codes as the enum's values", () => {
+		expect(Object.values(ChatMessageFailureCode).sort()).toEqual(
+			[
+				...backendCodes,
+				'file_rejected',
+				'upload_failed',
+			].sort(),
+		);
 	});
 
 	it.each(
@@ -181,7 +188,7 @@ describe('toSendFailure', () => {
 		});
 	});
 
-	it('reads HTTP 422 api.file_rejected as send_failed with the server text', () => {
+	it('reads HTTP 422 api.file_rejected as file_rejected with the server text', () => {
 		expect(
 			toSendFailure(
 				httpError({
@@ -193,7 +200,7 @@ describe('toSendFailure', () => {
 				}),
 			),
 		).toEqual({
-			code: 'send_failed',
+			code: 'file_rejected',
 			message: 'executable files are not allowed',
 		});
 		for (const detail of [
@@ -214,7 +221,7 @@ describe('toSendFailure', () => {
 					}),
 				),
 			).toEqual({
-				code: 'send_failed',
+				code: 'file_rejected',
 			});
 		}
 	});
@@ -245,6 +252,86 @@ describe('toSendFailure', () => {
 				code: 'send_failed',
 			});
 		}
+	});
+});
+
+describe('toSendFailure of files that did not upload', () => {
+	const uploadFailed = (cause: unknown) =>
+		toSendFailure(new MessageUploadError(cause));
+
+	it('reads 413 or api.file_too_large as file_too_large', () => {
+		expect(
+			uploadFailed(
+				httpError({
+					status: 413,
+				}),
+			),
+		).toEqual({
+			code: 'file_too_large',
+		});
+	});
+
+	it('reads 422 and 403 as file_rejected, with the server text', () => {
+		expect(
+			uploadFailed(
+				httpError({
+					status: 422,
+					data: {
+						id: 'api.file_rejected',
+						detail: 'File is not allowed by the domain policy',
+					},
+				}),
+			),
+		).toEqual({
+			code: 'file_rejected',
+			message: 'File is not allowed by the domain policy',
+		});
+		expect(
+			uploadFailed(
+				httpError({
+					status: 403,
+					data: {
+						id: 'api.forbidden',
+						detail: 'File is blocked by the antivirus check',
+					},
+				}),
+			),
+		).toEqual({
+			code: 'file_rejected',
+			message: 'File is blocked by the antivirus check',
+		});
+	});
+
+	it('reads anything else as upload_failed', () => {
+		for (const cause of [
+			httpError({
+				status: 500,
+				data: {
+					id: 'api.upload_not_stored',
+				},
+			}),
+			httpError({
+				status: 409,
+			}),
+			new AxiosError('Network Error', AxiosError.ERR_NETWORK),
+			new Error('No uploadId for a.pdf'),
+		]) {
+			expect(uploadFailed(cause)).toEqual({
+				code: 'upload_failed',
+			});
+		}
+	});
+
+	it('keeps a 403 of the send itself, its files uploaded, as send_failed', () => {
+		expect(
+			toSendFailure(
+				httpError({
+					status: 403,
+				}),
+			),
+		).toEqual({
+			code: 'send_failed',
+		});
 	});
 });
 

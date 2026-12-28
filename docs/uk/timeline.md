@@ -148,7 +148,9 @@ timeline.dispose();
   Код, якого SDK не знає, читається як `send_failed`
   ([ADR 12](../adr/0012-message-failure-codes.md)).
 
-  Порівнюйте з enum `ChatMessageFailureCode`, значення якого — коди бекенда:
+  Порівнюйте з enum `ChatMessageFailureCode`, значення якого — коди бекенда і
+  два власні коди SDK для файлів, які він завантажує перед надсиланням
+  (`file_rejected`, `upload_failed`):
 
   | `ChatMessageFailureCode` | `code` | Коли |
   | --- | --- | --- |
@@ -157,7 +159,9 @@ timeline.dispose();
   | `UnsupportedMedia` | `unsupported_media` | канал не приймає такий вміст або тип файлу |
   | `RecipientUnavailable` | `recipient_unavailable` | одержувач заблокував бота, вийшов або недосяжний |
   | `ChannelUnavailable` | `channel_unavailable` | не вдалося зв'язатися з каналом |
-  | `SendFailed` | `send_failed` | будь-яке інше відхилення, невідомий код, надсилання, в якому сервер відмовив (422 `api.file_rejected`, його текст у `message`), або те, що до сервера не дійшло |
+  | `FileRejected` | `file_rejected` | сервер не прийняв файл: тип або розмір (політика файлів домену, HTTP 422), антивірус або права сховища (HTTP 403 на завантаженні); його текст у `message`. Ставить SDK |
+  | `UploadFailed` | `upload_failed` | файл не завантажився (мережа, помилка сервера): повтор може допомогти. Ставить SDK |
+  | `SendFailed` | `send_failed` | будь-яке інше відхилення, невідомий код або надсилання, яке до сервера не дійшло |
 
   ```ts
   if (message.failure?.code === ChatMessageFailureCode.FileTooLarge) { … }

@@ -1,5 +1,6 @@
 import { AxiosError, AxiosHeaders, CanceledError } from 'axios';
 import { describe, expect, it, vi } from 'vitest';
+import { MessageUploadError } from '../../messages/classes/MessageUploadError.class';
 
 import { MessageAttachmentType } from '../../messages/enums/MessageAttachmentType.enum';
 import type {
@@ -487,6 +488,22 @@ describe('createThreadTimeline', () => {
 		expect(confirmed.id).toBe('m-server');
 		expect(confirmed.status).toBe('sent');
 		expect('failure' in confirmed).toBe(false);
+	});
+
+	it('tells files that did not upload from a refused send', async () => {
+		const { timeline, sendMessage } = setup();
+		sendMessage.mockRejectedValueOnce(
+			new MessageUploadError(new Error('storage down')),
+		);
+		await expect(
+			timeline.send({
+				body: 'hi',
+			}),
+		).rejects.toBeInstanceOf(MessageUploadError);
+
+		expect(timeline.getSnapshot().messages[0].failure).toEqual({
+			code: 'upload_failed',
+		});
 	});
 
 	it('discards a rejected send with its failure', async () => {

@@ -2,9 +2,13 @@ import castArray from 'lodash/castArray';
 
 import type { ServiceConfig } from '../../configs';
 import { getMessagesService } from '../api/Messages.api';
+import { MessageUploadError } from '../classes/MessageUploadError.class';
 import type {
+	MessageMediaUploadedFile,
 	MessageSendDocumentParams,
 	MessageSendDocumentRawResponse,
+	MessageStorageUploadedFile,
+	MessageUploadedFile,
 	MessageUploadOptions,
 } from '../types/Message.types';
 import { resolveUploadKey } from './resolveUploadKey';
@@ -15,6 +19,42 @@ const throwIfAborted = (signal: AbortSignal | undefined) => {
 		throw signal.reason ?? new DOMException('Aborted', 'AbortError');
 	}
 };
+
+/**
+ * Runs the upload of a send's files. A failure is a `MessageUploadError`, so
+ * it can be told from a failure of the send; an abort stays as it is.
+ */
+const uploading = async <T>(
+	signal: AbortSignal | undefined,
+	upload: () => Promise<T>,
+): Promise<T> => {
+	try {
+		return await upload();
+	} catch (err) {
+		if (signal?.aborted) throw err;
+		throw new MessageUploadError(err);
+	}
+};
+
+/** a file uploaded to the IM media endpoint, as the send takes it */
+const fromMediaFile = (
+	file: MessageMediaUploadedFile,
+): MessageUploadedFile => ({
+	fileName: file.name,
+	id: file.fileId,
+	mimeType: file.mimeType,
+	sizeBytes: `${file.size}`,
+});
+
+/** a file uploaded to storage, as the send takes it */
+const fromStorageFile = (
+	file: MessageStorageUploadedFile,
+): MessageUploadedFile => ({
+	fileName: file.name,
+	id: `${file.id}`,
+	mimeType: file.mime,
+	sizeBytes: `${file.size}`,
+});
 
 const sendDocumentMessage = async (
 	config: ServiceConfig,
@@ -62,31 +102,30 @@ const sendDocumentMessage = async (
 	}
 
 	// the IM media endpoint when configured (takes a guest's token), else storage
-	const uploadedDocuments = config.mediaUrl
-		? (
-				await messagesService.uploadMediaFiles(
-					config.mediaUrl,
-					filesArr,
-					...uploadOptions,
-				)
-			).map((file) => ({
-				fileName: file.name,
-				id: file.fileId,
-				mimeType: file.mimeType,
-				sizeBytes: `${file.size}`,
-			}))
-		: (
-				await messagesService.uploadFiles(
-					resolveUploadKey(rest.to),
-					filesArr,
-					...uploadOptions,
-				)
-			).map((file) => ({
-				fileName: file.name,
-				id: `${file.id}`,
-				mimeType: file.mime,
-				sizeBytes: `${file.size}`,
-			}));
+	const { mediaUrl } = config;
+	let upload: () => Promise<MessageUploadedFile[]>;
+	if (mediaUrl) {
+		upload = async () => {
+			const uploaded = await messagesService.uploadMediaFiles(
+				mediaUrl,
+				filesArr,
+				...uploadOptions,
+			);
+			return uploaded.map(fromMediaFile);
+		};
+	} else {
+		// resolved before the upload: a send with no key is the caller's mistake
+		const uploadKey = resolveUploadKey(rest.to);
+		upload = async () => {
+			const uploaded = await messagesService.uploadFiles(
+				uploadKey,
+				filesArr,
+				...uploadOptions,
+			);
+			return uploaded.map(fromStorageFile);
+		};
+	}
+	const uploadedDocuments = await uploading(signal, upload);
 
 	// the caller keeps the ids to send the same files again by reference; a
 	// callback that throws must not fail a send whose files are uploaded

@@ -95,6 +95,10 @@ await thread.sendMessage({
 
   Not called for files sent by reference.
 
+- **A failed upload** rejects with a `MessageUploadError`, the upload's own
+  error in its `cause`, so it can be told from a send that failed once its
+  files were uploaded. An aborted upload rejects as it is.
+
 - Sends without files ignore `onProgress`, `signal` and `onUploaded`.
 
 - The [timeline](timeline.md) takes `onProgress` and `signal` as
