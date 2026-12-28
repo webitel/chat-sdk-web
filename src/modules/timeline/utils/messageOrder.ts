@@ -6,8 +6,10 @@ import type { ChatMessage } from '../types/ChatMessage.types';
 const positionOf = ({ seq, failedAfterSeq }: ChatMessage) =>
 	seq ?? failedAfterSeq ?? Number.POSITIVE_INFINITY;
 
-const byId = (a: ChatMessage, b: ChatMessage) =>
-	a.id < b.id ? -1 : Number(a.id > b.id);
+const byId = (a: ChatMessage, b: ChatMessage) => {
+	if (a.id === b.id) return 0;
+	return a.id < b.id ? -1 : 1;
+};
 
 /** Unsent messages: a failed one by the `seq` it failed after, ones on their way last. */
 const byPosition = (a: ChatMessage, b: ChatMessage) =>
@@ -19,29 +21,23 @@ const byPosition = (a: ChatMessage, b: ChatMessage) =>
  * own. A failed message stays where it failed.
  */
 export const sortMessages = (messages: readonly ChatMessage[]) => {
-	const sent = messages.filter(({ seq }) => seq !== undefined).sort(byId);
+	const shown = messages.filter(({ seq }) => seq !== undefined).sort(byId);
 	const unsent = messages
 		.filter(({ seq }) => seq === undefined)
 		.sort(byPosition);
 
-	const shown: ChatMessage[] = [];
-	let nextUnsent = 0;
-	for (const message of sent) {
-		if (!message.originThreadId) {
-			while (
-				nextUnsent < unsent.length &&
-				positionOf(unsent[nextUnsent]) < positionOf(message)
-			) {
-				shown.push(unsent[nextUnsent]);
-				nextUnsent += 1;
-			}
+	for (const message of unsent) {
+		const nextIndex = shown.findIndex(
+			(other) =>
+				!other.originThreadId && positionOf(other) > positionOf(message),
+		);
+		if (nextIndex === -1) {
+			shown.push(message);
+		} else {
+			shown.splice(nextIndex, 0, message);
 		}
-		shown.push(message);
 	}
-	return [
-		...shown,
-		...unsent.slice(nextUnsent),
-	];
+	return shown;
 };
 
 /**

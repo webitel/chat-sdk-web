@@ -60,10 +60,9 @@ export function toThreadPreview(
 	const live = known?.lastMessage;
 	const liveSeq = ownSeq(live);
 	const fetchedSeq = ownSeq(fetched);
-	const lastMessage =
-		liveSeq !== undefined && (fetchedSeq === undefined || liveSeq > fetchedSeq)
-			? live
-			: fetched;
+	const isLiveNewer =
+		liveSeq !== undefined && (fetchedSeq === undefined || liveSeq > fetchedSeq);
+	const lastMessage = isLiveNewer ? live : fetched;
 	return {
 		threadId: thread.id,
 		lastMessage,
