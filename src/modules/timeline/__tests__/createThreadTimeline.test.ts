@@ -992,7 +992,7 @@ describe('createThreadTimeline', () => {
 	const mergedMessage = (id: string, seq: number) =>
 		({
 			...restMessage(id, seq),
-			threadId: 't-0',
+			originThreadId: 't-0',
 		}) as MessageModel;
 
 	it("shows a merged thread's history by id, but acks and reads only this thread's", async () => {
@@ -1010,13 +1010,38 @@ describe('createThreadTimeline', () => {
 			'b-old-9',
 			'c-2',
 		]);
-		expect(timeline.getSnapshot().messages[1]?.fromMergedThread).toBe(true);
+		expect(timeline.getSnapshot().messages[1]?.originThreadId).toBe('t-0');
 		expect(socket.ack).toHaveBeenCalledWith({
 			threadId: 't-1',
 			seq: 2,
 		});
 		expect(markRead).toHaveBeenCalledWith({
 			id: 'c-2',
+		});
+	});
+
+	it("reads up to this thread's highest seq when id order differs from it", async () => {
+		// a burst: the message with seq 3 got the smaller id
+		const { timeline, socket, markRead } = setup([
+			restMessage('c-2', 2),
+			restMessage('b-3', 3),
+			mergedMessage('a-old-9', 9),
+		]);
+
+		await timeline.load();
+		await timeline.markRead();
+
+		expect(ids(timeline)).toEqual([
+			'a-old-9',
+			'b-3',
+			'c-2',
+		]);
+		expect(socket.ack).toHaveBeenCalledWith({
+			threadId: 't-1',
+			seq: 3,
+		});
+		expect(markRead).toHaveBeenCalledWith({
+			id: 'b-3',
 		});
 	});
 

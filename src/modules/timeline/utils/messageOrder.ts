@@ -4,43 +4,33 @@ import type { ChatMessage } from '../types/ChatMessage.types';
 const positionOf = ({ seq, failedAfterSeq }: ChatMessage) =>
 	seq ?? failedAfterSeq ?? Number.POSITIVE_INFINITY;
 
-/**
- * Oldest first by `seq`; a failed message right after the one it failed
- * after, messages on their way last. `createdAt` orders only unsent messages
- * among themselves: it is this client's clock, `seq` is the server's.
- */
-const compareMessages = (a: ChatMessage, b: ChatMessage) => {
-	const [positionA, positionB] = [
-		positionOf(a),
-		positionOf(b),
-	];
-	if (positionA !== positionB) return positionA - positionB;
-	if (a.seq !== undefined) return -1;
-	if (b.seq !== undefined) return 1;
-	return a.createdAt - b.createdAt;
-};
+const byId = (a: ChatMessage, b: ChatMessage) =>
+	a.id < b.id ? -1 : Number(a.id > b.id);
 
 /**
- * `messages` in the order they show: `compareMessages`. With a merged thread's
- * messages, the ones on the server go by `id` instead, as the server orders
- * that history: their `seq` counts in their own thread (ids are UUIDv7, so in
- * time order). A failed one still goes before the next message of this thread.
+ * Messages not on the server yet, in their order: a failed one by the `seq`
+ * it failed after, messages on their way last. `createdAt` orders them among
+ * themselves: it is this client's clock, `seq` is the server's.
+ */
+const byPosition = (a: ChatMessage, b: ChatMessage) =>
+	positionOf(a) - positionOf(b) || a.createdAt - b.createdAt;
+
+/**
+ * `messages` in the order they show. The ones on the server go by `id`, as the
+ * server orders history (ids are UUIDv7, so in time order): `seq` counts in a
+ * message's own thread, and threads merged into one each have their own. A
+ * failed message goes before the first of this thread's messages after the
+ * one it failed after; messages on their way last.
  */
 export const sortMessages = (messages: readonly ChatMessage[]) => {
-	const ordered = [
-		...messages,
-	].sort(compareMessages);
-	if (!messages.some(({ fromMergedThread }) => fromMergedThread)) {
-		return ordered;
-	}
-	const unsent = ordered.filter(({ seq }) => seq === undefined);
-	const sent = ordered
-		.filter(({ seq }) => seq !== undefined)
-		.sort((a, b) => (a.id < b.id ? -1 : Number(a.id > b.id)));
+	const sent = messages.filter(({ seq }) => seq !== undefined).sort(byId);
+	const unsent = messages
+		.filter(({ seq }) => seq === undefined)
+		.sort(byPosition);
 	const placed: ChatMessage[] = [];
 	for (const message of sent) {
 		while (
-			!message.fromMergedThread &&
+			!message.originThreadId &&
 			unsent.length &&
 			positionOf(unsent[0]) < positionOf(message)
 		) {
@@ -52,6 +42,16 @@ export const sortMessages = (messages: readonly ChatMessage[]) => {
 		...placed,
 		...unsent,
 	];
+};
+
+/** the highest `seq` of this thread's own messages, not of merged ones */
+export const newestOwnSeq = (messages: readonly ChatMessage[]) => {
+	let newest: number | undefined;
+	for (const { seq, originThreadId } of messages) {
+		if (seq === undefined || originThreadId) continue;
+		if (newest === undefined || seq > newest) newest = seq;
+	}
+	return newest;
 };
 
 /**
@@ -70,8 +70,6 @@ export const keepFailedPlace = ({
 	if (message.failedAfterSeq !== undefined) return message;
 	return {
 		...message,
-		failedAfterSeq: messages.findLast(
-			({ seq, fromMergedThread }) => seq !== undefined && !fromMergedThread,
-		)?.seq,
+		failedAfterSeq: newestOwnSeq(messages),
 	};
 };

@@ -212,12 +212,16 @@ const failedOf = (
 			}
 		: {};
 
+// the earlier thread a message was merged from; the thread's own messages have none
+const mergedFrom = (message: MessageModel, threadId: string) =>
+	message.originThreadId === (message.threadId || threadId)
+		? undefined
+		: message.originThreadId;
+
 const fromRest = (message: MessageModel, threadId: string): ChatMessage => ({
 	id: message.id,
 	threadId: message.threadId || threadId,
-	fromMergedThread:
-		(threadId && message.threadId && message.threadId !== threadId) ||
-		undefined,
+	originThreadId: mergedFrom(message, threadId),
 	seq: toNumber(message.seq),
 	type: withSystemType({
 		type: restMessageTypes[message.type ?? 0],
@@ -285,9 +289,7 @@ const fromRest = (message: MessageModel, threadId: string): ChatMessage => ({
 
 /**
  * A history (`IMessage`) or socket (`ISocketMessage`) message as one
- * `ChatMessage`. `threadId` is the thread shown: it fills in a message that
- * does not carry its own, and marks a history message of another thread as
- * `fromMergedThread`.
+ * `ChatMessage`. `threadId` fills in a message that does not carry its own.
  */
 export function toChatMessage(
 	message: IMessage | ISocketMessage | SocketMessageModel | MessageModel,

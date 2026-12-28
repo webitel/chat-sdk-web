@@ -5,16 +5,17 @@
 ### New features
 
 - ADDED `clientId` in `createServiceConfig` and `createSocketConfig`: REST sends it as `X-Webitel-Client`, the socket with the token in its first frame. The gateway accepts a token from the app's own identity provider (a customer's JWT) only with it; a guest's token takes it too
-- ADDED `fromMergedThread` on a `ChatMessage`: a history message of an earlier thread merged into this one (a guest's chat joined to the customer's on login). `toChatMessage(message, { threadId })` sets it for a message of another thread than `threadId`
+- ADDED `originThreadId` on a `ChatMessage`: set on a history message of an earlier thread merged into this one (a guest's chat joined to the customer's on login), from the server's `origin_thread_id`. The message's `seq` counts in that thread
 
 ### Fixes
 
-- FIX a thread's history shows the messages of the threads merged into it: they were dropped for their other `threadId`. With them, the messages are ordered by `id`, as the server orders that history, since their `seq` counts in their own thread. `ack`, `markRead` and `getMessageDelivery` skip them, and `edit`, `delete`, `react` and `answerInteractive` reject for them, as the API does. `applyHistoryPage` keeps every item of a page now, those of another thread too
+- FIX a thread's history with the messages of the threads merged into it: their `seq` counts in their own thread, so the messages are now ordered by `id`, as the server orders history, in every thread. `ack` and `markRead` go up to the highest `seq` of the thread's own messages, a failed message keeps its place after it, `getMessageDelivery` and thread previews leave merged messages' `seq` out, and `edit`, `delete`, `react` and `answerInteractive` reject for them, as the API does. `applyHistoryPage` keeps every item of a page now, those of another thread too
 
 ### Internals
 
 - TEST the client id on every REST request and in the socket's first frame on each connect attempt, none when it is empty, and both configs keep it
-- TEST merged threads' messages are marked on conversion, kept in history and ordered by id (by seq when nothing was merged), page older from their cursor, get no delivery positions, are skipped by `ack` and `markRead`, and can't be edited, deleted, reacted to or answered
+- TEST merged threads' messages keep their `originThreadId` on conversion and through catch-up, are kept in history, page older from their cursor, get no delivery positions, are skipped by `ack` and `markRead` (which go up to the highest own `seq`, whatever the `id` order) and by thread previews, and can't be edited, deleted, reacted to or answered; messages are ordered by id
+- CHORE `@webitel/api-services` ^26.12.47: its message models have `originThreadId`
 
 ## [0.0.38] - 2026-12-22
 

@@ -38,6 +38,13 @@ const toContentMessage = (
 };
 
 /**
+ * Where a message stands in the thread's own `seq` order: none for a message
+ * merged from an earlier thread, whose `seq` counts there.
+ */
+const ownSeq = (message: ChatMessage | undefined) =>
+	message?.originThreadId ? undefined : message?.seq;
+
+/**
  * A thread as the server returned it, as a preview. `known` is the preview
  * held so far: a live message newer than the fetch stays the newest.
  */
@@ -52,9 +59,10 @@ export function toThreadPreview(
 		thread.id,
 	);
 	const live = known?.lastMessage;
+	const liveSeq = ownSeq(live);
+	const fetchedSeq = ownSeq(fetched);
 	const lastMessage =
-		live?.seq !== undefined &&
-		(fetched?.seq === undefined || live.seq > fetched.seq)
+		liveSeq !== undefined && (fetchedSeq === undefined || liveSeq > fetchedSeq)
 			? live
 			: fetched;
 	return {
@@ -98,10 +106,11 @@ export function withLiveMessage(
 	mine: boolean,
 ): ThreadPreview | undefined {
 	const shown = preview?.lastMessage;
+	const shownSeq = ownSeq(shown);
 	if (
-		shown?.seq !== undefined &&
+		shownSeq !== undefined &&
 		message.seq !== undefined &&
-		message.seq <= shown.seq
+		message.seq <= shownSeq
 	) {
 		return undefined;
 	}
@@ -133,13 +142,14 @@ export function withLastMessageChange(
 /**
  * Whether a read up to `upToSeq` (all when omitted) covers the newest
  * message, so nothing is left unread. A read up to the middle leaves a
- * count only the server knows.
+ * count only the server knows; so does one when the newest message was merged
+ * from an earlier thread, since the thread's own newest `seq` is not known.
  */
 export const readsAll = (preview: ThreadPreview, upToSeq?: number) => {
+	if (upToSeq === undefined) return true;
+	if (preview.lastMessage?.originThreadId) return false;
 	const newestSeq = preview.lastMessage?.seq;
-	return (
-		upToSeq === undefined || newestSeq === undefined || upToSeq >= newestSeq
-	);
+	return newestSeq === undefined || upToSeq >= newestSeq;
 };
 
 /** Whether a change of unread count can change the counters' `unreadChats`. */

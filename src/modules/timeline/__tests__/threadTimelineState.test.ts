@@ -41,7 +41,7 @@ const ids = (state: { messages: readonly ChatMessage[] }) =>
 	state.messages.map(({ id }) => id);
 
 describe('history', () => {
-	it('orders a page by seq and records whether there is more', () => {
+	it('orders a page by id and records whether there is more', () => {
 		const state = applyHistoryPage(
 			createTimelineState('t-1'),
 			[
@@ -281,20 +281,19 @@ describe('history', () => {
 		]);
 	});
 
-	it('orders by seq when no thread was merged, whatever the ids', () => {
-		const state = withHistory(chat('a-2', 2), chat('b-1', 1));
+	it('orders by id, as the server does, not by seq', () => {
+		const state = withHistory(chat('b-1', 1), chat('a-2', 2));
 
 		expect(ids(state)).toEqual([
-			'b-1',
 			'a-2',
+			'b-1',
 		]);
 	});
 
 	it('keeps the messages of merged threads, and orders it all by id', () => {
 		const merged = (id: string, seq: number) =>
 			chat(id, seq, {
-				threadId: 't-0',
-				fromMergedThread: true,
+				originThreadId: 't-0',
 			});
 
 		const state = withHistory(
@@ -314,8 +313,7 @@ describe('history', () => {
 
 	it('keeps a failed message in its place among merged threads', () => {
 		const old = chat('01-old8', 8, {
-			threadId: 't-0',
-			fromMergedThread: true,
+			originThreadId: 't-0',
 		});
 		const sending = applyActionResult(withHistory(old, chat('02-m1', 1)), {
 			action: TimelineAction.Send,
@@ -343,10 +341,67 @@ describe('history', () => {
 		// this thread's seq, not the merged one's 8
 		expect(state.messages[2].failedAfterSeq).toBe(1);
 	});
+
+	it("holds a failed message after this thread's highest seq, not the last merged one", () => {
+		const sending = applyActionResult(
+			withHistory(
+				chat('01-m1', 1),
+				chat('02-old8', 8, {
+					originThreadId: 't-0',
+				}),
+			),
+			{
+				action: TimelineAction.Send,
+				message: pending('s-1', {
+					status: 'sending',
+				}) as ChatMessage & {
+					sendId: string;
+				},
+			},
+		);
+		const state = applyActionResult(sending, {
+			action: TimelineAction.SendFailed,
+			sendId: 's-1',
+		});
+
+		expect(state.messages.at(-1)).toMatchObject({
+			id: 's-1',
+			failedAfterSeq: 1,
+		});
+	});
+
+	it('keeps a message merged when catch-up sends it without its earlier thread', () => {
+		const state = applyUpdates(
+			withHistory(
+				chat('m-1', 1),
+				chat('m-old', 9, {
+					originThreadId: 't-0',
+				}),
+			),
+			{
+				threadId: 't-1',
+				messages: [
+					{
+						id: 'm-old',
+						threadId: 't-1',
+						body: 'edited',
+						type: 1,
+						seq: '9',
+						createdAt: '9000',
+					},
+				],
+			} as unknown as UpdatesThreadChanges,
+		);
+
+		expect(state.messages.find(({ id }) => id === 'm-old')).toMatchObject({
+			body: 'edited',
+			originThreadId: 't-0',
+		});
+	});
 });
 
 describe('socket events', () => {
-	it('adds a new message in seq order', () => {
+	it('adds a new message in id order', () => {
 		const state = applySocketEvent(
 			withHistory(chat('m-1', 1), chat('m-3', 3)),
 			{

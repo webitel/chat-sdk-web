@@ -23,6 +23,7 @@ import {
 	applyUpdates,
 	createTimelineState,
 } from './state/threadTimelineState';
+import type { ChatMessage } from './types/ChatMessage.types';
 import type { IThreadPreviews } from './types/ThreadPreviews.types';
 import type {
 	ThreadTimelineState,
@@ -285,20 +286,27 @@ export function createThreadTimeline({
 		};
 	};
 
-	// read and delivery positions count in this thread, so merged messages are skipped
-	const newestSent = () =>
-		[
-			...state.messages,
-		]
-			.reverse()
-			.find(
-				({ seq, fromMergedThread }) => seq !== undefined && !fromMergedThread,
-			);
+	/**
+	 * The thread's own message with the highest `seq`: read and delivery
+	 * positions count in this thread, so merged messages are skipped. Not the
+	 * last one shown: the list is in `id` order, which can differ from `seq`
+	 * order within a burst.
+	 */
+	const newestSent = () => {
+		let newest: ChatMessage | undefined;
+		for (const message of state.messages) {
+			if (message.seq === undefined || message.originThreadId) continue;
+			if (newest?.seq === undefined || message.seq > newest.seq) {
+				newest = message;
+			}
+		}
+		return newest;
+	};
 
 	// the API refuses these for a merged thread's message: say so before asking it
 	const refuseMerged = (messageId: string) => {
 		const message = state.messages.find(({ id }) => id === messageId);
-		if (message?.fromMergedThread) {
+		if (message?.originThreadId) {
 			throw new Error(
 				`Message ${messageId} is from a merged thread: it can't be changed`,
 			);

@@ -111,8 +111,7 @@ describe('getMessageDelivery', () => {
 					},
 				},
 				message({
-					threadId: 't-0',
-					fromMergedThread: true,
+					originThreadId: 't-0',
 				}),
 			),
 		).toEqual({

@@ -232,7 +232,7 @@ export function getMessageDelivery(
 	const { seq } = message;
 	const pending = pendingStatus(message);
 	// a merged thread's seq counts there, not against this thread's positions
-	if (pending || seq === undefined || message.fromMergedThread) {
+	if (pending || seq === undefined || message.originThreadId) {
 		return {
 			mine,
 			status: pending ?? 'sent',

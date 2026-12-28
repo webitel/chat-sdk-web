@@ -54,7 +54,7 @@ safe for `===` checks and memoised rendering.
 | Field | |
 | --- | --- |
 | `threadId` | the thread this state follows |
-| `messages` | `ChatMessage[]`, oldest first by `seq` (by `id` between merged threads, see [Merged threads](#merged-threads)); messages without a `seq` yet (sending, just sent) come last; one that failed without a `seq` stays where it failed (`failedAfterSeq`), newer messages below it |
+| `messages` | `ChatMessage[]`, oldest first by `id`, as the server orders history (ids are UUIDv7, so in time order; `seq` counts in a message's own thread, see [Merged threads](#merged-threads)); messages without a `seq` yet (sending, just sent) come last; one that failed without a `seq` stays where it failed (`failedAfterSeq`), newer messages below it |
 | `readStates` | members' `readUpToSeq` / `deliveredUpToSeq`, by member id: from the thread's `readStates` at once, then moved forward by `MessageStatus` and catch-up. A member's read position counts as delivered too |
 | `hasOlder` | there may be history before the first message |
 | `loading` / `error` | a history page is loading / the last load failed |
@@ -365,22 +365,25 @@ what was missed.
 
 When a guest logs in, the server merges the customer's earlier thread into the
 guest's one. The history of the thread then has the earlier thread's messages
-too, with that thread's `threadId`.
+too: the server sends them with this thread's `thread_id` and the earlier
+one's `origin_thread_id`.
 
-`toChatMessage(message, { threadId })` marks them `fromMergedThread`.
+`toChatMessage` keeps that as `originThreadId`: their `seq` counts in that
+thread.
 
-- **Order.** With them, all messages are ordered by `id`, as the server orders
-  that history: their `seq` counts in their own thread (ids are UUIDv7, so in
-  time order).
+- **Order.** Messages are ordered by `id`, so these fit between the thread's
+  own ones by time, whatever their `seq`.
 
 - **Read and delivery positions** are of this thread only: `ack` and `markRead`
-  skip them, and `getMessageDelivery` gives them `sent` with nobody.
+  skip them and go up to the highest `seq` of the thread's own messages, and
+  `getMessageDelivery` gives them `sent` with nobody. Thread previews don't
+  compare their `seq` with the thread's own either.
 
 - **Actions.** They can't be edited, deleted, reacted to or answered: the API
   refuses, and `edit`, `delete`, `react` and `answerInteractive` reject before
   asking it.
 
-  Hide those actions for a message `fromMergedThread`.
+  Hide those actions for a message with an `originThreadId`.
 
 - **Whose they are.** The caller's own earlier messages were sent by its member
   of the old thread, so they count as its own through `self` (the contact), not
