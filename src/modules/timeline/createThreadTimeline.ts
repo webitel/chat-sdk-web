@@ -23,7 +23,6 @@ import {
 	applyUpdates,
 	createTimelineState,
 } from './state/threadTimelineState';
-import type { ChatMessage } from './types/ChatMessage.types';
 import type { IThreadPreviews } from './types/ThreadPreviews.types';
 import type {
 	ThreadTimelineState,
@@ -31,6 +30,7 @@ import type {
 } from './types/ThreadTimelineState.types';
 import { findSelfMemberId } from './utils/findSelfMemberId';
 import { isUnsent } from './utils/isUnsent';
+import { newestOwnMessage } from './utils/messageOrder';
 import { createPendingObjectUrls } from './utils/pendingObjectUrls';
 import { toChatMessage } from './utils/toChatMessage';
 import { toSendFailure } from './utils/toMessageFailure';
@@ -286,23 +286,6 @@ export function createThreadTimeline({
 		};
 	};
 
-	/**
-	 * The thread's own message with the highest `seq`: read and delivery
-	 * positions count in this thread, so merged messages are skipped. Not the
-	 * last one shown: the list is in `id` order, which can differ from `seq`
-	 * order within a burst.
-	 */
-	const newestSent = () => {
-		let newest: ChatMessage | undefined;
-		for (const message of state.messages) {
-			if (message.seq === undefined || message.originThreadId) continue;
-			if (newest?.seq === undefined || message.seq > newest.seq) {
-				newest = message;
-			}
-		}
-		return newest;
-	};
-
 	// the API refuses these for a merged thread's message: say so before asking it
 	const refuseMerged = (messageId: string) => {
 		const message = state.messages.find(({ id }) => id === messageId);
@@ -319,7 +302,7 @@ export function createThreadTimeline({
 	 * socket is not accepted yet.
 	 */
 	const ackFetched = () => {
-		const seq = newestSent()?.seq;
+		const seq = newestOwnMessage(state.messages)?.seq;
 		if (disposed || seq === undefined || seq <= ackedSeq) return;
 		if (
 			socket.ack({
@@ -617,7 +600,7 @@ export function createThreadTimeline({
 	};
 
 	const markRead = async () => {
-		const newest = newestSent();
+		const newest = newestOwnMessage(state.messages);
 		if (disposed || newest?.seq === undefined) return;
 		const ownReadSeq =
 			(selfMemberId && state.readStates[selfMemberId]?.readUpToSeq) || 0;

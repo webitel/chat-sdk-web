@@ -27,29 +27,40 @@ export const sortMessages = (messages: readonly ChatMessage[]) => {
 	const unsent = messages
 		.filter(({ seq }) => seq === undefined)
 		.sort(byPosition);
-	const placed: ChatMessage[] = [];
+
+	const shown: ChatMessage[] = [];
+	let nextUnsent = 0;
 	for (const message of sent) {
-		while (
-			!message.originThreadId &&
-			unsent.length &&
-			positionOf(unsent[0]) < positionOf(message)
-		) {
-			placed.push(...unsent.splice(0, 1));
+		// a merged thread's seq counts there: no place of this thread to keep
+		if (!message.originThreadId) {
+			while (
+				nextUnsent < unsent.length &&
+				positionOf(unsent[nextUnsent]) < positionOf(message)
+			) {
+				shown.push(unsent[nextUnsent]);
+				nextUnsent += 1;
+			}
 		}
-		placed.push(message);
+		shown.push(message);
 	}
 	return [
-		...placed,
-		...unsent,
+		...shown,
+		...unsent.slice(nextUnsent),
 	];
 };
 
-/** the highest `seq` of this thread's own messages, not of merged ones */
-export const newestOwnSeq = (messages: readonly ChatMessage[]) => {
-	let newest: number | undefined;
-	for (const { seq, originThreadId } of messages) {
-		if (seq === undefined || originThreadId) continue;
-		if (newest === undefined || seq > newest) newest = seq;
+/**
+ * This thread's own message with the highest `seq`, which read and delivery
+ * positions count by: not a merged one, and not the last one shown, since
+ * `id` order can differ from `seq` order within a burst.
+ */
+export const newestOwnMessage = (messages: readonly ChatMessage[]) => {
+	let newest: ChatMessage | undefined;
+	for (const message of messages) {
+		if (message.seq === undefined || message.originThreadId) continue;
+		if (newest === undefined || message.seq > (newest.seq ?? 0)) {
+			newest = message;
+		}
 	}
 	return newest;
 };
@@ -70,6 +81,6 @@ export const keepFailedPlace = ({
 	if (message.failedAfterSeq !== undefined) return message;
 	return {
 		...message,
-		failedAfterSeq: newestOwnSeq(messages),
+		failedAfterSeq: newestOwnMessage(messages)?.seq,
 	};
 };
