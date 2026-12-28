@@ -80,6 +80,7 @@ const setup = ({
 	const previews = createThreadPreviews({
 		socket,
 		self: {
+			id: 'c-me',
 			sub: 'sub-me',
 		},
 		threadsService,
@@ -94,11 +95,23 @@ const setup = ({
 				sender: peer(from),
 			}),
 		);
+	const joined = (threadId: string, contactId: string) =>
+		socket.emit(ChatsSocketMessage.MemberAdded, {
+			threadId,
+			contactId,
+			metadata: {
+				threadId,
+				newMemberContactId: contactId,
+				newMemberId: 'mem-9',
+				newMemberRole: 1,
+			},
+		});
 	return {
 		socket,
 		threadsService,
 		previews,
 		message,
+		joined,
 	};
 };
 
@@ -556,6 +569,213 @@ describe('createThreadPreviews', () => {
 		});
 		expect(left.getThread('t-3')).toBeUndefined();
 		expect(left.getSnapshot().order).toEqual([]);
+	});
+
+	it('fetches a thread the caller joined', async () => {
+		const { previews, threadsService, joined } = setup({
+			counters: true,
+			refetched: [
+				thread('t-9', origin),
+			],
+		});
+		await vi.advanceTimersByTimeAsync(0);
+
+		joined('t-9', 'c-me');
+		await vi.advanceTimersByTimeAsync(1000);
+
+		expect(threadsService.fetchThreads).toHaveBeenCalledExactlyOnceWith({
+			ids: [
+				't-9',
+			],
+			size: 1,
+			fields: [
+				...THREAD_PREVIEW_FIELDS,
+			],
+		});
+		expect(previews.getThread('t-9')).toMatchObject({
+			...origin,
+			unreadCount: 2,
+		});
+		// one at start, one for the added thread
+		expect(threadsService.fetchCounters).toHaveBeenCalledTimes(2);
+	});
+
+	it('adds nothing when somebody else joins a thread', async () => {
+		const { previews, threadsService, joined } = setup({
+			refetched: [
+				thread('t-9'),
+			],
+		});
+
+		joined('t-9', 'c-other');
+		await vi.advanceTimersByTimeAsync(60_000);
+
+		expect(threadsService.fetchThreads).not.toHaveBeenCalled();
+		expect(previews.getThread('t-9')).toBeUndefined();
+	});
+
+	it('fetches a thread once when it is created, joined and written to in a burst', async () => {
+		const { previews, socket, threadsService, message, joined } = setup({
+			refetched: [
+				thread('t-9', origin),
+			],
+		});
+
+		socket.emit(ChatsSocketMessage.ThreadCreated, socketThread('t-9'));
+		joined('t-9', 'c-me');
+		message('t-9', 1);
+		await vi.advanceTimersByTimeAsync(60_000);
+
+		expect(threadsService.fetchThreads).toHaveBeenCalledTimes(1);
+		expect(previews.getThread('t-9')).toMatchObject(origin);
+	});
+
+	it.each([
+		{
+			event: 'created',
+			announce: ({ socket }: ReturnType<typeof setup>) =>
+				socket.emit(ChatsSocketMessage.ThreadCreated, socketThread('t-9')),
+		},
+		{
+			event: 'joined',
+			announce: ({ joined }: ReturnType<typeof setup>) => joined('t-9', 'c-me'),
+		},
+		{
+			event: 'first heard of live',
+			announce: ({ message }: ReturnType<typeof setup>) => message('t-9', 1),
+		},
+	])('fetches a $event thread again after the fetch failed', async ({
+		announce,
+	}) => {
+		const context = setup({
+			refetched: [
+				thread('t-9', origin),
+			],
+		});
+		const { previews, threadsService } = context;
+		threadsService.fetchThreads
+			.mockRejectedValueOnce(new Error('down'))
+			.mockRejectedValueOnce(new Error('down'));
+
+		announce(context);
+		await vi.advanceTimersByTimeAsync(60_000);
+
+		expect(threadsService.fetchThreads).toHaveBeenCalledTimes(3);
+		expect(previews.getThread('t-9')).toMatchObject(origin);
+	});
+
+	it('gives up on a thread that cannot be fetched, until something happens in it', async () => {
+		const { threadsService, joined, message } = setup();
+		threadsService.fetchThreads.mockRejectedValue(new Error('down'));
+
+		joined('t-9', 'c-me');
+		await vi.advanceTimersByTimeAsync(600_000);
+		const { length: tries } = threadsService.fetchThreads.mock.calls;
+		expect(tries).toBe(6);
+
+		message('t-9', 1);
+		await vi.advanceTimersByTimeAsync(1000);
+		expect(threadsService.fetchThreads).toHaveBeenCalledTimes(tries + 1);
+	});
+
+	it('leaves the counters alone on more messages in an unread thread not fetched yet', async () => {
+		const { socket, threadsService, message } = setup({
+			counters: true,
+		});
+		threadsService.fetchThreads.mockRejectedValue(new Error('down'));
+		socket.emit(ChatsSocketMessage.ThreadCreated, socketThread('t-3'));
+		message('t-3', 1);
+		await vi.advanceTimersByTimeAsync(1000);
+		// one at start, one for the added thread
+		expect(threadsService.fetchCounters).toHaveBeenCalledTimes(2);
+
+		message('t-3', 2);
+		await vi.advanceTimersByTimeAsync(1000);
+
+		expect(threadsService.fetchCounters).toHaveBeenCalledTimes(2);
+	});
+
+	it('asks again on a message in a created thread that could not be fetched', async () => {
+		const { previews, socket, threadsService, message } = setup({
+			refetched: [
+				thread('t-3', origin),
+			],
+		});
+		threadsService.fetchThreads.mockRejectedValue(new Error('down'));
+		socket.emit(ChatsSocketMessage.ThreadCreated, socketThread('t-3'));
+		await vi.advanceTimersByTimeAsync(600_000);
+		threadsService.fetchThreads.mockResolvedValue({
+			items: [
+				thread('t-3', origin),
+			],
+		});
+
+		message('t-3', 1);
+		await vi.advanceTimersByTimeAsync(1000);
+
+		expect(previews.getThread('t-3')).toMatchObject(origin);
+	});
+
+	it('stops asking for a thread the caller left before it was fetched', async () => {
+		const { previews, socket, threadsService, joined } = setup();
+		threadsService.fetchThreads.mockRejectedValue(new Error('down'));
+		joined('t-9', 'c-me');
+		await vi.advanceTimersByTimeAsync(1000);
+		expect(threadsService.fetchThreads).toHaveBeenCalledTimes(1);
+
+		socket.emit(ChatsSocketMessage.MemberLeft, {
+			threadId: 't-9',
+			contactId: 'c-me',
+		});
+		await vi.advanceTimersByTimeAsync(600_000);
+
+		expect(threadsService.fetchThreads).toHaveBeenCalledTimes(1);
+		expect(previews.getThread('t-9')).toBeUndefined();
+	});
+
+	it('fetches a joined thread after a reconnect too, though it holds none yet', async () => {
+		const { previews, socket, threadsService, joined } = setup({
+			refetched: [
+				thread('t-9', origin),
+			],
+		});
+		threadsService.fetchThreads.mockRejectedValueOnce(new Error('down'));
+		joined('t-9', 'c-me');
+		await vi.advanceTimersByTimeAsync(1000);
+
+		socket.reconnect();
+		await vi.advanceTimersByTimeAsync(1000);
+
+		expect(previews.getThread('t-9')).toMatchObject(origin);
+	});
+
+	it('fetches a created thread the app seeded from the create answer', async () => {
+		const { previews, socket } = setup({
+			refetched: [
+				thread('t-3', origin),
+			],
+		});
+		previews.seed([
+			thread('t-3'),
+		]);
+		expect(previews.getThread('t-3')?.channel).toBeNull();
+
+		socket.emit(ChatsSocketMessage.ThreadCreated, socketThread('t-3'));
+		await vi.advanceTimersByTimeAsync(1000);
+
+		expect(previews.getThread('t-3')).toMatchObject(origin);
+	});
+
+	it('asks for nothing more after dispose', async () => {
+		const { previews, threadsService, joined } = setup();
+		threadsService.fetchThreads.mockRejectedValue(new Error('down'));
+		joined('t-9', 'c-me');
+		await vi.advanceTimersByTimeAsync(1000);
+
+		previews.dispose();
+		await vi.advanceTimersByTimeAsync(600_000);
+
+		expect(threadsService.fetchThreads).toHaveBeenCalledTimes(1);
 	});
 
 	it('stops listening on dispose', () => {
