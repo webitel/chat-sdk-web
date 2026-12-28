@@ -286,7 +286,6 @@ export function createThreadTimeline({
 		};
 	};
 
-	// the API refuses these for a merged thread's message: say so before asking it
 	const refuseMerged = (messageId: string) => {
 		const message = state.messages.find(({ id }) => id === messageId);
 		if (message?.originThreadId) {

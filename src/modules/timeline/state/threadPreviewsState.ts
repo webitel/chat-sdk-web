@@ -37,10 +37,7 @@ const toContentMessage = (
 	return message.type === 'system' ? undefined : message;
 };
 
-/**
- * Where a message stands in the thread's own `seq` order: none for a message
- * merged from an earlier thread, whose `seq` counts there.
- */
+/** A merged message's `seq` counts in its earlier thread, not in this one. */
 const ownSeq = (message: ChatMessage | undefined) =>
 	message?.originThreadId ? undefined : message?.seq;
 
@@ -142,8 +139,8 @@ export function withLastMessageChange(
 /**
  * Whether a read up to `upToSeq` (all when omitted) covers the newest
  * message, so nothing is left unread. A read up to the middle leaves a
- * count only the server knows; so does one when the newest message was merged
- * from an earlier thread, since the thread's own newest `seq` is not known.
+ * count only the server knows; so does any when the newest message is a merged
+ * one, as this thread's newest `seq` is not known then.
  */
 export const readsAll = (preview: ThreadPreview, upToSeq?: number) => {
 	if (upToSeq === undefined) return true;

@@ -212,7 +212,6 @@ const failedOf = (
 			}
 		: {};
 
-// the earlier thread a message was merged from; the thread's own messages have none
 const mergedFrom = (message: MessageModel, threadId: string) =>
 	message.originThreadId === (message.threadId || threadId)
 		? undefined
