@@ -48,7 +48,6 @@ const HTTP_FORBIDDEN = 403;
 const HTTP_PAYLOAD_TOO_LARGE = 413;
 const HTTP_UNPROCESSABLE_ENTITY = 422;
 
-/** what the server answered to a failed request; none when it did not answer */
 interface ServerAnswer {
 	status: number | undefined;
 	errorId: string | undefined;
@@ -70,7 +69,6 @@ const isTooLarge = (answer: ServerAnswer | undefined) =>
 	answer?.status === HTTP_PAYLOAD_TOO_LARGE ||
 	answer?.errorId === 'api.file_too_large';
 
-/** The files of a send did not upload: refused by the server, or not got there. */
 const toUploadFailure = (cause: unknown): ChatMessageFailure => {
 	const answer = readServerAnswer(cause);
 	if (isTooLarge(answer)) {
@@ -94,7 +92,6 @@ const toUploadFailure = (cause: unknown): ChatMessageFailure => {
 	};
 };
 
-/** The send itself failed: its files, if any, were uploaded. */
 const toRejectedSend = (err: unknown): ChatMessageFailure => {
 	const answer = readServerAnswer(err);
 	if (isTooLarge(answer)) {
@@ -116,20 +113,7 @@ const toRejectedSend = (err: unknown): ChatMessageFailure => {
 	};
 };
 
-/**
- * Why a send failed, from the error it threw (ADR 12).
- *
- * Its files did not upload (`MessageUploadError`):
- * - HTTP 413, or error id `api.file_too_large`: `file_too_large`;
- * - HTTP 422 or 403: `file_rejected`, with the server's text;
- * - anything else (the network, a server error): `upload_failed`.
- *
- * The send itself failed:
- * - HTTP 413, or error id `api.file_too_large`: `file_too_large`;
- * - HTTP 422 `api.file_rejected`: `file_rejected`, with the server's text;
- * - anything else (other statuses, the network, the SDK's own errors):
- *   `send_failed`.
- */
+/** Why a send failed, from the error it threw (ADR 12). */
 export const toSendFailure = (err: unknown): ChatMessageFailure => {
 	if (err instanceof MessageUploadError) return toUploadFailure(err.cause);
 	return toRejectedSend(err);

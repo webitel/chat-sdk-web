@@ -20,23 +20,6 @@ const throwIfAborted = (signal: AbortSignal | undefined) => {
 	}
 };
 
-/**
- * Runs the upload of a send's files. A failure is a `MessageUploadError`, so
- * it can be told from a failure of the send; an abort stays as it is.
- */
-const uploading = async <T>(
-	signal: AbortSignal | undefined,
-	upload: () => Promise<T>,
-): Promise<T> => {
-	try {
-		return await upload();
-	} catch (err) {
-		if (signal?.aborted) throw err;
-		throw new MessageUploadError(err);
-	}
-};
-
-/** a file uploaded to the IM media endpoint, as the send takes it */
 const fromMediaFile = (
 	file: MessageMediaUploadedFile,
 ): MessageUploadedFile => ({
@@ -46,7 +29,6 @@ const fromMediaFile = (
 	sizeBytes: `${file.size}`,
 });
 
-/** a file uploaded to storage, as the send takes it */
 const fromStorageFile = (
 	file: MessageStorageUploadedFile,
 ): MessageUploadedFile => ({
@@ -101,31 +83,24 @@ const sendDocumentMessage = async (
 		throw new Error('At least one file is required to send a document message');
 	}
 
+	const rethrowUpload = (err: unknown): never => {
+		if (signal?.aborted) throw err;
+		throw new MessageUploadError(err);
+	};
+
 	// the IM media endpoint when configured (takes a guest's token), else storage
-	const { mediaUrl } = config;
-	let upload: () => Promise<MessageUploadedFile[]>;
-	if (mediaUrl) {
-		upload = async () => {
-			const uploaded = await messagesService.uploadMediaFiles(
-				mediaUrl,
-				filesArr,
-				...uploadOptions,
-			);
-			return uploaded.map(fromMediaFile);
-		};
+	let uploadedDocuments: MessageUploadedFile[];
+	if (config.mediaUrl) {
+		const mediaFiles = await messagesService
+			.uploadMediaFiles(config.mediaUrl, filesArr, ...uploadOptions)
+			.catch(rethrowUpload);
+		uploadedDocuments = mediaFiles.map(fromMediaFile);
 	} else {
-		// resolved before the upload: a send with no key is the caller's mistake
-		const uploadKey = resolveUploadKey(rest.to);
-		upload = async () => {
-			const uploaded = await messagesService.uploadFiles(
-				uploadKey,
-				filesArr,
-				...uploadOptions,
-			);
-			return uploaded.map(fromStorageFile);
-		};
+		const storageFiles = await messagesService
+			.uploadFiles(resolveUploadKey(rest.to), filesArr, ...uploadOptions)
+			.catch(rethrowUpload);
+		uploadedDocuments = storageFiles.map(fromStorageFile);
 	}
-	const uploadedDocuments = await uploading(signal, upload);
 
 	// the caller keeps the ids to send the same files again by reference; a
 	// callback that throws must not fail a send whose files are uploaded

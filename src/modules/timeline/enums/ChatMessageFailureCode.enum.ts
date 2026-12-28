@@ -16,12 +16,9 @@ export const ChatMessageFailureCode = {
 	RecipientUnavailable: 'recipient_unavailable',
 	/** the channel could not be reached */
 	ChannelUnavailable: 'channel_unavailable',
-	/**
-	 * the server refused a file: its type or size (the domain's file policy),
-	 * the antivirus, or the storage's rights. Set by the SDK
-	 */
+	/** the server refused a file: the domain's file policy, the antivirus or the storage's rights */
 	FileRejected: 'file_rejected',
-	/** a file did not upload (network, server error): a retry may work. Set by the SDK */
+	/** a file did not upload (network, server error): a retry may work */
 	UploadFailed: 'upload_failed',
 	/** any other rejection */
 	SendFailed: 'send_failed',
