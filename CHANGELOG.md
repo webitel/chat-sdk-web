@@ -1,5 +1,15 @@
 # `@webitel/chat-web-sdk` Changelog
 
+## [0.0.40] - 2026-12-30
+
+### New features
+
+- ADDED `qScope` to the `searchLeft` params: `THREAD_SEARCH_QUERY_SCOPE_COUNTERPARTS` matches `q` against the other participants' display names, not the thread's subject. `sort` takes `name`, the other participant's display name
+
+### Internals
+
+- UPDATE `@webitel/api-services` to 26.12.49
+
 ## [0.0.39] - 2026-12-24
 
 ### New features

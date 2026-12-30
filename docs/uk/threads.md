@@ -120,6 +120,10 @@ const left = await threadsService.findLeftThread(threadId);
 
 `queue` — черга, через яку користувач отримав тред, якщо вона відома бекенду.
 
+`q` шукає за темою треду. Щоб шукати за іменами інших учасників, додайте
+`qScope: 'THREAD_SEARCH_QUERY_SCOPE_COUNTERPARTS'`; `sort: '+name'` сортує за тим
+самим іменем.
+
 `createLeftThread(raw, { serviceConfig })` загортає сирі дані, які у вас уже є.
 
 ## Теги
