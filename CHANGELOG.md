@@ -18,6 +18,16 @@
 - TEST the client id on every REST request and in the socket's first frame on each connect attempt, none when it is empty, and both configs keep it; `headers` as an object and as a getter
 - TEST merged threads' messages keep their `originThreadId` on conversion and through catch-up, are kept in history, page older from their cursor, get no delivery positions, are skipped by `ack` and `markRead` (which go up to the highest own `seq`, whatever the `id` order) and by thread previews, and can't be edited, deleted, reacted to or answered; messages are ordered by id
 
+## [0.0.40] - 2026-12-30
+
+### New features
+
+- ADDED `qScope` to the `searchLeft` params: `THREAD_SEARCH_QUERY_SCOPE_COUNTERPARTS` matches `q` against the other participants' display names, not the thread's subject. `sort` takes `name`, the other participant's display name
+
+### Internals
+
+- UPDATE `@webitel/api-services` to 26.12.49
+
 ## [0.0.39] - 2026-12-24
 
 ### New features
