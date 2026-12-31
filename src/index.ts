@@ -64,6 +64,7 @@ export {
 	type MessageSendTypingParams,
 	type MessageSetReactionParams,
 	type MessageSetReactionResponse,
+	MessageUploadError, // a send with files failed while uploading them; `cause` is the upload's error
 	type MessageUploadedFile, // a file already in storage, sent by its id
 	type MessageUploadOptions, // onProgress / signal for sends with files
 	type MessageUploadProgress, // { loaded, total } bytes of a send's files

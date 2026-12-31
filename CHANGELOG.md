@@ -8,6 +8,12 @@
 - ADDED `headers` in `createServiceConfig`: the app's own headers for every REST request, an object or a getter read on each one
 - ADDED the `ChatsSocketClientEventPayloadMap` type to the exports: the payload of each `ChatsSocketMessage`
 - ADDED `originThreadId` on a `ChatMessage`: set on a history message of an earlier thread merged into this one (a guest's chat joined to the customer's on login), from the server's `origin_thread_id`. The message's `seq` counts in that thread
+- ADDED `ChatMessageFailureCode.FileRejected` (`file_rejected`) and `UploadFailed` (`upload_failed`), the SDK's own codes for the files it uploads before a send: a refused file (an upload answered 422 or 403, or a send answered 422 `api.file_rejected`) and a file that did not upload (the network, a server error). See ADR 12
+- ADDED `MessageUploadError`: a send with files that failed while uploading them rejects with it, the upload's own error in its `cause`
+
+### Breaking changes
+
+- CHANGED a send refused with 422 `api.file_rejected` fails with `file_rejected`, no longer `send_failed`; a send with files that failed in the upload rejects with a `MessageUploadError` instead of the upload's error
 
 ### Fixes
 
@@ -17,6 +23,7 @@
 
 - TEST the client id on every REST request and in the socket's first frame on each connect attempt, none when it is empty, and both configs keep it; `headers` as an object and as a getter
 - TEST merged threads' messages keep their `originThreadId` on conversion and through catch-up, are kept in history, page older from their cursor, get no delivery positions, are skipped by `ack` and `markRead` (which go up to the highest own `seq`, whatever the `id` order) and by thread previews, and can't be edited, deleted, reacted to or answered; messages are ordered by id
+- TEST failure codes by the step that failed: upload (`file_too_large`, `file_rejected`, `upload_failed`) and send; an aborted upload and a refused send are not wrapped
 
 ## [0.0.40] - 2026-12-30
 

@@ -1,5 +1,6 @@
 export { WebitelImApiGatewayV1MessageRevisionAction as MessageRevisionAction } from '@webitel/api-services/gen/models';
 export { createMessage } from './classes/Message.class';
+export { MessageUploadError } from './classes/MessageUploadError.class';
 export { MessageAttachmentType } from './enums/MessageAttachmentType.enum';
 export {
 	createMessagesService,

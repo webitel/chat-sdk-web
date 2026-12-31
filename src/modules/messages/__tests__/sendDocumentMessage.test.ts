@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { testServiceConfig } from '../../shared/__tests__/helpers/restTestUtils';
 import { getMessagesService } from '../api/Messages.api';
+import { MessageUploadError } from '../classes/MessageUploadError.class';
 import type {
 	MessageSendDocumentParams,
 	MessageSendDocumentRawResponse,
@@ -394,5 +395,49 @@ describe('sendDocumentMessage', () => {
 				},
 			}),
 		).rejects.toThrow('At least one file is required');
+	});
+
+	it('rejects with a MessageUploadError when the files did not upload', async () => {
+		const failure = new Error('storage down');
+		mockUploadFiles.mockRejectedValue(failure);
+
+		const error = await sendDocumentMessage(
+			serviceConfig,
+			baseParams(new File([], 'a.pdf')),
+		).catch((cause: unknown) => cause);
+
+		expect(error).toBeInstanceOf(MessageUploadError);
+		expect((error as MessageUploadError).cause).toBe(failure);
+		expect(mockSendDocumentMessageApi).not.toHaveBeenCalled();
+	});
+
+	it('keeps an aborted upload and a failed send as they are', async () => {
+		const controller = new AbortController();
+		const aborted = new DOMException('Aborted', 'AbortError');
+		mockUploadFiles.mockImplementation(async () => {
+			controller.abort(aborted);
+			throw aborted;
+		});
+		await expect(
+			sendDocumentMessage(serviceConfig, {
+				...baseParams(new File([], 'a.pdf')),
+				signal: controller.signal,
+			}),
+		).rejects.toBe(aborted);
+
+		const refused = new Error('thread closed');
+		mockUploadFiles.mockResolvedValue([
+			{
+				id: 1,
+				name: 'a.pdf',
+				mime: 'application/pdf',
+				size: 0,
+				shared: '',
+			},
+		]);
+		mockSendDocumentMessageApi.mockRejectedValue(refused);
+		await expect(
+			sendDocumentMessage(serviceConfig, baseParams(new File([], 'a.pdf'))),
+		).rejects.toBe(refused);
 	});
 });

@@ -2,9 +2,13 @@ import castArray from 'lodash/castArray';
 
 import type { ServiceConfig } from '../../configs';
 import { getMessagesService } from '../api/Messages.api';
+import { MessageUploadError } from '../classes/MessageUploadError.class';
 import type {
+	MessageMediaUploadedFile,
 	MessageSendDocumentParams,
 	MessageSendDocumentRawResponse,
+	MessageStorageUploadedFile,
+	MessageUploadedFile,
 	MessageUploadOptions,
 } from '../types/Message.types';
 import { resolveUploadKey } from './resolveUploadKey';
@@ -15,6 +19,24 @@ const throwIfAborted = (signal: AbortSignal | undefined) => {
 		throw signal.reason ?? new DOMException('Aborted', 'AbortError');
 	}
 };
+
+const fromMediaFile = (
+	file: MessageMediaUploadedFile,
+): MessageUploadedFile => ({
+	fileName: file.name,
+	id: file.fileId,
+	mimeType: file.mimeType,
+	sizeBytes: `${file.size}`,
+});
+
+const fromStorageFile = (
+	file: MessageStorageUploadedFile,
+): MessageUploadedFile => ({
+	fileName: file.name,
+	id: `${file.id}`,
+	mimeType: file.mime,
+	sizeBytes: `${file.size}`,
+});
 
 const sendDocumentMessage = async (
 	config: ServiceConfig,
@@ -61,32 +83,24 @@ const sendDocumentMessage = async (
 		throw new Error('At least one file is required to send a document message');
 	}
 
+	const rethrowUpload = (err: unknown): never => {
+		if (signal?.aborted) throw err;
+		throw new MessageUploadError(err);
+	};
+
 	// the IM media endpoint when configured (takes a guest's token), else storage
-	const uploadedDocuments = config.mediaUrl
-		? (
-				await messagesService.uploadMediaFiles(
-					config.mediaUrl,
-					filesArr,
-					...uploadOptions,
-				)
-			).map((file) => ({
-				fileName: file.name,
-				id: file.fileId,
-				mimeType: file.mimeType,
-				sizeBytes: `${file.size}`,
-			}))
-		: (
-				await messagesService.uploadFiles(
-					resolveUploadKey(rest.to),
-					filesArr,
-					...uploadOptions,
-				)
-			).map((file) => ({
-				fileName: file.name,
-				id: `${file.id}`,
-				mimeType: file.mime,
-				sizeBytes: `${file.size}`,
-			}));
+	let uploadedDocuments: MessageUploadedFile[];
+	if (config.mediaUrl) {
+		const mediaFiles = await messagesService
+			.uploadMediaFiles(config.mediaUrl, filesArr, ...uploadOptions)
+			.catch(rethrowUpload);
+		uploadedDocuments = mediaFiles.map(fromMediaFile);
+	} else {
+		const storageFiles = await messagesService
+			.uploadFiles(resolveUploadKey(rest.to), filesArr, ...uploadOptions)
+			.catch(rethrowUpload);
+		uploadedDocuments = storageFiles.map(fromStorageFile);
+	}
 
 	// the caller keeps the ids to send the same files again by reference; a
 	// callback that throws must not fail a send whose files are uploaded
