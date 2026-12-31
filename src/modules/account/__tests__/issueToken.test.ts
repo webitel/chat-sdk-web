@@ -1,4 +1,4 @@
-import axios from 'axios';
+import axios, { AxiosError } from 'axios';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createServiceConfig } from '../../configs';
 import { createAccountService } from '../accountService';
@@ -112,5 +112,27 @@ describe('accountService.issueToken', () => {
 				headers: undefined,
 			},
 		);
+	});
+
+	it('leaves the request body out of a failed call error', async () => {
+		const adapter = axios.defaults.adapter;
+		axios.defaults.adapter = async (requestConfig) => {
+			throw new AxiosError('failed', 'ERR_BAD_REQUEST', requestConfig);
+		};
+
+		const error = await createAccountService(
+			createServiceConfig({
+				baseUrl: 'https://example.test/api',
+				accessToken: 'old',
+			}),
+		)
+			.issueToken({
+				refreshToken: 'ref_2',
+			})
+			.catch((err) => err);
+		axios.defaults.adapter = adapter;
+
+		expect(error.message).toBe('failed');
+		expect(JSON.stringify(error)).not.toContain('ref_2');
 	});
 });

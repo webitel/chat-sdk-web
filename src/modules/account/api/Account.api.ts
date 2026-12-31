@@ -47,18 +47,23 @@ export const getAccountService = ({
 			params: AccountTokenParams,
 			{ headers }: AccountTokenOptions = {},
 		): Promise<AccountModel> => {
-			const response = await axios.post(
-				'/v1/auth/token',
-				applyTransform(params, [
-					camelToSnakeKeys({
-						skipKeys: userDataKeys,
-					}),
-				]),
-				{
-					baseURL: baseUrl,
-					headers,
-				},
-			);
+			const response = await axios
+				.post(
+					'/v1/auth/token',
+					applyTransform(params, [
+						camelToSnakeKeys({
+							skipKeys: userDataKeys,
+						}),
+					]),
+					{
+						baseURL: baseUrl,
+						headers,
+					},
+				)
+				.catch((error) => {
+					if (error?.config) delete error.config.data;
+					return Promise.reject(error);
+				});
 			return toAccount(response.data);
 		},
 	};
