@@ -46,6 +46,9 @@ jobs:
           registry-url: 'https://registry.npmjs.org'
           package-manager-cache: false
 
+      - name: Check published dependencies
+        run: npm audit --omit=dev --audit-level=high
+
       - name: Publish release
         id: publish_release
         run: |
