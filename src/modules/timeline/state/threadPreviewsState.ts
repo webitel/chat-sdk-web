@@ -39,6 +39,10 @@ const toContentMessage = (
 	return message.type === 'system' ? undefined : message;
 };
 
+/** A merged message's `seq` counts in its earlier thread, not in this one. */
+const ownSeq = (message: ChatMessage | undefined) =>
+	message?.originThreadId ? undefined : message?.seq;
+
 /**
  * A thread as the server returned it, as a preview. `known` is the preview
  * held so far: a live message newer than the fetch stays the newest.
@@ -54,11 +58,11 @@ export function toThreadPreview(
 		thread.id,
 	);
 	const live = known?.lastMessage;
-	const lastMessage =
-		live?.seq !== undefined &&
-		(fetched?.seq === undefined || live.seq > fetched.seq)
-			? live
-			: fetched;
+	const liveSeq = ownSeq(live);
+	const fetchedSeq = ownSeq(fetched);
+	const isLiveNewer =
+		liveSeq !== undefined && (fetchedSeq === undefined || liveSeq > fetchedSeq);
+	const lastMessage = isLiveNewer ? live : fetched;
 	return {
 		threadId: thread.id,
 		lastMessage,
@@ -104,10 +108,11 @@ export function withLiveMessage(
 	mine: boolean,
 ): ThreadPreview | undefined {
 	const shown = preview?.lastMessage;
+	const shownSeq = ownSeq(shown);
 	if (
-		shown?.seq !== undefined &&
+		shownSeq !== undefined &&
 		message.seq !== undefined &&
-		message.seq <= shown.seq
+		message.seq <= shownSeq
 	) {
 		return undefined;
 	}
@@ -140,13 +145,14 @@ export function withLastMessageChange(
 /**
  * Whether a read up to `upToSeq` (all when omitted) covers the newest
  * message, so nothing is left unread. A read up to the middle leaves a
- * count only the server knows.
+ * count only the server knows; so does any when the newest message is a merged
+ * one, as this thread's newest `seq` is not known then.
  */
 export const readsAll = (preview: ThreadPreview, upToSeq?: number) => {
+	if (upToSeq === undefined) return true;
+	if (preview.lastMessage?.originThreadId) return false;
 	const newestSeq = preview.lastMessage?.seq;
-	return (
-		upToSeq === undefined || newestSeq === undefined || upToSeq >= newestSeq
-	);
+	return newestSeq === undefined || upToSeq >= newestSeq;
 };
 
 /** Whether a change of unread count can change the counters' `unreadChats`. */

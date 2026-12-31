@@ -98,6 +98,30 @@ describe('getMessageDelivery', () => {
 		});
 	});
 
+	it("reads no positions for a merged thread's message: its seq counts there", () => {
+		expect(
+			getMessageDelivery(
+				{
+					selfMemberId: 'me',
+					readStates: {
+						ann: {
+							deliveredUpToSeq: 9,
+							readUpToSeq: 9,
+						},
+					},
+				},
+				message({
+					originThreadId: 't-0',
+				}),
+			),
+		).toEqual({
+			mine: true,
+			status: 'sent',
+			readBy: [],
+			deliveredTo: [],
+		});
+	});
+
 	it('an unsent message is mine and keeps its sending / failed status', () => {
 		const unsent = message({
 			sender: undefined,

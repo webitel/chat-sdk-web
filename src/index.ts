@@ -71,6 +71,7 @@ export {
 } from './modules/messages';
 export {
 	type ChatsSocketAckTarget, // what socket.ack() confirms
+	type ChatsSocketClientEventPayloadMap, // payload of each ChatsSocketMessage
 	type ChatsSocketClientOptions,
 	type ChatsSocketConnection, // getConnection(): status, signed in, reconnecting, next retry
 	ChatsSocketConnectionStatus,

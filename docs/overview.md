@@ -59,6 +59,7 @@ Find your need, then take the link in your approach's column.
 | --- | --- | --- | --- |
 | set the host and the token | [configs](setup.md#configs) | [configs](setup.md#configs) | [configs](setup.md#configs) |
 | get a token for a site guest | [guest's token](setup.md#a-guests-token) | [guest's token](setup.md#a-guests-token) | [guest's token](setup.md#a-guests-token) |
+| use a customer's token from your own identity provider | `clientId` in [configs](setup.md#configs) | `clientId` in [configs](setup.md#configs) | `clientId` in [configs](setup.md#configs) |
 | connect live events | [socket](socket.md#quick-start) | [socket](socket.md#quick-start), [events](socket.md#events) | only to react to [events](socket.md#events) |
 | show connection status | [connection object](socket.md#the-connection-in-one-object) | [connection object](socket.md#the-connection-in-one-object) | — |
 | show a conversation | [timeline](timeline.md#createthreadtimeline) | [history](messages.md#history), [update functions](timeline.md#your-own-store-the-update-functions) | [history](messages.md#history) |
@@ -68,6 +69,7 @@ Find your need, then take the link in your approach's column.
 | show ✓ / ✓✓ | [delivery status](timeline.md#delivery-and-read-status) | [delivery status](timeline.md#delivery-and-read-status) | — |
 | tell whose message it is | [author](timeline.md#who-wrote-a-message) | [author](timeline.md#who-wrote-a-message) | — |
 | show "Ann joined" | [system messages](timeline.md#system-messages) | [system messages](timeline.md#system-messages) | — |
+| show the chat from before a guest logged in | [merged threads](timeline.md#merged-threads) | [merged threads](timeline.md#merged-threads) | [history](messages.md#history) |
 | show "typing…" | [typing](timeline.md#typing) | [typing](messages.md#typing-and-reading-a-thread) | — |
 | show a thread list | [previews](timeline.md#thread-previews) | [listing](threads.md#listing-and-fetching) | [listing](threads.md#listing-and-fetching) |
 | catch up after a drop | nothing to do | [updates](updates.md) | request the data again |

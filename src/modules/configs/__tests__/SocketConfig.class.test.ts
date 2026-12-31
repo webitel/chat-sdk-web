@@ -22,4 +22,19 @@ describe('createSocketConfig', () => {
 
 		expect(cfg.accessToken).toBe(getter);
 	});
+
+	it('stores clientId, none when not given', () => {
+		const withClient = createSocketConfig({
+			baseUrl: 'wss://ws.example/stream',
+			accessToken: 'ws-secret',
+			clientId: 'app-client',
+		});
+		const withoutClient = createSocketConfig({
+			baseUrl: 'wss://ws.example/stream',
+			accessToken: 'ws-secret',
+		});
+
+		expect(withClient.clientId).toBe('app-client');
+		expect(withoutClient.clientId).toBeUndefined();
+	});
 });

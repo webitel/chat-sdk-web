@@ -155,6 +155,28 @@ describe('toChatMessage', () => {
 		});
 	});
 
+	it('keeps the earlier thread of a message merged into the one shown', () => {
+		const rest = (originThreadId?: string) =>
+			toChatMessage(
+				{
+					id: 'm-1',
+					threadId: 't-1',
+					originThreadId,
+					type: 1,
+				} as MessageModel,
+				{
+					threadId: 't-1',
+				},
+			);
+
+		expect(rest('t-0')).toMatchObject({
+			threadId: 't-1',
+			originThreadId: 't-0',
+		});
+		expect(rest()).not.toHaveProperty('originThreadId');
+		expect(rest('t-1')).not.toHaveProperty('originThreadId');
+	});
+
 	it('keeps a known REST type next to a system part', () => {
 		expect(
 			toChatMessage({

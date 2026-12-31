@@ -12,6 +12,10 @@ export interface ServiceConfigInputSchema extends Config {
 	 * which takes a Webitel user's token only.
 	 */
 	mediaUrl?: string;
+	/** The app's client id, sent as `X-Webitel-Client`. A customer's JWT is refused without it. */
+	clientId?: string;
+	/** The app's own headers for every request. A getter is read on each one. */
+	headers?: Record<string, string> | (() => Record<string, string>);
 }
 
 /**
@@ -33,16 +37,31 @@ export class ServiceConfig implements ServiceConfigInputSchema {
 	baseUrl;
 	accessToken;
 	mediaUrl;
+	clientId;
+	headers;
 
 	axiosInstance: AxiosInstance;
 
-	constructor({ baseUrl, accessToken, mediaUrl }: ServiceConfigInputSchema) {
+	constructor({
+		baseUrl,
+		accessToken,
+		mediaUrl,
+		clientId,
+		headers,
+	}: ServiceConfigInputSchema) {
 		this.baseUrl = baseUrl;
 		this.accessToken = accessToken;
 		this.mediaUrl = mediaUrl && resolveMediaUrl(mediaUrl, baseUrl);
+		this.clientId = clientId;
+		this.headers = headers;
 
 		this.axiosInstance = axios.create({
 			baseURL: this.baseUrl,
+			headers: {
+				...(clientId && {
+					'X-Webitel-Client': clientId,
+				}),
+			},
 			paramsSerializer: (params) =>
 				qs.stringify(params, {
 					allowDots: true,
@@ -51,6 +70,16 @@ export class ServiceConfig implements ServiceConfigInputSchema {
 		});
 
 		this.setupAxiosTokenHandler();
+		this.setupAxiosHeaders();
+	}
+
+	setupAxiosHeaders() {
+		const { headers } = this;
+		if (!headers) return;
+		this.axiosInstance.interceptors.request.use((config) => {
+			config.headers.set(typeof headers === 'function' ? headers() : headers);
+			return config;
+		});
 	}
 
 	setupAxiosTokenHandler() {

@@ -173,7 +173,8 @@ const older = await thread.fetchMessageHistory({
 
 The response has:
 
-- `items` (order them by `seq` to show them);
+- `items` (order them by `id` to show them, as the server does: `seq` counts
+  in a message's own thread, see [merged threads](timeline.md#merged-threads));
 
 - `nextCursor` / `prevCursor`, to continue from the page's oldest / newest
   message;

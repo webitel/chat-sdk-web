@@ -89,9 +89,15 @@ export interface ChatMessageReaction {
 export interface ChatMessage {
 	readonly id: string;
 	readonly threadId: string;
+	/**
+	 * The earlier thread this message was merged from (a guest's chat joined to
+	 * the customer's on login). Its `seq` counts there, and it can't be edited,
+	 * deleted, reacted to or answered.
+	 */
+	readonly originThreadId?: string;
 	/** the client's echo token, when it sent this message */
 	readonly sendId?: string;
-	/** per-thread order; missing only on a message still `sending` */
+	/** what read and delivery positions count by, not the order shown; missing only on a message still `sending` */
 	readonly seq?: number;
 	readonly type: ChatMessageType;
 	readonly body: string;

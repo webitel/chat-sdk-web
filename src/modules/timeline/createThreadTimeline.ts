@@ -30,6 +30,7 @@ import type {
 } from './types/ThreadTimelineState.types';
 import { findSelfMemberId } from './utils/findSelfMemberId';
 import { isUnsent } from './utils/isUnsent';
+import { newestOwnMessage } from './utils/messageOrder';
 import { createPendingObjectUrls } from './utils/pendingObjectUrls';
 import { toChatMessage } from './utils/toChatMessage';
 import { toSendFailure } from './utils/toMessageFailure';
@@ -285,12 +286,16 @@ export function createThreadTimeline({
 		};
 	};
 
-	const newestSent = () =>
-		[
-			...state.messages,
-		]
-			.reverse()
-			.find(({ seq }) => seq !== undefined);
+	/** A message from a merged thread can't be changed: the API refuses. */
+	const isReadonly = (messageId: string) => {
+		const message = state.messages.find(({ id }) => id === messageId);
+		if (!message?.originThreadId) return false;
+
+		console.warn(
+			`[@webitel/chat-web-sdk] message ${messageId} is from a merged thread: it can't be changed`,
+		);
+		return true;
+	};
 
 	/**
 	 * Fetched messages were not acked by the socket: confirm delivery up to the
@@ -298,7 +303,7 @@ export function createThreadTimeline({
 	 * socket is not accepted yet.
 	 */
 	const ackFetched = () => {
-		const seq = newestSent()?.seq;
+		const seq = newestOwnMessage(state.messages)?.seq;
 		if (disposed || seq === undefined || seq <= ackedSeq) return;
 		if (
 			socket.ack({
@@ -535,6 +540,8 @@ export function createThreadTimeline({
 	};
 
 	const edit = async (messageId: string, body: string) => {
+		if (isReadonly(messageId)) return;
+
 		const response = await messagesService.editMessage(messageId, {
 			body,
 		});
@@ -549,6 +556,8 @@ export function createThreadTimeline({
 	};
 
 	const remove = async (messageId: string) => {
+		if (isReadonly(messageId)) return;
+
 		const response = await messagesService.deleteMessages([
 			messageId,
 		]);
@@ -562,6 +571,8 @@ export function createThreadTimeline({
 	};
 
 	const react = async (messageId: string, emoji: string) => {
+		if (isReadonly(messageId)) return;
+
 		const response = await messagesService.setReaction(messageId, {
 			emoji,
 		});
@@ -578,6 +589,8 @@ export function createThreadTimeline({
 		messageId: string,
 		params: MessageInteractiveCallbackParams,
 	) => {
+		if (isReadonly(messageId)) return;
+
 		const response = await messagesService.sendInteractiveCallback(
 			messageId,
 			params,
@@ -592,7 +605,7 @@ export function createThreadTimeline({
 	};
 
 	const markRead = async () => {
-		const newest = newestSent();
+		const newest = newestOwnMessage(state.messages);
 		if (disposed || newest?.seq === undefined) return;
 		const ownReadSeq =
 			(selfMemberId && state.readStates[selfMemberId]?.readUpToSeq) || 0;

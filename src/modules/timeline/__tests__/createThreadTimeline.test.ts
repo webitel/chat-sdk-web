@@ -1006,6 +1006,112 @@ describe('createThreadTimeline', () => {
 		});
 	});
 
+	const mergedMessage = (id: string, seq: number) =>
+		({
+			...restMessage(id, seq),
+			originThreadId: 't-0',
+		}) as MessageModel;
+
+	it("shows a merged thread's history by id, but acks and reads only this thread's", async () => {
+		const { timeline, socket, markRead } = setup([
+			restMessage('c-2', 2),
+			mergedMessage('b-old-9', 9),
+			restMessage('a-1', 1),
+		]);
+
+		await timeline.load();
+		await timeline.markRead();
+
+		expect(ids(timeline)).toEqual([
+			'a-1',
+			'b-old-9',
+			'c-2',
+		]);
+		expect(timeline.getSnapshot().messages[1]?.originThreadId).toBe('t-0');
+		expect(socket.ack).toHaveBeenCalledWith({
+			threadId: 't-1',
+			seq: 2,
+		});
+		expect(markRead).toHaveBeenCalledWith({
+			id: 'c-2',
+		});
+	});
+
+	it("reads up to this thread's highest seq when id order differs from it", async () => {
+		// a burst: the message with seq 3 got the smaller id
+		const { timeline, socket, markRead } = setup([
+			restMessage('c-2', 2),
+			restMessage('b-3', 3),
+			mergedMessage('a-old-9', 9),
+		]);
+
+		await timeline.load();
+		await timeline.markRead();
+
+		expect(ids(timeline)).toEqual([
+			'a-old-9',
+			'b-3',
+			'c-2',
+		]);
+		expect(socket.ack).toHaveBeenCalledWith({
+			threadId: 't-1',
+			seq: 3,
+		});
+		expect(markRead).toHaveBeenCalledWith({
+			id: 'b-3',
+		});
+	});
+
+	it("pages older from a merged thread's message", async () => {
+		const { timeline, fetchMessageHistory } = setup([
+			restMessage('c-1', 1),
+			mergedMessage('b-old-9', 9),
+		]);
+		await timeline.load();
+		fetchMessageHistory.mockResolvedValueOnce({
+			items: [
+				mergedMessage('a-old-8', 8),
+			],
+		} as unknown as MessageHistorySearchResult);
+
+		await timeline.loadOlder();
+
+		expect(fetchMessageHistory).toHaveBeenNthCalledWith(2, {
+			size: 2,
+			cursorId: 'b-old-9',
+			cursorBefore: false,
+		});
+		expect(ids(timeline)).toEqual([
+			'a-old-8',
+			'b-old-9',
+			'c-1',
+		]);
+	});
+
+	it('warns and asks nothing to change or answer a message from a merged thread', async () => {
+		const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+		const { timeline } = setup([
+			mergedMessage('old-1', 1),
+		]);
+		await timeline.load();
+		const patch = vi.spyOn(serviceConfig.axiosInstance, 'patch');
+		const post = vi.spyOn(serviceConfig.axiosInstance, 'post');
+
+		const before = timeline.getSnapshot();
+
+		await timeline.edit('old-1', 'fixed');
+		await timeline.react('old-1', '👍');
+		await timeline.delete('old-1');
+		await timeline.answerInteractive('old-1', {
+			buttonCode: 'yes',
+		});
+
+		expect(warn).toHaveBeenCalledTimes(4);
+		expect(timeline.getSnapshot()).toBe(before);
+		expect(patch).not.toHaveBeenCalled();
+		expect(post).not.toHaveBeenCalled();
+	});
+
 	it('marks read up to the newest message once', async () => {
 		const { timeline, markRead } = setup([
 			restMessage('m-1', 1),

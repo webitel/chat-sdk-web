@@ -5,6 +5,8 @@ export interface SocketConfigInputSchema extends Config {
 	 * taken on the page's host. An `http(s)` URL is opened as `ws(s)`.
 	 */
 	baseUrl: string;
+	/** The app's client id, sent with the token. A customer's JWT is refused without it. */
+	clientId?: string;
 }
 
 /**
@@ -21,10 +23,12 @@ export const resolveSocketUrl = (baseUrl: string): string => {
 export class SocketConfig implements SocketConfigInputSchema {
 	accessToken;
 	baseUrl;
+	clientId;
 
-	constructor({ baseUrl, accessToken }: SocketConfigInputSchema) {
+	constructor({ baseUrl, accessToken, clientId }: SocketConfigInputSchema) {
 		this.baseUrl = baseUrl;
 		this.accessToken = accessToken;
+		this.clientId = clientId;
 	}
 }
 
