@@ -22,7 +22,7 @@ What the server gives:
   or not;
 - socket events: `ThreadMessage`, `MessageEdited`, `MessageDeleted`,
   `MessageStatus` (`read` with `upToSeq` and the reader's `unreadCount`),
-  `ThreadCreated`, `MemberLeft`.
+  `ThreadCreated`, `MemberAdded`, `MemberLeft`.
 
 No event carries a thread's unread count on its own or the counters. An
 event for them (`ThreadUnreadChanged`, WS-55) was proposed and never
@@ -65,12 +65,19 @@ Option 3, `createThreadPreviews`.
 - **Re-fetch only what no event carries**, debounced (`refetchDelayMs`):
   - the unread count of a thread first heard of from a live message;
   - the channel and queue of a created thread;
+  - a thread the caller joined: `MemberAdded` carries only ids. In a contact
+    center it is the usual way in, as the thread exists before the agent;
   - what is left after a read up to the middle of a thread;
   - every held thread after a reconnect or a return to the tab, for the
     events missed meanwhile;
   - the counters, and only when a thread's unread state can have changed
     them: it became unread or read, was added or left, or events were
     missed. More unread in a thread that already counted changes nothing.
+- **A thread not fetched yet is asked for again** (WS-265): an item with
+  no client, channel or queue is of no use, and nothing else would fetch it
+  before a reconnect. Up to 5 more times, twice as far apart each time, about a
+  minute in all; after that the next event in the thread asks again. A thread
+  already fetched is not retried: its item is only out of date.
 - **The order is the store's; which threads a tab shows is the app's.**
   `snapshot.order` lists the held threads newest message first, or by the
   app's `sort` (pinned first, say). Tabs, filters and paging need the app's

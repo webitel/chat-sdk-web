@@ -4,6 +4,7 @@ import { PageVisibilityWatcher } from '../socket/modules/pageVisibility/classes/
 import type {
 	ISocketMessage,
 	ISocketThread,
+	SocketMemberAddedEventPayload,
 	SocketMemberLeftEventPayload,
 	SocketMessageDeletedEventPayload,
 	SocketMessageEditedEventPayload,
@@ -38,6 +39,8 @@ import { toChatMessage } from './utils/toChatMessage';
 const DEFAULT_REFETCH_DELAY_MS = 1000;
 /** `fetchThreads` page size for re-fetching held threads by id */
 const REFETCH_PAGE = 100;
+/** How many more times a thread not fetched yet is asked for, ever further apart */
+const MAX_FETCH_RETRIES = 5;
 
 /**
  * The thread list's rows kept current from one socket subscription: each
@@ -51,9 +54,10 @@ const REFETCH_PAGE = 100;
  * the caller's reads (`applyRead`, a timeline given `previews`, or
  * `MessageStatus` `read` from the caller on another device) bring it down.
  * Only what the socket cannot tell is re-fetched, debounced, through
- * `threadsService`: a thread first heard of live or just created, a read up to the middle,
- * what was missed while disconnected, and the counters when a thread's
- * unread state may have changed them.
+ * `threadsService`: a thread first heard of live, just created or joined by the
+ * caller (again if that fails), a read up to the middle, what was missed while
+ * disconnected, and the counters when a thread's unread state may have changed
+ * them.
  */
 export function createThreadPreviews({
 	socket,
@@ -67,6 +71,9 @@ export function createThreadPreviews({
 	const listeners = new Set<() => void>();
 	/** by thread id: the caller's member id there */
 	const selfMembers = new Map<string, string>();
+	/** threads heard of but not fetched yet, by id: how many fetches missed them */
+	const unfetched = new Map<string, number>();
+	let retryTimer: ReturnType<typeof setTimeout> | undefined;
 	let snapshot: ThreadPreviewsSnapshot = {
 		byThread: {},
 		order: [],
@@ -141,14 +148,51 @@ export function createThreadPreviews({
 		notify();
 	};
 
+	/** After a fetch of `ids`: those it did not bring are asked for again later. */
+	const retryUnfetched = (ids: readonly string[]) => {
+		const missed: number[] = [];
+		for (const id of ids) {
+			const misses = unfetched.get(id);
+			if (misses === undefined) continue;
+			if (misses < MAX_FETCH_RETRIES) {
+				unfetched.set(id, misses + 1);
+				missed.push(misses + 1);
+			} else {
+				// given up: the next event in the thread asks again
+				unfetched.delete(id);
+			}
+		}
+		if (disposed || retryTimer || !missed.length) return;
+		retryTimer = setTimeout(
+			() => {
+				retryTimer = undefined;
+				refetch({
+					ids: [
+						...unfetched.keys(),
+					],
+				});
+			},
+			refetchDelayMs * 2 ** Math.min(...missed),
+		);
+	};
+
 	const refetches = createRefetchQueue({
 		delayMs: refetchDelayMs,
-		// one failed re-fetch must not stop the other
-		run: ({ ids, all, counters: withCounters }) =>
-			Promise.allSettled([
-				fetchThreadsById(all ? Object.keys(snapshot.byThread) : ids),
+		run: ({ ids: asked, all, counters: withCounters }) => {
+			const ids = all
+				? [
+						...new Set([
+							...Object.keys(snapshot.byThread),
+							...unfetched.keys(),
+						]),
+					]
+				: asked;
+			// one failed re-fetch must not stop the other
+			return Promise.allSettled([
+				fetchThreadsById(ids).finally(() => retryUnfetched(ids)),
 				withCounters ? fetchCounters() : undefined,
-			]),
+			]);
+		},
 	});
 
 	const refetch = (request: RefetchRequest) => {
@@ -159,12 +203,27 @@ export function createThreadPreviews({
 		});
 	};
 
+	/** Fetches a thread an event told of, again if the fetch does not bring it. */
+	const fetchHeardOf = (threadId: string) => {
+		if (!threadsService) return;
+		// members come from a fetch only, so without them it was not fetched
+		if (!getThread(threadId)?.members && !unfetched.has(threadId)) {
+			unfetched.set(threadId, 0);
+		}
+		refetch({
+			ids: [
+				threadId,
+			],
+		});
+	};
+
 	// --- the server's view
 
 	const seed = (threads: readonly IThread[]) => {
 		const previews: ThreadPreview[] = [];
 		for (const thread of threads) {
 			if (!thread.id) continue;
+			unfetched.delete(thread.id);
 			if (self) {
 				const memberId = findSelfMemberId(thread.members, self);
 				if (memberId) selfMembers.set(thread.id, memberId);
@@ -198,14 +257,9 @@ export function createThreadPreviews({
 		setThreads([
 			next,
 		]);
+		// first heard of, or its fetch failed: the server's unread count and the rest
+		if (!next.members) fetchHeardOf(threadId);
 		refetch({
-			// a thread first heard of: the server's unread count
-			ids:
-				next.unreadCount === undefined
-					? [
-							threadId,
-						]
-					: [],
 			// a thread just became unread, or may have
 			counters:
 				!preview || changesUnreadChats(preview.unreadCount, next.unreadCount),
@@ -270,7 +324,8 @@ export function createThreadPreviews({
 
 	/**
 	 * The socket's thread is not a fetched one: no channel, no queue, members
-	 * as socket peers. It is fetched for them.
+	 * as socket peers. It is fetched for them, even when held already: the app
+	 * may have seeded it from the create answer, which has no channel or queue.
 	 */
 	const onThreadCreated = (thread: ISocketThread) => {
 		if (!thread.id) return;
@@ -279,17 +334,18 @@ export function createThreadPreviews({
 			if (memberId) selfMembers.set(thread.id, memberId);
 		}
 		const next = withCreatedThread(thread, getThread(thread.id));
-		if (!next) return;
-		setThreads([
-			next,
-		]);
+		if (next)
+			setThreads([
+				next,
+			]);
+		fetchHeardOf(thread.id);
 		refetch({
-			ids: [
-				thread.id,
-			],
 			counters: true,
 		});
 	};
+
+	const isSelfContactId = (contactId: string) =>
+		self?.id !== undefined && contactId === self.id;
 
 	const unsubscribes: ChatsSocketUnsubscribe[] = [
 		socket.onMessage(ChatsSocketMessage.ThreadMessage, (payload) =>
@@ -319,9 +375,19 @@ export function createThreadPreviews({
 		socket.onMessage(ChatsSocketMessage.ThreadCreated, (payload) =>
 			onThreadCreated(payload as ISocketThread),
 		),
+		// the event has ids only: the thread is added once fetched
+		socket.onMessage(ChatsSocketMessage.MemberAdded, (payload) => {
+			const { threadId, contactId } = payload as SocketMemberAddedEventPayload;
+			if (!isSelfContactId(contactId)) return;
+			fetchHeardOf(threadId);
+			refetch({
+				counters: true,
+			});
+		}),
 		socket.onMessage(ChatsSocketMessage.MemberLeft, (payload) => {
 			const { threadId, contactId } = payload as SocketMemberLeftEventPayload;
-			if (self?.id === undefined || contactId !== self.id) return;
+			if (!isSelfContactId(contactId)) return;
+			unfetched.delete(threadId);
 			removeThread(threadId);
 			refetch({
 				counters: true,
@@ -369,6 +435,7 @@ export function createThreadPreviews({
 			for (const unsubscribe of unsubscribes) unsubscribe();
 			visibility.stop();
 			refetches.dispose();
+			clearTimeout(retryTimer);
 			listeners.clear();
 		},
 	};

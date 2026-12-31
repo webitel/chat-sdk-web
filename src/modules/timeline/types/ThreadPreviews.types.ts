@@ -56,11 +56,14 @@ type ThreadsService = ReturnType<typeof createThreadsService>;
 export interface ThreadPreviewsOptions {
 	/** a connected (or connecting) socket client */
 	socket: Pick<IChatsSocketClient, 'onMessage' | 'onReconnected'>;
-	/** Who the caller is, so their own messages are not unread. */
+	/**
+	 * Who the caller is, so their own messages are not unread. Their contact
+	 * `id` is what tells their own joining and leaving a thread.
+	 */
 	self?: ThreadTimelineSelf;
 	/**
 	 * Re-fetches what the socket cannot tell: threads first heard of live,
-	 * every held thread after a reconnect or a return to the tab, and the
+	 * created or joined by the caller (again if that fails), every held thread after a reconnect or a return to the tab, and the
 	 * counters. Without it the previews follow the socket only.
 	 */
 	threadsService?: Pick<ThreadsService, 'fetchThreads' | 'fetchCounters'>;

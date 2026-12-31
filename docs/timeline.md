@@ -549,6 +549,7 @@ What moves each row:
 | the caller read it here: a timeline given `previews`, or `applyRead(id, upToSeq?)` | unread 0 when the read covers the newest message; re-fetched otherwise |
 | the caller read it elsewhere: `MessageStatus` `read` from the caller | the event's `unreadCount` |
 | `ThreadCreated` / the caller's `MemberLeft` | added, then fetched / removed |
+| the caller's `MemberAdded` | fetched, then added: the event carries only ids |
 | reconnect, the tab visible again | every held thread re-fetched |
 
 Fetch seed pages with `fields: [...THREAD_PREVIEW_FIELDS]`, as the previews' own
@@ -557,14 +558,17 @@ re-fetches do: the default answer has no `last_msg`.
 `members`, `channel` and `queue` say whose item it is and where it came from.
 
 They come from a fetched thread only: on a thread first heard of live or just
-created they are `undefined` until the previews fetch it.
+created they are `undefined` until the previews fetch it. `members` is
+`undefined` only then, so it tells a thread not fetched yet.
 
 On a fetched thread `channel` and `queue` are `null` when the server returned
 none: an internal thread has no channel, and not every thread came through a
 queue.
 
 Seed threads fetched with `THREAD_PREVIEW_FIELDS` only: without these fields
-`null` would just mean they were not asked for.
+`null` would just mean they were not asked for. Do not seed what `createThread`
+returns: the server sends no `channel` or `queue` there, and the previews fetch
+the thread on `ThreadCreated`.
 
 The rows follow the socket. Only what it cannot tell is re-fetched through
 `threadsService`, after changes settle (`refetchDelayMs`, 1 s):
@@ -574,6 +578,10 @@ The rows follow the socket. Only what it cannot tell is re-fetched through
 
 - a created thread: `ThreadCreated` carries no channel or queue;
 
+- a thread the caller joined: `MemberAdded` carries only ids. The previews know
+  the caller by `self.id`, their contact id; without it they miss the caller's
+  joining and leaving;
+
 - a read up to the middle of a thread: how many are left after it is the
   server's count;
 
@@ -582,6 +590,9 @@ The rows follow the socket. Only what it cannot tell is re-fetched through
 
 - the counters, when a thread became unread or read, was added or left: they
   count threads the app has not loaded, and no event carries them.
+
+A thread not fetched yet is asked for again when the fetch fails or does not
+bring it: up to 5 more times over about a minute, then on the next event in it.
 
 Without `threadsService` the previews follow the socket only.
 
