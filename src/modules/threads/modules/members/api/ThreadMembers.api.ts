@@ -1,6 +1,7 @@
 import { applyTransform } from '@webitel/api-services/api/transformers';
 
 import type { ServiceConfig } from '../../../../configs';
+import { encodePathSegment } from '../../../../shared/utils/encodePathSegment';
 import {
 	snakeToCamelKeys,
 	userDataKeys,
@@ -43,7 +44,7 @@ export const getThreadMembersService = ({
 		{ contact, role }: ThreadAddMemberParams,
 	): Promise<ThreadAddMemberResponse> => {
 		const response = await axiosInstance.post(
-			`/v1/threads/${threadId}/members`,
+			`/v1/threads/${encodePathSegment(threadId)}/members`,
 			{
 				contact: {
 					sub: contact.sub,
@@ -69,7 +70,7 @@ export const getThreadMembersService = ({
 		{ id: memberId }: ThreadRemoveMemberParams,
 	): Promise<ThreadRemoveMemberResponse> => {
 		const response = await axiosInstance.delete(
-			`/v1/threads/${threadId}/members/${memberId}`,
+			`/v1/threads/${encodePathSegment(threadId)}/members/${encodePathSegment(memberId)}`,
 		);
 		return applyTransform(response.data, [
 			snakeToCamelKeys({
@@ -89,7 +90,7 @@ export const getThreadMembersService = ({
 		{ contact, role }: ThreadTransferParams,
 	): Promise<ThreadTransferResponse> => {
 		const response = await axiosInstance.post(
-			`/v1/threads/${threadId}/transfer`,
+			`/v1/threads/${encodePathSegment(threadId)}/transfer`,
 			{
 				contact: {
 					sub: contact.sub,

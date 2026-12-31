@@ -1,6 +1,7 @@
 import { applyTransform } from '@webitel/api-services/api/transformers';
 
 import type { ServiceConfig } from '../../configs';
+import { encodePathSegment } from '../../shared/utils/encodePathSegment';
 import {
 	camelToSnakeKeys,
 	snakeToCamelKeys,
@@ -75,7 +76,7 @@ export const getThreadManagementService = ({
 	/** `PUT /v1/threads/{threadId}/crm_contact`; `''` clears it */
 	setCrmContact: async (threadId, crmContactId) => {
 		const response = await axiosInstance.put(
-			`/v1/threads/${threadId}/crm_contact`,
+			`/v1/threads/${encodePathSegment(threadId)}/crm_contact`,
 			{
 				crm_contact_id: crmContactId,
 			},
@@ -85,11 +86,17 @@ export const getThreadManagementService = ({
 
 	/** `POST /v1/threads/{threadId}/bot/takeover`: the operator takes over */
 	takeOverFromBot: async (threadId) => {
-		await axiosInstance.post(`/v1/threads/${threadId}/bot/takeover`, {});
+		await axiosInstance.post(
+			`/v1/threads/${encodePathSegment(threadId)}/bot/takeover`,
+			{},
+		);
 	},
 
 	/** `POST /v1/threads/{threadId}/bot/handback`: the operator stays a member */
 	handBackToBot: async (threadId) => {
-		await axiosInstance.post(`/v1/threads/${threadId}/bot/handback`, {});
+		await axiosInstance.post(
+			`/v1/threads/${encodePathSegment(threadId)}/bot/handback`,
+			{},
+		);
 	},
 });

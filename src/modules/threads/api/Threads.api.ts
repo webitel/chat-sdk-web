@@ -1,6 +1,7 @@
 import { applyTransform } from '@webitel/api-services/api/transformers';
 
 import type { ServiceConfig } from '../../configs';
+import { encodePathSegment } from '../../shared/utils/encodePathSegment';
 import {
 	camelToSnakeKeys,
 	snakeToCamelKeys,
@@ -53,7 +54,9 @@ export const getThreadsService = ({
 	},
 
 	getThread: async (threadId: string): Promise<ThreadModel> => {
-		const response = await axiosInstance.get(`/v1/threads/${threadId}`);
+		const response = await axiosInstance.get(
+			`/v1/threads/${encodePathSegment(threadId)}`,
+		);
 		return applyTransform(response.data, [
 			snakeToCamelKeys({
 				skipKeys: userDataKeys,
