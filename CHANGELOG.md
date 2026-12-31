@@ -12,6 +12,16 @@
 - CI: actions pinned to commit SHAs, Node 26 instead of `lts/*`, `contents: read` and no persisted checkout token in the PR workflows. Publish runs only from `main`, one run at a time, with its inputs passed through `env`
 - REMOVED the `publish` npm script and the stale `workspaces` entry from `package.json`; `.env` files are git-ignored (`.env.example` stays tracked)
 
+## [0.0.40] - 2026-12-30
+
+### New features
+
+- ADDED `qScope` to the `searchLeft` params: `THREAD_SEARCH_QUERY_SCOPE_COUNTERPARTS` matches `q` against the other participants' display names, not the thread's subject. `sort` takes `name`, the other participant's display name
+
+### Internals
+
+- UPDATE `@webitel/api-services` to 26.12.49
+
 ## [0.0.39] - 2026-12-24
 
 ### New features
