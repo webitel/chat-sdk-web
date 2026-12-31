@@ -4,14 +4,13 @@ Date: 2026-12-15
 
 ## Status
 
-Accepted. Amended on 2026-12-28: two SDK codes for the files it uploads
-(see [Amendment](#amendment-2026-12-28-the-sdks-upload-codes)).
+Accepted.
 
 ## Context
 
 A UI shows a failed message with the reason it failed ("Not sent: the file
 is too large ⟳ Retry"), one text per reason. A message is `failed` for one
-of three things, and each says why in its own way:
+of four things, and each says why in its own way:
 
 - **The server could not deliver it to a member, seen in history:**
   `HistoryMessage.failures[]`, one `{ error: { code, message }, member }`
@@ -23,6 +22,13 @@ of three things, and each says why in its own way:
   (`{ id: 'api.…', detail }`). A file over the size limit answers 413 or
   the error id `api.file_too_large`; a file the server refuses answers 422
   `api.file_rejected`.
+- **The files did not upload:** a send with files uploads them first (the IM
+  media endpoint, or storage), and that request throws the same kind of
+  error. The storage refuses a file with 422 (the domain's file policy: type
+  or size) or 403 (the antivirus, or its rights), and the IM gateway passes
+  these on. A closed thread answers 403 too, but to the send, so the status
+  alone does not tell a refused file from a refused message. Which step failed
+  is known only to the SDK.
 
 The backend's delivery codes are a fixed list, the same for every channel:
 `file_too_large`, `file_unavailable`, `unsupported_media`,
@@ -34,9 +40,10 @@ never meant for logic.
 
 `ChatMessage.failure` is `{ code, message? }`, set only together with
 `status: 'failed'`. `code` is a `ChatMessageFailureCode`, an enum (a
-const object and its value type, like `TimelineAction`) whose values are the
-backend's list as it is, so one set of UI texts covers all three sources. `message` is raw
-text for logs and tooltips.
+const object and its value type, like `TimelineAction`): the backend's list as
+it is, and two codes of the SDK's own for the files it uploads, `file_rejected`
+and `upload_failed`. One set of UI texts covers all four sources. `message` is
+raw text for logs and tooltips.
 
 - A code the SDK does not know reads as `send_failed`.
 - History takes the first member's error. Live, the newest member's event
@@ -44,12 +51,18 @@ text for logs and tooltips.
 - A rejected send reads the thrown error:
   - HTTP 413, or error id `api.file_too_large` with any status:
     `file_too_large`;
-  - HTTP 422 `api.file_rejected`: `send_failed`, with the server's `detail`
-    as `message`. The list has no code for a refused file, and
-    `unsupported_media` is the channel's verdict, not the server's;
+  - HTTP 422 `api.file_rejected`: `file_rejected`, with the server's `detail`
+    as `message`. `unsupported_media` is the channel's verdict, not the
+    server's;
   - anything else (other statuses, the network, the SDK's own errors):
     `send_failed`, without a text.
-  An aborted send has no failure: it is removed.
+- A failed upload rejects the send with a `MessageUploadError`, the upload's
+  own error in its `cause`, which is read the same way:
+  - HTTP 413, or error id `api.file_too_large`: `file_too_large`;
+  - HTTP 422 or 403: `file_rejected`, with the server's `detail` as `message`;
+  - anything else (the network, a server error, a lost upload session):
+    `upload_failed`, without a text. A retry may work.
+- An aborted send or upload has no failure: the message is removed.
 - `failure` goes wherever `status` stops being `failed`: a history or
   catch-up copy without failures, a confirmed send, a retry (a new
   message), a discard, a deletion (a tombstone is not retried). The socket's `ThreadMessage` carries no failures, so
@@ -61,45 +74,10 @@ text for logs and tooltips.
   channels. `message` may be shown as detail, never branched on.
 - A new backend code shows as `send_failed` until the SDK adds it to the
   type.
-- A file refused by the server (422) and a generic rejection share
-  `send_failed`; only `message` tells them apart, for a human.
-- A message that failed for several members shows one reason, not a list.
-
-## Amendment (2026-12-28): the SDK's upload codes
-
-### Context
-
-A send with files uploads them first (the IM media endpoint, or storage),
-then sends the message. Both throw HTTP errors, and the codes above can't
-tell them apart: a 403 of the antivirus and a 403 of a closed thread were
-both `send_failed`, so a UI guessed by HTTP status and told the guest their
-file was blocked when it was the thread.
-
-The backend has no separate codes for this: the storage refuses with 422
-(the domain's file policy: type or size, one id `api.file_rejected` for
-both) or 403 (the antivirus, or its rights), and the IM gateway passes these
-on. Which step failed is known only to the SDK.
-
-### Decision
-
-- A failed upload rejects with a `MessageUploadError`, the upload's own error
-  in its `cause`. An aborted upload rejects as it is.
-- Two codes, the SDK's own, join the list:
-  - `file_rejected`: the server refused a file. An upload answered 422 or
-    403, or a send answered 422 `api.file_rejected`; the server's `detail` as
-    `message`;
-  - `upload_failed`: an upload that failed otherwise (the network, a server
-    error, a lost upload session): a retry may work.
-- 413 or `api.file_too_large` stays `file_too_large` at either step.
-- Anything else of the send itself stays `send_failed`.
-
-### Consequences
-
-- A UI tells a refused file, a file that did not upload and a message that
-  was not sent apart by `code` alone, as the rest of this ADR intends.
-- The list is no longer only the backend's: these two codes never come in
+- A UI tells a refused file, a file that did not upload and a message that was
+  not sent apart by `code` alone.
+- `file_rejected` and `upload_failed` never come from the backend, in
   `failures[]` or `MessageStatus`.
-- The antivirus and the storage's rights share `file_rejected`: only the
-  server's text tells them apart, for a human.
-- An app that branched on `send_failed` for a refused file (422) gets
-  `file_rejected` now.
+- The file policy, the antivirus and the storage's rights share
+  `file_rejected`; only `message` tells them apart, for a human.
+- A message that failed for several members shows one reason, not a list.
