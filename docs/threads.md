@@ -123,6 +123,10 @@ no single-thread call for left threads.
 `queue` is the queue the caller received the thread through, when the backend
 knows it.
 
+`q` matches the thread's subject. To search by the other participants' names,
+add `qScope: 'THREAD_SEARCH_QUERY_SCOPE_COUNTERPARTS'`; `sort: '+name'` sorts by
+the same name.
+
 `createLeftThread(raw, { serviceConfig })` wraps raw data you already have.
 
 ## Tags
