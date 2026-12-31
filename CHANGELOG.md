@@ -1,6 +1,6 @@
 # `@webitel/chat-web-sdk` Changelog
 
-## [Unreleased]
+## [0.0.41] - 2026-12-31
 
 ### New features
 
