@@ -18,7 +18,7 @@ import type {
 	TimelineSocketEvent,
 } from '../types/ThreadTimelineState.types';
 import { isUnsent } from '../utils/isUnsent';
-import { compareMessages, keepFailedPlace } from '../utils/messageOrder';
+import { keepFailedPlace, sortMessages } from '../utils/messageOrder';
 import { omitUndefined } from '../utils/omitUndefined';
 import { toChatMessage, toInteractiveAnswer } from '../utils/toChatMessage';
 import { toMessageFailure } from '../utils/toMessageFailure';
@@ -241,8 +241,7 @@ const upsertMessages = ({
 		reorder ||= merged.seq !== shown.seq;
 		messages[index] = merged;
 	}
-	if (reorder) messages.sort(compareMessages);
-	return setMessages(state, messages);
+	return setMessages(state, reorder ? sortMessages(messages) : messages);
 };
 
 const updateMessage = (
@@ -293,12 +292,7 @@ const markFailed = ({
 		status: 'failed',
 		failure,
 	}));
-	return setMessages(
-		next,
-		[
-			...next.messages,
-		].sort(compareMessages),
-	);
+	return setMessages(next, sortMessages(next.messages));
 };
 
 /**
@@ -497,20 +491,19 @@ export function applyHistoryPage(
 		shownWhenRequested?: readonly ChatMessage[];
 	} = {},
 ): ThreadTimelineState {
-	const own = page.filter(({ threadId }) => threadId === state.threadId);
 	const keepsShown = keepsAcrossReplace(shownWhenRequested);
 	const base = replace
 		? setMessages(
 				state,
 				state.messages.filter(
 					(message) =>
-						keepsShown(message) || own.some(({ id }) => id === message.id),
+						keepsShown(message) || page.some(({ id }) => id === message.id),
 				),
 			)
 		: state;
 	const next = upsertMessages({
 		state: base,
-		incoming: own,
+		incoming: page,
 	});
 	return hasOlder === undefined || hasOlder === next.hasOlder
 		? next

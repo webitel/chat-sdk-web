@@ -69,6 +69,7 @@ Find your need, then take the link in your approach's column.
 | show ✓ / ✓✓ | [delivery status](timeline.md#delivery-and-read-status) | [delivery status](timeline.md#delivery-and-read-status) | — |
 | tell whose message it is | [author](timeline.md#who-wrote-a-message) | [author](timeline.md#who-wrote-a-message) | — |
 | show "Ann joined" | [system messages](timeline.md#system-messages) | [system messages](timeline.md#system-messages) | — |
+| show the chat from before a guest logged in | [merged threads](timeline.md#merged-threads) | [merged threads](timeline.md#merged-threads) | [history](messages.md#history) |
 | show "typing…" | [typing](timeline.md#typing) | [typing](messages.md#typing-and-reading-a-thread) | — |
 | show a thread list | [previews](timeline.md#thread-previews) | [listing](threads.md#listing-and-fetching) | [listing](threads.md#listing-and-fetching) |
 | catch up after a drop | nothing to do | [updates](updates.md) | request the data again |

@@ -7,10 +7,16 @@
 - ADDED `clientId` in `createServiceConfig` and `createSocketConfig`: REST sends it as `X-Webitel-Client`, the socket with the token in its first frame. The gateway accepts a token from the app's own identity provider (a customer's JWT) only with it; a guest's token takes it too
 - ADDED `headers` in `createServiceConfig`: the app's own headers for every REST request, an object or a getter read on each one
 - ADDED the `ChatsSocketClientEventPayloadMap` type to the exports: the payload of each `ChatsSocketMessage`
+- ADDED `originThreadId` on a `ChatMessage`: set on a history message of an earlier thread merged into this one (a guest's chat joined to the customer's on login), from the server's `origin_thread_id`. The message's `seq` counts in that thread
+
+### Fixes
+
+- FIX a thread's history with the messages of the threads merged into it: their `seq` counts in their own thread, so the messages are now ordered by `id`, as the server orders history, in every thread. See ADR 14. `ack` and `markRead` go up to the highest `seq` of the thread's own messages, a failed message keeps its place after it, `getMessageDelivery` and thread previews leave merged messages' `seq` out, and `edit`, `delete`, `react` and `answerInteractive` only warn in the console for them, as the API refuses. `applyHistoryPage` keeps every item of a page now, those of another thread too
 
 ### Internals
 
 - TEST the client id on every REST request and in the socket's first frame on each connect attempt, none when it is empty, and both configs keep it; `headers` as an object and as a getter
+- TEST merged threads' messages keep their `originThreadId` on conversion and through catch-up, are kept in history, page older from their cursor, get no delivery positions, are skipped by `ack` and `markRead` (which go up to the highest own `seq`, whatever the `id` order) and by thread previews, and can't be edited, deleted, reacted to or answered; messages are ordered by id
 
 ## [0.0.40] - 2026-12-30
 

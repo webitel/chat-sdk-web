@@ -212,9 +212,15 @@ const failedOf = (
 			}
 		: {};
 
+const mergedFrom = (message: MessageModel, threadId: string) =>
+	message.originThreadId === (message.threadId || threadId)
+		? undefined
+		: message.originThreadId;
+
 const fromRest = (message: MessageModel, threadId: string): ChatMessage => ({
 	id: message.id,
 	threadId: message.threadId || threadId,
+	originThreadId: mergedFrom(message, threadId),
 	seq: toNumber(message.seq),
 	type: withSystemType({
 		type: restMessageTypes[message.type ?? 0],

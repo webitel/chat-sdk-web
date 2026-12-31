@@ -3,6 +3,7 @@ import type { IThread } from '../../threads/types/Thread.types';
 import {
 	changesUnreadChats,
 	compareByLastMessage,
+	readsAll,
 	sortThreadIds,
 	toThreadPreview,
 	withLiveMessage,
@@ -166,5 +167,36 @@ describe('threadPreviewsState', () => {
 			expect(row?.unreadCount).toBe(0);
 			expect(row?.updatedAt).toBe(2000);
 		});
+	});
+
+	it("doesn't compare the seq of a message merged from an earlier thread", () => {
+		const merged: ThreadPreview = {
+			threadId: 't-1',
+			unreadCount: 0,
+			updatedAt: 1000,
+			lastMessage: {
+				id: 'm-old',
+				threadId: 't-1',
+				originThreadId: 't-0',
+				seq: 8,
+				createdAt: 1000,
+			} as ChatMessage,
+		};
+		const live = {
+			id: 'm-4',
+			threadId: 't-1',
+			seq: 4,
+			createdAt: 2000,
+		} as ChatMessage;
+
+		expect(withLiveMessage('t-1', merged, live, false)).toMatchObject({
+			lastMessage: live,
+			unreadCount: 1,
+		});
+		// the thread's own newest seq is not known, whatever the merged one's:
+		// the server counts what is left
+		expect(readsAll(merged, 4)).toBe(false);
+		expect(readsAll(merged, 9)).toBe(false);
+		expect(readsAll(merged)).toBe(true);
 	});
 });
