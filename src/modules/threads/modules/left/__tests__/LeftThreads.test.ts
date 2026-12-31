@@ -55,6 +55,30 @@ describe('searchLeft', () => {
 		]);
 	});
 
+	it('searches by the other participants and sorts by their name', async () => {
+		const serviceConfig = testServiceConfig();
+		const get = mockPages(serviceConfig, [
+			{
+				ids: [],
+				next: false,
+			},
+		]);
+
+		await searchLeft(serviceConfig)({
+			q: 'Jane',
+			qScope: 'THREAD_SEARCH_QUERY_SCOPE_COUNTERPARTS',
+			sort: '+name',
+		});
+
+		expect(get).toHaveBeenCalledWith('/v1/threads/left', {
+			params: {
+				q: 'Jane',
+				q_scope: 'THREAD_SEARCH_QUERY_SCOPE_COUNTERPARTS',
+				sort: '+name',
+			},
+		});
+	});
+
 	it('keeps the queue the caller received the thread through', async () => {
 		const serviceConfig = testServiceConfig();
 		vi.spyOn(serviceConfig.axiosInstance, 'get').mockResolvedValueOnce({
