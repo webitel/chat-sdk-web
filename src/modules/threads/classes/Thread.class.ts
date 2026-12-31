@@ -18,6 +18,10 @@ import type {
 } from '../../messages/types/Message.types';
 import { routeMessageSend } from '../../messages/utils/routeMessageSend';
 import { createPeerSenders } from '../../messages/utils/sendToPeer';
+import {
+	assignModelFields,
+	defineHiddenField,
+} from '../../shared/utils/entityFields';
 import { createThreadMember } from '../modules/members/classes/ThreadMember.class';
 import type {
 	ThreadGivePreviewParams,
@@ -63,8 +67,8 @@ import {
 } from '../utils/threadManagement';
 
 class Thread implements IThread {
-	private readonly _serviceConfig: ServiceConfig;
-	private readonly _messagesService: IMessagesService;
+	private declare readonly _serviceConfig: ServiceConfig;
+	private declare readonly _messagesService: IMessagesService;
 	id;
 	members;
 
@@ -76,11 +80,15 @@ class Thread implements IThread {
 			serviceConfig: ServiceConfig;
 		},
 	) {
-		this._serviceConfig = serviceConfig;
-		this._messagesService = createMessagesService(serviceConfig);
+		defineHiddenField(this, '_serviceConfig', serviceConfig);
+		defineHiddenField(
+			this,
+			'_messagesService',
+			createMessagesService(serviceConfig),
+		);
 
 		const { id, members, ...rest } = rawThread;
-		Object.assign(this, rest);
+		assignModelFields(this, rest);
 		this.id = id;
 		this.members = (members ?? []).map((rawMember) =>
 			createThreadMember(rawMember as ThreadMemberModel, {

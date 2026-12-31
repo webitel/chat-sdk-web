@@ -1,4 +1,6 @@
 import type { Config } from '../types/Config.types';
+import { warnOnPlainTransport } from '../utils/warnOnPlainTransport';
+
 export interface SocketConfigInputSchema extends Config {
 	/**
 	 * `wss://your-host/chat/ws`, or a path from the host root, `/chat/ws`,
@@ -25,6 +27,8 @@ export class SocketConfig implements SocketConfigInputSchema {
 	constructor({ baseUrl, accessToken }: SocketConfigInputSchema) {
 		this.baseUrl = baseUrl;
 		this.accessToken = accessToken;
+
+		warnOnPlainTransport(this.baseUrl);
 	}
 }
 
