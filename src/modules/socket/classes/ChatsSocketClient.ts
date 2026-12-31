@@ -359,9 +359,13 @@ class ChatsSocketClient implements IChatsSocketClient {
 		if (socket !== this.ws) {
 			return;
 		}
+		const { clientId } = this.socketConfig;
 		socket.send(
 			JSON.stringify({
 				'x-webitel-access': accessToken,
+				...(clientId && {
+					'x-webitel-client': clientId,
+				}),
 			}),
 		);
 	}
