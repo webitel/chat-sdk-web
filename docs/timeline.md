@@ -340,8 +340,8 @@ const { status } = getMessageDelivery(
 | `sendLocation(params)` / `sendContact(params)` | a location or a contact card, shown at once like `send` |
 | `retry(id)` | sends a `failed` message again. One the server never got goes out as it was, files included; one it could not deliver goes out with `retryOf`, files by reference (the storage ids from the server's copy, or those its own upload got when the copy never came), and the server then replaces the old one (`replacedBy`); until then the old one stays, so an attempt that fails is removed and the old one stays `failed`, one copy. Rejects for a message that is not `failed`, or of a kind the timeline does not send (interactive, system): `canRetryMessage(message)` tells beforehand |
 | `discardUnsent(id)` | removes a message the server never got (`sending` / `failed`, still under its `sendId`); one on the server stays: retry it |
-| `edit(id, body)` / `delete(id)` / `react(id, emoji)` | through the API; the result shows from the response, even if the socket never echoes the caller's own action. `react(id, '')` clears. All three reject for a message from a merged thread. `delete` is best-effort: a message the server skipped (not in `deletedIds`) stays, and the promise still resolves |
-| `answerInteractive(id, { buttonCode, callbackData? })` | presses a button of an interactive message; shown as its `interactiveAnswer`. Rejects for a message from a merged thread |
+| `edit(id, body)` / `delete(id)` / `react(id, emoji)` | through the API; the result shows from the response, even if the socket never echoes the caller's own action. `react(id, '')` clears. All three do nothing but warn in the console for a message from a [merged thread](#merged-threads). `delete` is best-effort: a message the server skipped (not in `deletedIds`) stays, and the promise still resolves |
+| `answerInteractive(id, { buttonCode, callbackData? })` | presses a button of an interactive message; shown as its `interactiveAnswer`. Does nothing but warn in the console for a message from a [merged thread](#merged-threads) |
 | `markRead()` | reads the thread up to its newest message. Sends nothing when the caller's read position already has it (the thread's `readStates`, with `self`, or what this timeline sent, even if that request failed), so it is safe to call on every render or focus. A failed read is not sent again: the next newer message is |
 | `catchUp(cursor?)` | `fetchUpdates` from the last cursor seen, merged in; a full reload when the server says `resync`, when there is no cursor yet, or when `fetchUpdates` fails. Runs by itself on `Resync` and after the socket reconnects |
 | `dispose()` | stops listening to the socket; later events change nothing. Revokes the object URLs of files still shown from this client's sends |
@@ -372,7 +372,8 @@ one's `origin_thread_id`.
 thread.
 
 - **Order.** Messages are ordered by `id`, so these fit between the thread's
-  own ones by time, whatever their `seq`.
+  own ones by time, whatever their `seq`. Why:
+  [ADR 14](adr/0014-messages-ordered-by-id.md).
 
 - **Read and delivery positions** are of this thread only: `ack` and `markRead`
   skip them and go up to the highest `seq` of the thread's own messages, and
@@ -380,8 +381,8 @@ thread.
   compare their `seq` with the thread's own either.
 
 - **Actions.** They can't be edited, deleted, reacted to or answered: the API
-  refuses, and `edit`, `delete`, `react` and `answerInteractive` reject before
-  asking it.
+  refuses. `edit`, `delete`, `react` and `answerInteractive` don't ask it: they
+  warn in the console and resolve, changing nothing.
 
   Hide those actions for a message with an `originThreadId`.
 

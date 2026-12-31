@@ -286,13 +286,15 @@ export function createThreadTimeline({
 		};
 	};
 
-	const refuseMerged = (messageId: string) => {
+	/** A message from a merged thread can't be changed: the API refuses. */
+	const isReadonly = (messageId: string) => {
 		const message = state.messages.find(({ id }) => id === messageId);
-		if (message?.originThreadId) {
-			throw new Error(
-				`Message ${messageId} is from a merged thread: it can't be changed`,
-			);
-		}
+		if (!message?.originThreadId) return false;
+
+		console.warn(
+			`[@webitel/chat-web-sdk] message ${messageId} is from a merged thread: it can't be changed`,
+		);
+		return true;
 	};
 
 	/**
@@ -538,7 +540,8 @@ export function createThreadTimeline({
 	};
 
 	const edit = async (messageId: string, body: string) => {
-		refuseMerged(messageId);
+		if (isReadonly(messageId)) return;
+
 		const response = await messagesService.editMessage(messageId, {
 			body,
 		});
@@ -553,7 +556,8 @@ export function createThreadTimeline({
 	};
 
 	const remove = async (messageId: string) => {
-		refuseMerged(messageId);
+		if (isReadonly(messageId)) return;
+
 		const response = await messagesService.deleteMessages([
 			messageId,
 		]);
@@ -567,7 +571,8 @@ export function createThreadTimeline({
 	};
 
 	const react = async (messageId: string, emoji: string) => {
-		refuseMerged(messageId);
+		if (isReadonly(messageId)) return;
+
 		const response = await messagesService.setReaction(messageId, {
 			emoji,
 		});
@@ -584,7 +589,8 @@ export function createThreadTimeline({
 		messageId: string,
 		params: MessageInteractiveCallbackParams,
 	) => {
-		refuseMerged(messageId);
+		if (isReadonly(messageId)) return;
+
 		const response = await messagesService.sendInteractiveCallback(
 			messageId,
 			params,

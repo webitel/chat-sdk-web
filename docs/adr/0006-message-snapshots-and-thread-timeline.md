@@ -87,7 +87,7 @@ Once WMSG-529 unifies the two wires, `toChatMessage` shrinks to a pass-through.
 
 **Pure update functions, exported.** `ThreadTimelineState` is
 `{ threadId, messages: readonly ChatMessage[], readStates, hasOlder }`,
-messages ordered by `seq`, read and delivery positions kept per member in
+messages ordered by `id` (ADR 14), read and delivery positions kept per member in
 `readStates`. Each function returns a new state and keeps the identity of
 every message it did not change, so `===` checks and memoised rendering work:
 

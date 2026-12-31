@@ -1071,7 +1071,8 @@ describe('createThreadTimeline', () => {
 		]);
 	});
 
-	it('refuses to change or answer a message from a merged thread', async () => {
+	it('warns and asks nothing to change or answer a message from a merged thread', async () => {
+		const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
 		const { timeline } = setup([
 			mergedMessage('old-1', 1),
 		]);
@@ -1079,18 +1080,17 @@ describe('createThreadTimeline', () => {
 		const patch = vi.spyOn(serviceConfig.axiosInstance, 'patch');
 		const post = vi.spyOn(serviceConfig.axiosInstance, 'post');
 
-		await expect(timeline.edit('old-1', 'fixed')).rejects.toThrow(
-			'merged thread',
-		);
-		await expect(timeline.react('old-1', '👍')).rejects.toThrow(
-			'merged thread',
-		);
-		await expect(timeline.delete('old-1')).rejects.toThrow('merged thread');
-		await expect(
-			timeline.answerInteractive('old-1', {
-				buttonCode: 'yes',
-			}),
-		).rejects.toThrow('merged thread');
+		const before = timeline.getSnapshot();
+
+		await timeline.edit('old-1', 'fixed');
+		await timeline.react('old-1', '👍');
+		await timeline.delete('old-1');
+		await timeline.answerInteractive('old-1', {
+			buttonCode: 'yes',
+		});
+
+		expect(warn).toHaveBeenCalledTimes(4);
+		expect(timeline.getSnapshot()).toBe(before);
 		expect(patch).not.toHaveBeenCalled();
 		expect(post).not.toHaveBeenCalled();
 	});
